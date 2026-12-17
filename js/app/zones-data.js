@@ -1,0 +1,512 @@
+// @ts-check
+/**
+ * zones-data.js — données des zones (communes / arrondissements) et statistiques de découverte (étape 22).
+ *
+ * Charge les fichiers embarqués (zones.json, zones.bin, accessible.bin.gz) via origin-files.js, puis fournit un
+ * `ZonesModel` qui calcule — à la demande et avec mise en cache — les pourcentages par zone à partir des plans de
+ * découverte vivants (les mêmes objets que ceux du brouillard, modifiés en place).
+ *
+ * Contrat : `loadZonesData` ne lève jamais ({ok,error,data}) ; les méthodes du modèle non plus.
+ * Le calcul (computeStats du cœur) parcourt les cellules explorées : coût proportionnel à la surface découverte ; il est donc
+ * mis en cache et n'est refait qu'après `invalidate()`.
+ */
+import { loadJson, loadFile } from './origin-files.js';
+import { loadZoneRaster, mergeZoneRasters, zoneOf, computeStats, aggregateByDept, rankNear, sortStats } from '../core/zones.js';
+import { discoveredPois, countByZone, hintPois } from '../core/poi.js';
+import { fromRowMajor } from '../core/bitplane.js';
+import { decodeBlocks } from '../core/sparse-plane.js';
+import { planeFromChunks, cellAt } from '../core/world.js';
+import { isBandGrid } from '../core/grid-bands.js';
+import { gunzip } from '../core/parse/container.js';
+import { loadAreas, aggregate } from '../core/areas.js';
+
+/**
+ * @typedef {import('../core/zones.js').Zone} Zone
+ * @typedef {import('../core/zones.js').ZoneStat} ZoneStat
+ * @typedef {import('../core/zones.js').ZoneRaster} ZoneRaster
+ * @typedef {import('../core/poi.js').Poi} Poi
+ * @typedef {import('../core/areas.js').AreaTree} AreaTree
+ * @typedef {import('../core/areas.js').AreaAgg} AreaAgg
+ * @typedef {{discovered:Set<string>, counts:{zone:number,total:number,found:number}[], rev:number}} PoiState
+ * @typedef {import('../core/world.js').AnyPlane} Plane
+ * @typedef {{explored:Plane, glimpse:Plane}} Planes
+ * @typedef {{stats:ZoneStat[], byDept:{dept:string, explored:number, accessible:number, pct:number}[], total:{explored:number, accessible:number, pct:number}}} StatsBundle
+ */
+
+/** @param {string} error */
+function bad(error) { return /** @type {{ok:false,error:string,data:null}} */ ({ ok: false, error, data: null }); }
+/** @param {unknown} e */
+function msg(e) { return e instanceof Error ? e.message : String(e); }
+
+/**
+ * Paquets régionaux embarqués (public/packs/<id>/, fabriqués par tools/build-pack.mjs). Leur chargement est NON BLOQUANT : un
+ * paquet absent ou invalide est logué et ignoré, l'Île-de-France reste utilisable. Les zones du paquet sont numérotées à la suite
+ * de celles de l'IDF (manifest.zoneBase = nombre de zones IDF) ; son raster MZR2 est fusionné avec celui de l'IDF (mergeZoneRasters).
+ */
+export const PACKS = Object.freeze([{ id: 'alpes', dir: 'packs/alpes' }]);
+
+/**
+ * Liste des paquets à charger, déduite du catalogue et de la liste des morceaux installés (R1b : liste fournie en dur par main.js ;
+ * R1c la lira dans installed.json). Fonction pure, sans réseau. Un identifiant inconnu, non construit, de base (IDF) ou hébergé
+ * ailleurs que sur l'hôte `app` est écarté et signalé dans `errors` (jamais fatal). Résultat trié par `zoneBase` croissant :
+ * `loadZonesData` numérote les zones à la suite et refuse un ordre différent.
+ * @param {any} cat catalogue VALIDÉ (core/catalog.js)
+ * @param {Iterable<string>|null|undefined} installed identifiants de morceaux installés
+ * @returns {{ok:true,error:null,data:{packs:{id:string,dir:string,zoneBase:number}[], errors:{id:string,error:string}[]}}|{ok:false,error:string,data:null}}
+ */
+export function packsFromCatalog(cat, installed) {
+  try {
+    if (!cat || !Array.isArray(cat.pieces) || !cat.hosts) return bad('packsFromCatalog : catalogue invalide');
+    /** @type {{id:string,dir:string,zoneBase:number}[]} */ const packs = [];
+    /** @type {{id:string,error:string}[]} */ const errors = [];
+    for (const id of new Set(installed ? [...installed] : [])) {
+      const p = cat.pieces.find((/** @type {any} */ x) => x.id === id);
+      if (!p) { errors.push({ id, error: `morceau « ${id} » absent du catalogue` }); continue; }
+      if (p.base === true) continue; // l'Île-de-France est préchargée : ce n'est pas un paquet
+      if (p.status !== 'built') { errors.push({ id, error: `morceau « ${id} » non construit` }); continue; }
+      if (p.host !== 'app') { errors.push({ id, error: `morceau « ${id} » : hôte « ${p.host} » non géré avant R1c` }); continue; }
+      packs.push({ id, dir: String(p.path).replace(/\/+$/, ''), zoneBase: p.zoneBase });
+    }
+    packs.sort((a, b) => a.zoneBase - b.zoneBase);
+    return { ok: true, error: null, data: { packs, errors } };
+  } catch (e) {
+    console.error('zones-data | liste des paquets illisible', e);
+    return bad('packsFromCatalog : ' + msg(e));
+  }
+}
+
+/**
+ * Fonds de carte à enregistrer pour les morceaux installés (R4c). Un morceau n'a un fond QUE si son catalogue déclare exactement un
+ * fichier `.pmtiles` dans le palier `map` ET que ce fichier figure dans le registre des morceaux installés (un morceau « allégé » a perdu
+ * ce fichier : aucune carte, donc aucune requête). Le contenu est lu par `store.readFile` (pack-store : parties recollées, jamais de réseau).
+ * Pure : ne lit rien elle-même (`read` est une fonction paresseuse). Ne lève jamais ; un morceau écarté est logué.
+ * @param {any} cat catalogue validé
+ * @param {{id:string}[]} packList morceaux chargés (déjà filtrés : installés, construits, hébergés sur l'appli)
+ * @param {Record<string, any>} installedPieces `pieces` d'installed.json
+ * @param {{readFile:(id:string, name:string)=>Promise<any>}|null} store magasin de morceaux
+ * @returns {{key:string, path:string, label:string, read:()=>Promise<any>}[]}
+ */
+export function pieceMapEntries(cat, packList, installedPieces, store) {
+  /** @type {{key:string, path:string, label:string, read:()=>Promise<any>}[]} */
+  const out = [];
+  try {
+    if (!cat || !Array.isArray(cat.pieces) || !Array.isArray(packList) || !store || typeof store.readFile !== 'function') return out;
+    for (const pk of packList) {
+      try {
+        const piece = cat.pieces.find((/** @type {any} */ x) => x.id === pk.id);
+        const mapFiles = piece && piece.tiers && Array.isArray(piece.tiers.map) ? piece.tiers.map.filter((/** @type {unknown} */ n) => typeof n === 'string' && n.endsWith('.pmtiles')) : [];
+        if (mapFiles.length === 0) continue; // pas de palier carte : rien à demander
+        if (mapFiles.length !== 1) { console.error('zones-data | fond de carte ignoré | id=%s reason=%d fichiers .pmtiles (un seul attendu)', pk.id, mapFiles.length); continue; }
+        const name = mapFiles[0];
+        const ent = installedPieces && installedPieces[pk.id];
+        if (!ent || !ent.files || !ent.files[name]) continue; // « allégé » (ou fichier purgé) : on ne demande PAS la carte
+        out.push({ key: pk.id, path: `${String(piece.path)}${name}`, label: String(piece.name || pk.id), read: () => store.readFile(pk.id, name) });
+      } catch (e) { console.error('zones-data | fond de carte ignoré | id=%s', pk && pk.id, e); }
+    }
+  } catch (e) { console.error('zones-data | fonds de cartes illisibles', e); }
+  return out;
+}
+
+/**
+ * Zones fantômes occupant les numéros [from, to) : morceaux non installés ou réserve inutilisée d'une plage. Pure, ne lève jamais
+ * (bornes invalides => tableau vide).
+ * @param {number} from premier numéro à combler
+ * @param {number} to premier numéro NON comblé (début de la plage suivante)
+ * @returns {Zone[]}
+ */
+export function ghostZones(from, to) {
+  /** @type {any[]} */ const out = [];
+  if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from) return out;
+  for (let i = from; i < to; i++) out.push({ i, absent: true, accessible: 0 });
+  return /** @type {Zone[]} */ (out);
+}
+
+/**
+ * Assemble les hiérarchies : celle de l'IDF puis celle de chaque morceau (dans l'ordre des plages). Les nœuds de niveau 0 (racines R)
+ * portant le même identifiant (R84 : `alpes` et `rhone`) sont FUSIONNÉS en une racine unique : enfants concaténés, `leafCount` /
+ * `accessible` / `poiTotal` / `masterable` additionnés, `bbox` en union, `centroid` pondéré par les feuilles. Le premier nœud rencontré
+ * donne les autres champs (nom, code) et sa position. Avec un seul morceau, le résultat est identique au concaténé d'avant (même ordre,
+ * mêmes valeurs). Les tableaux reçus ne sont pas modifiés. Pure ; ne lève jamais.
+ * @param {any[]} base areas.json de l'IDF
+ * @param {any[][]} packs areas.json des morceaux chargés, triés par plage
+ * @returns {{ok:true,error:null,data:any[]}|{ok:false,error:string,data:null}}
+ */
+export function assembleAreas(base, packs) {
+  try {
+    if (!Array.isArray(base) || !Array.isArray(packs) || packs.some((a) => !Array.isArray(a))) return bad('assembleAreas : tableaux attendus');
+    /** @type {any[]} */ const out = [];
+    /** @type {Map<string,any>} racines déjà présentes (copiées avant toute fusion) */
+    const roots = new Map();
+    const isRoot = (/** @type {any} */ a) => a && a.level === 0 && a.parent === null && typeof a.id === 'string' && Array.isArray(a.children);
+    /** @param {any} a */
+    const add = (a) => {
+      if (!isRoot(a)) { out.push(a); return; }
+      const cur = roots.get(a.id);
+      if (!cur) { const c = { ...a, children: [...a.children] }; roots.set(a.id, c); out.push(c); return; }
+      const wa = Number(cur.leafCount) || 0, wb = Number(a.leafCount) || 0;
+      if (Array.isArray(cur.centroid) && Array.isArray(a.centroid) && wa + wb > 0) cur.centroid = [(cur.centroid[0] * wa + a.centroid[0] * wb) / (wa + wb), (cur.centroid[1] * wa + a.centroid[1] * wb) / (wa + wb)];
+      if (Array.isArray(cur.bbox) && Array.isArray(a.bbox)) cur.bbox = [Math.min(cur.bbox[0], a.bbox[0]), Math.min(cur.bbox[1], a.bbox[1]), Math.max(cur.bbox[2], a.bbox[2]), Math.max(cur.bbox[3], a.bbox[3])];
+      for (const k of ['leafCount', 'accessible', 'poiTotal', 'masterable']) if (typeof cur[k] === 'number' && typeof a[k] === 'number') cur[k] += a[k];
+      for (const c of a.children) if (!cur.children.includes(c)) cur.children.push(c);
+    };
+    for (const a of base) add(a);
+    for (const list of packs) for (const a of list) add(a);
+    return { ok: true, error: null, data: out };
+  } catch (e) {
+    console.error('zones-data | assemblage des hiérarchies impossible', e);
+    return bad('assembleAreas : ' + msg(e));
+  }
+}
+
+/**
+ * Charge un paquet régional et le valide contre les données déjà chargées. Ne lève jamais.
+ * @param {{id:string, dir:string, zoneBase?:number}} pack `zoneBase` (facultatif) vient du catalogue : il doit être égal à celui du manifeste
+ * @param {{zoneBase:number, grid:import('../core/world.js').AnyGrid}} ctx zoneBase = nombre de zones déjà présentes
+ * @returns {Promise<{ok:true,error:null,data:{id:string, zones:Zone[], areas:any[], raster:ZoneRaster, chunks:{key:number,bits:Uint8Array}[], pois:Poi[], manifest:any}}|{ok:false,error:string,data:null}>}
+ */
+export async function loadPack(pack, ctx) {
+  try {
+    if (!isBandGrid(ctx.grid)) return bad(`paquet ${pack.id} : grille par bandes requise`);
+    const mj = await loadJson(`${pack.dir}/manifest.json`);
+    if (!mj.ok) return bad(mj.error);
+    const man = mj.data;
+    if (!man || man.version !== 1 || man.id !== pack.id) return bad(`paquet ${pack.id} : manifeste invalide`);
+    if (pack.zoneBase !== undefined && man.zoneBase !== pack.zoneBase) return bad(`paquet ${pack.id} : zoneBase du catalogue (${pack.zoneBase}) différent du manifeste (${man.zoneBase})`);
+    if (man.zoneBase !== ctx.zoneBase) return bad(`paquet ${pack.id} : numérotation (zoneBase ${man.zoneBase}) incompatible avec les ${ctx.zoneBase} zones chargées`);
+    const [zj, aj, zb, ac, pj] = await Promise.all([
+      loadJson(`${pack.dir}/zones.json`), loadJson(`${pack.dir}/areas.json`), loadFile(`${pack.dir}/zones.bin`), loadFile(`${pack.dir}/accessible.bin.gz`), loadJson(`${pack.dir}/poi.json`),
+    ]);
+    for (const r of [zj, aj, zb, ac, pj]) if (!r.ok) return bad(r.error);
+    const zones = zj.ok ? zj.data : null;
+    if (!Array.isArray(zones) || zones.length === 0) return bad(`paquet ${pack.id} : zones.json invalide`);
+    for (let k = 0; k < zones.length; k++) {
+      if (!zones[k] || zones[k].i !== ctx.zoneBase + k) return bad(`paquet ${pack.id} : la zone n°${k} n'a pas l'indice global attendu`);
+    }
+    if (!Array.isArray(aj.data) || !Array.isArray(pj.data)) return bad(`paquet ${pack.id} : areas.json / poi.json : tableau attendu`);
+    const zbb = /** @type {Uint8Array} */ (zb.data);
+    if (zbb.length < 4 || String.fromCharCode(zbb[0], zbb[1], zbb[2], zbb[3]) !== 'MZR2') return bad(`paquet ${pack.id} : zones.bin au format MZR2 attendu`);
+    const rr = loadZoneRaster(zbb);
+    if (!rr.ok) return bad(`paquet ${pack.id} : ${rr.error}`);
+    const un = gunzip(/** @type {Uint8Array} */ (ac.data));
+    if (!un.ok) return bad(`paquet ${pack.id} : accessible.bin.gz : ${un.error}`);
+    const bl = decodeBlocks(un.data);
+    if (!bl.ok) return bad(`paquet ${pack.id} : accessible.bin.gz : ${bl.error}`);
+    const max = ctx.zoneBase + zones.length;
+    for (const p of pj.data) if (!p || !(p.zone >= ctx.zoneBase && p.zone < max)) return bad(`paquet ${pack.id} : lieu ${p && p.id} hors des zones du paquet`);
+    return { ok: true, error: null, data: { id: pack.id, zones, areas: aj.data, raster: rr.data, chunks: bl.data, pois: pj.data, manifest: man } };
+  } catch (e) {
+    console.error('zones-data | paquet illisible | id=%s', pack && pack.id, e);
+    return bad(`paquet ${pack && pack.id} : ${msg(e)}`);
+  }
+}
+
+/**
+ * Charge et valide les données de zones. Un fichier manquant ou incohérent => échec franc (message précis).
+ * Les paquets régionaux (PACKS) sont ajoutés ensuite ; leur échec n'est jamais fatal (`model.packErrors`).
+ * @param {{grid:import('../core/world.js').AnyGrid, cfg:import('../core/config.js').Config, planes:Planes, packs?:{id:string,dir:string,zoneBase?:number}[]}} o
+ * @returns {Promise<{ok:true,error:null,data:ZonesModel}|{ok:false,error:string,data:null}>}
+ */
+export async function loadZonesData(o) {
+  try {
+    const { grid, cfg, planes } = o;
+    const [zj, zb, ac, pj, aj] = await Promise.all([loadJson('data/zones.json'), loadFile('data/zones.bin'), loadFile('data/accessible.bin.gz'), loadJson('data/poi.json'), loadJson('data/areas.json')]);
+    if (!zj.ok) return bad(zj.error);
+    if (!pj.ok) return bad(pj.error);
+    if (!Array.isArray(pj.data)) return bad('data/poi.json : tableau attendu');
+    if (!zb.ok) return bad(zb.error);
+    if (!ac.ok) return bad(ac.error);
+    const zones = /** @type {Zone[]} */ (zj.data);
+    if (!Array.isArray(zones) || zones.length === 0) return bad('data/zones.json : tableau de zones attendu');
+    for (let i = 0; i < zones.length; i++) {
+      if (!zones[i] || zones[i].i !== i) return bad(`data/zones.json : la zone n°${i} n'a pas l'indice attendu`);
+    }
+    const rr = loadZoneRaster(/** @type {Uint8Array} */ (zb.data));
+    if (!rr.ok) return bad(rr.error);
+    let raster = rr.data;
+    const un = gunzip(/** @type {Uint8Array} */ (ac.data));
+    if (!un.ok) return bad('data/accessible.bin.gz : ' + un.error);
+    /** @type {{ok:true,error:null,data:Plane}|{ok:false,error:string,data:null}} */
+    let pl;
+    /** @type {{ids:string[], errors:{id:string,error:string}[], depts:string[]}} */
+    let packInfo = { ids: [], errors: [], depts: [] };
+    /** @type {Record<string,string[]>} départements par morceau chargé (hors `packs` : sa forme est figée par les tests) */
+    let pieceDepts = {};
+    if (isBandGrid(grid)) {
+      // Grille par bandes : zones.bin au format MZR2 (coordonnées globales, origine cx0/cy0) et plan accessible au format MBL1 (blocs creux).
+      // Signature « MZR2 » lue dans les octets (loadZoneRaster renvoie cx0 = cy0 = 0 pour un MZR1 : indiscernable sinon).
+      const zbb = /** @type {Uint8Array} */ (zb.data);
+      if (String.fromCharCode(zbb[0], zbb[1], zbb[2], zbb[3]) !== 'MZR2') return bad('data/zones.bin : format MZR2 (grille par bandes) attendu');
+      const bl = decodeBlocks(un.data);
+      if (!bl.ok) return bad('data/accessible.bin.gz : ' + bl.error);
+      /** @type {{key:number,bits:Uint8Array}[]} */
+      let chunks = bl.data;
+      // Paquets régionaux : zones, hiérarchie, lieux, raster et cellules accessibles ajoutés à ceux de l'IDF (échec non fatal).
+      /** @type {{id:string,error:string}[]} */
+      const packErrors = [];
+      /** @type {string[]} */
+      const packIds = [];
+      /** @type {string[]} départements portés par les paquets chargés (manifest.depts) : la carte en déduit la source de tuiles des communes */
+      const packDepts = [];
+      /** @type {Record<string,string[]>} départements de chaque morceau chargé (R4c : la carte attache les communes à la source de SON morceau) */
+      const deptsByPiece = {};
+      let allAreas = Array.isArray(aj.data) ? aj.data : null;
+      let allPois = pj.data;
+      let allZones = zones;
+      /** @type {any[][]} areas.json de chaque morceau chargé, dans l'ordre des plages (racines R fusionnées après la boucle) */
+      const packAreas = [];
+      for (const pk of (o.packs ?? PACKS)) {
+        // Plage du registre : `zoneBase` du catalogue = début de plage du morceau. Les numéros entre la fin des zones déjà chargées et ce début
+        // appartiennent à des morceaux non installés (ou à la réserve inutilisée) : zones fantômes `{i, absent:true, accessible:0}` (R4a), hors
+        // hiérarchie. Elles ne sont ajoutées qu'APRÈS validation du morceau (un morceau refusé ne laisse aucun fantôme de queue : IDF seule = 1286).
+        // Sans `zoneBase` (appel historique) ou plage déjà dépassée : pas de fantôme, loadPack tranche (numérotation incompatible).
+        const start = Number.isInteger(pk.zoneBase) && /** @type {number} */ (pk.zoneBase) > allZones.length ? /** @type {number} */ (pk.zoneBase) : allZones.length;
+        const pr = await loadPack(pk, { zoneBase: start, grid });
+        if (!pr.ok) { console.error('zones-data | paquet ignoré | id=%s error=%s', pk.id, pr.error); packErrors.push({ id: pk.id, error: pr.error }); continue; }
+        const m = mergeZoneRasters([raster, pr.data.raster]);
+        if (!m.ok) { console.error('zones-data | paquet ignoré (fusion des rasters) | id=%s error=%s', pk.id, m.error); packErrors.push({ id: pk.id, error: m.error }); continue; }
+        raster = m.data;
+        const ghosts = ghostZones(allZones.length, start);
+        allZones = allZones.concat(ghosts, pr.data.zones);
+        allPois = allPois.concat(pr.data.pois);
+        chunks = chunks.concat(pr.data.chunks);
+        packAreas.push(pr.data.areas);
+        packIds.push(pk.id);
+        if (Array.isArray(pr.data.manifest.depts)) deptsByPiece[pk.id] = pr.data.manifest.depts.filter((/** @type {unknown} */ d) => typeof d === 'string');
+        if (Array.isArray(pr.data.manifest.depts)) for (const d of pr.data.manifest.depts) if (typeof d === 'string' && !packDepts.includes(d)) packDepts.push(d);
+      }
+      if (allAreas && packAreas.length > 0) {
+        // Racine R unique par région (R84 portée par plusieurs morceaux) reconstruite à partir des seuls morceaux présents.
+        const ar = assembleAreas(allAreas, packAreas);
+        if (ar.ok) allAreas = ar.data; else { console.error('zones-data | hiérarchie des morceaux non assemblée (liste plate) | %s', ar.error); allAreas = null; }
+      }
+      if (allZones !== zones) { const merged = allZones; zones.length = 0; for (const z of merged) zones.push(z); } // `zones` désigne désormais IDF + fantômes + paquets (même tableau)
+      pj.data = allPois;
+      if (allAreas) aj.data = allAreas;
+      packInfo = { ids: packIds, errors: packErrors, depts: packDepts };
+      pieceDepts = deptsByPiece;
+      pl = planeFromChunks(grid, chunks);
+    } else {
+      // Grille locale (config.grid.kind = 'local') : raster MZR1 aux dimensions de la grille, plan accessible dense en ligne-majeur.
+      const lg = /** @type {import('../core/grid.js').Grid} */ (grid);
+      if (rr.data.nx !== lg.nx || rr.data.ny !== lg.ny) return bad(`data/zones.bin (${rr.data.nx}x${rr.data.ny}) ne correspond pas à la grille (${lg.nx}x${lg.ny})`);
+      pl = fromRowMajor(lg.nx, lg.ny, lg.chunk, un.data);
+    }
+    if (!pl.ok) return bad('data/accessible.bin.gz : ' + pl.error);
+    // Hiérarchie (région > départements > groupes > communes) : NON bloquante. Si areas.json manque ou est incohérent, l'erreur est
+    // loguée et la vue « Zones » retombe sur la liste plate des communes (comportement d'avant le Lot 1).
+    /** @type {AreaTree|null} */
+    let tree = null;
+    if (!aj.ok) console.error('zones-data | hiérarchie indisponible (liste plate) | %s', aj.error);
+    else {
+      const lt = loadAreas(aj.data, zones);
+      if (lt.ok) tree = lt.data; else console.error('zones-data | hiérarchie invalide (liste plate) | %s', lt.error);
+    }
+    return { ok: true, error: null, data: new ZonesModel({ grid, cfg, planes, zones, raster, accessible: pl.data, pois: pj.data, tree, packs: packInfo, pieceDepts }) };
+  } catch (e) {
+    console.error('zones-data | chargement impossible', e);
+    return bad('chargement des zones impossible : ' + msg(e));
+  }
+}
+
+/** Modèle des zones : données embarquées + statistiques calculées sur les plans vivants. */
+export class ZonesModel {
+  /**
+   * @param {{grid:import('../core/world.js').AnyGrid, cfg:import('../core/config.js').Config, planes:Planes, zones:Zone[], raster:ZoneRaster, accessible:Plane, pois:Poi[], tree?:AreaTree|null, packs?:{ids:string[], errors:{id:string,error:string}[], depts?:string[]}, pieceDepts?:Record<string,string[]>}} p
+   */
+  constructor(p) {
+    this.grid = p.grid;
+    this.cfg = p.cfg;
+    this.planes = p.planes;
+    this.zones = p.zones;
+    this.raster = p.raster;
+    this.accessible = p.accessible;
+    this.pois = p.pois;
+    /** Paquets régionaux chargés (ids) et échecs de chargement (non fatals). */
+    this.packs = p.packs ?? { ids: [], errors: [], depts: [] };
+    /** Départements de chaque morceau chargé (manifeste) : la carte attache les communes à la source de SON morceau (R4c). */
+    this.pieceDepts = p.pieceDepts ?? {};
+    /** Hiérarchie des zones (null si areas.json est indisponible). */
+    this.tree = p.tree ?? null;
+    /** @type {{bundle:StatsBundle, states:any, agg:Map<string,AreaAgg>}|null} dernier agrégat par nœud (cache) */
+    this._agg = null;
+    /** @type {StatsBundle|null} */
+    this._bundle = null;
+    /** @type {PoiState|null} */
+    this._poi = null;
+    this._poiRev = 0;
+    /** @type {Set<string>|null} ensemble découvert au dernier calcul (détecte un changement) */
+    this._poiPrevIds = null;
+    /** @type {{hints:{lat:number,lon:number,distM:number}[], version:number, radiusM:number}|null} repères « ? » (cache jusqu'au prochain invalidate) */
+    this._hints = null;
+    /** Portée (m) des repères « ? » imposée par le niveau du joueur (bonus de repérage) ; null = base `cfg.ui.poiHintRadiusM`. AFFICHAGE seulement. @type {number|null} */
+    this._hintRadiusM = null;
+    /** @type {Map<number, Poi[]>|null} POI regroupés par zone (construit une fois) */
+    this._poiByZone = null;
+    /** Numéro de version : augmente à chaque invalidation (permet aux vues de savoir si leur affichage est périmé). */
+    this.version = 0;
+  }
+
+  /** Les plans ont changé : le prochain `getStats` recalcule. */
+  invalidate() { this._bundle = null; this._poi = null; this._hints = null; this._agg = null; this.version++; }
+
+  /**
+   * Bonus de repérage : fixe la portée (m) des repères « ? » (niveau du joueur). Ne touche ni aux lieux découverts, ni aux %, ni à l'XP :
+   * seul le cache des repères est vidé. Valeur invalide ou inférieure à la base : base conservée. Ne lève jamais.
+   * @param {number|null} m portée en mètres (null : retour à la base)
+   * @returns {boolean} true si la portée effective a changé
+   */
+  setHintRadiusM(m) {
+    try {
+      const base = this.cfg.ui ? this.cfg.ui.poiHintRadiusM : 0;
+      const next = Number.isFinite(m) && /** @type {number} */ (m) > base ? /** @type {number} */ (m) : null;
+      if (next === this._hintRadiusM) return false;
+      this._hintRadiusM = next; this._hints = null;
+      return true;
+    } catch (e) {
+      console.error('zones-data | portée des repères « ? » non appliquée', e);
+      return false;
+    }
+  }
+
+  /** @returns {number} portée effective (m) des repères « ? » : base, ou palier de niveau si plus grand */
+  hintRadiusM() { return this._hintRadiusM ?? (this.cfg.ui ? this.cfg.ui.poiHintRadiusM : 0); }
+
+  /** Les statistiques sont-elles déjà calculées (un `getStats` serait instantané) ? */
+  statsReady() { return this._bundle !== null; }
+
+  /**
+   * Lieux découverts (règle du cœur : un point d'ancrage dans une cellule EXPLORÉE ou à <= poiRadiusM d'une cellule explorée ;
+   * l'aperçu ne compte pas) et compteurs par zone. Mis en cache jusqu'au prochain `invalidate()`.
+   * `rev` change quand l'ensemble découvert change (permet de ne pas redessiner la couche de lieux pour rien).
+   * @returns {{ok:true,error:null,data:PoiState}|{ok:false,error:string,data:null}}
+   */
+  getPoi() {
+    try {
+      if (this._poi) return { ok: true, error: null, data: this._poi };
+      const d = discoveredPois(this.pois, this.planes.explored, this.grid, this.cfg);
+      if (!d.ok) return bad(d.error);
+      const c = countByZone(this.pois, d.data, this.zones.length);
+      if (!c.ok) return bad(c.error);
+      const prev = this._poiPrevIds;
+      let changed = !prev || prev.size !== d.data.size;
+      if (!changed && prev) for (const id of d.data) if (!prev.has(id)) { changed = true; break; }
+      if (changed) this._poiRev++;
+      this._poiPrevIds = d.data;
+      this._poi = { discovered: d.data, counts: c.data, rev: this._poiRev };
+      return { ok: true, error: null, data: this._poi };
+    } catch (e) {
+      console.error('zones-data | calcul des lieux découverts impossible', e);
+      return bad('calcul des lieux découverts impossible : ' + msg(e));
+    }
+  }
+
+  /**
+   * Repères « ? » : lieux NON découverts situés à moins de `cfg.ui.poiHintRadiusM` d'une cellule explorée. Chaque repère ne porte
+   * que sa position et sa distance indicative à la trace : jamais de nom, de catégorie ni d'identifiant (règle de confidentialité
+   * du registre : la couche de rendu ne reçoit rien d'un lieu non découvert). Mis en cache jusqu'au prochain `invalidate()`.
+   * @returns {{ok:true,error:null,data:{hints:{lat:number,lon:number,distM:number}[], version:number, radiusM:number}}|{ok:false,error:string,data:null}}
+   */
+  getHints() {
+    try {
+      if (this._hints) return { ok: true, error: null, data: this._hints };
+      const p = this.getPoi();
+      if (!p.ok) return bad(p.error);
+      const radius = this.hintRadiusM();
+      const h = hintPois(this.pois, p.data.discovered, this.planes.explored, this.grid, radius);
+      if (!h.ok) return bad(h.error);
+      this._hints = { hints: h.data, version: this.version, radiusM: radius };
+      return { ok: true, error: null, data: this._hints };
+    } catch (e) {
+      console.error('zones-data | calcul des repères « ? » impossible', e);
+      return bad('calcul des repères impossible : ' + msg(e));
+    }
+  }
+
+  /**
+   * Lieux d'une zone (tous, découverts ou non : l'appelant ne doit JAMAIS afficher le nom d'un lieu non découvert).
+   * @param {number} zone
+   * @returns {Poi[]}
+   */
+  poisOfZone(zone) {
+    if (!this._poiByZone) {
+      this._poiByZone = new Map();
+      for (const p of this.pois) {
+        const a = this._poiByZone.get(p.zone);
+        if (a) a.push(p); else this._poiByZone.set(p.zone, [p]);
+      }
+    }
+    return this._poiByZone.get(zone) ?? [];
+  }
+
+  /**
+   * Statistiques par zone, par département et globales (mises en cache).
+   * @returns {{ok:true,error:null,data:StatsBundle}|{ok:false,error:string,data:null}}
+   */
+  getStats() {
+    try {
+      if (this._bundle) return { ok: true, error: null, data: this._bundle };
+      const r = computeStats(this.planes.explored, this.raster, this.accessible, this.zones);
+      if (!r.ok) return bad(r.error);
+      const byDept = aggregateByDept(r.data, this.zones);
+      let e = 0, a = 0;
+      for (const s of r.data) { e += s.explored; a += s.accessible; }
+      this._bundle = { stats: r.data, byDept, total: { explored: e, accessible: a, pct: a > 0 ? e / a : 0 } };
+      return { ok: true, error: null, data: this._bundle };
+    } catch (e) {
+      console.error('zones-data | calcul des statistiques impossible', e);
+      return bad('calcul des statistiques impossible : ' + msg(e));
+    }
+  }
+
+  /**
+   * Agrégats de tous les nœuds de la hiérarchie et de toutes les communes (core/areas.js `aggregate` : Σ explorées / Σ accessibles,
+   * jamais une moyenne de pourcentages). Mis en cache tant que les statistiques et les états de maîtrise sont les mêmes objets.
+   * @param {import('../core/mastery.js').MasteryEntry[]|null} [states] états de maîtrise par zone (null : lieux et maîtrise à 0)
+   * @returns {{ok:true,error:null,data:Map<string,AreaAgg>}|{ok:false,error:string,data:null}}
+   */
+  getAreaAgg(states = null) {
+    try {
+      if (!this.tree) return bad('hiérarchie des zones indisponible');
+      const s = this.getStats();
+      if (!s.ok) return s;
+      if (this._agg && this._agg.bundle === s.data && this._agg.states === states) return { ok: true, error: null, data: this._agg.agg };
+      const r = aggregate(this.tree, s.data.stats, states);
+      if (!r.ok) return r;
+      this._agg = { bundle: s.data, states, agg: r.data };
+      return { ok: true, error: null, data: r.data };
+    } catch (e) {
+      console.error('zones-data | agrégats de la hiérarchie impossibles', e);
+      return bad('agrégats de la hiérarchie impossibles : ' + msg(e));
+    }
+  }
+
+  /**
+   * Zone contenant un point (par le raster précis, pas par la géométrie des tuiles).
+   * @param {number} lat @param {number} lon
+   * @returns {number} indice de zone ou -1
+   */
+  zoneAt(lat, lon) {
+    const c = cellAt(this.grid, lat, lon);
+    return c.ok ? zoneOf(this.raster, c.cx, c.cy) : -1;
+  }
+
+  /**
+   * Classement « où il me reste le plus à découvrir près de ce point ».
+   * @param {number} lat @param {number} lon
+   */
+  rankNear(lat, lon) {
+    const s = this.getStats();
+    if (!s.ok) return s;
+    return rankNear(s.data.stats, this.zones, lat, lon, this.cfg);
+  }
+
+  /**
+   * Liste triée (hors « près de moi »).
+   * @param {'pctAsc'|'pctDesc'|'name'|'dept'|'remainingDesc'} by
+   */
+  sorted(by) {
+    const s = this.getStats();
+    if (!s.ok) return s;
+    return { ok: true, error: null, data: sortStats(s.data.stats, this.zones, by) };
+  }
+}

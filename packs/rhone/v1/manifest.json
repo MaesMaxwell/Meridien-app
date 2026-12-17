@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "id": "rhone",
+ "name": "Rhône-Alpes (reste)",
+ "depts": [
+  "01",
+  "07",
+  "26",
+  "42",
+  "69"
+ ],
+ "region": "R84",
+ "zoneBase": 2350,
+ "zoneCount": 1687,
+ "areaCount": 75,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 563024,
+  "cy0": 600834,
+  "nx": 28245,
+  "ny": 10762
+ },
+ "extent": {
+  "minLon": 3.68842,
+  "minLat": 44.115495,
+  "maxLon": 6.17006,
+  "maxLat": 46.51992
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 369579,
+   "sha256": "d0cb5b0577986e05167f709bb41e9bed1bff190373bfba495707f0a4bdd15f4a"
+  },
+  "areas.json": {
+   "bytes": 38791,
+   "sha256": "791db83e73a78a4f1e32ce365aaf34167530dac7b7c9f1d24f8645c1e1f2350e"
+  },
+  "zones.bin": {
+   "bytes": 2861668,
+   "sha256": "d5b52ec727167671db0d89d65e9bdd76606669bbf0e4d981a0fb89e2f1abe046"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2902319,
+   "sha256": "d588d912f07c9ce2c5c9cef4c2d679cb62d84bf6598b8fb2346d213b42ae11b5"
+  },
+  "poi.json": {
+   "bytes": 1341832,
+   "sha256": "88475dd95756db907fc39df2850172dee5bd1475554d667a628378c0776bf6ed"
+  },
+  "tiles.pmtiles": {
+   "bytes": 21471723,
+   "sha256": "de5bae25e5706c84cb5e49db0d07758260d3f5b41a42fc6830039b042c5cd4f0",
+   "parts": [
+    {
+     "name": "tiles.pmtiles.p00",
+     "bytes": 20000000,
+     "sha256": "6ebc1cebb6b87f402f1265bcbf1766a726a5577b101c9eceafb059e94a44a228"
+    },
+    {
+     "name": "tiles.pmtiles.p01",
+     "bytes": 1471723,
+     "sha256": "767fca6d3933bf03fb2e8efce79f198404b40ead13c4de9b5b003fda41e00ec7"
+    }
+   ]
+  }
+ },
+ "totalBytes": 28985912,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

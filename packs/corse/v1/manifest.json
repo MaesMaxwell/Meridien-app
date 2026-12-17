@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "id": "corse",
+ "name": "Corse",
+ "depts": [
+  "2A",
+  "2B"
+ ],
+ "region": "R94",
+ "zoneBase": 11850,
+ "zoneCount": 360,
+ "areaCount": 22,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 608957,
+  "cy0": 588365,
+  "nx": 23217,
+  "ny": 7599
+ },
+ "extent": {
+  "minLon": 8.534675,
+  "minLat": 41.333555,
+  "maxLon": 9.560095,
+  "maxLat": 43.027695
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 78289,
+   "sha256": "612be1ad31cd601aa1f51c96096ba0242b0ceea5f2a31e137cf7a1a4e84f9ca9"
+  },
+  "areas.json": {
+   "bytes": 9973,
+   "sha256": "d0a6ad55fbbecece7c905e219f35caa682d09ca81f6eb1f042d1d8920a84577e"
+  },
+  "zones.bin": {
+   "bytes": 845010,
+   "sha256": "a2ceb0900e74916820ba45bdc78dc31c11159e94dc5313ea14849edfbed6aeaf"
+  },
+  "accessible.bin.gz": {
+   "bytes": 555751,
+   "sha256": "7238c5d4ef97814b7e338296d7fc81a3d8d179074431b8e8a14dee21914a4255"
+  },
+  "poi.json": {
+   "bytes": 247531,
+   "sha256": "1f3034af1bc4083d01fa007964f5b3b8bfe926ba64451942a2661b81cfe07a52"
+  },
+  "tiles.pmtiles": {
+   "bytes": 2874040,
+   "sha256": "73370aa896e8c37f54cebf077e25e0562c3054b342a22b1b8edb6dd0d15d0d58"
+  }
+ },
+ "totalBytes": 4610594,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

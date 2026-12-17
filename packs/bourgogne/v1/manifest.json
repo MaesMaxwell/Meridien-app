@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "id": "bourgogne",
+ "name": "Bourgogne",
+ "depts": [
+  "21",
+  "58",
+  "71",
+  "89"
+ ],
+ "region": "R27",
+ "zoneBase": 34950,
+ "zoneCount": 1994,
+ "areaCount": 70,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 539486,
+  "cy0": 609974,
+  "nx": 29149,
+  "ny": 10048
+ },
+ "extent": {
+  "minLon": 2.844895,
+  "minLat": 46.156065,
+  "maxLon": 5.518765,
+  "maxLat": 48.400055
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 436462,
+   "sha256": "a84f84ad5fe282f754044151b6a8d574ecc07f81fa5ead299a8b6402797601a3"
+  },
+  "areas.json": {
+   "bytes": 40371,
+   "sha256": "4ef6ff2be33efd664a2f6e32344caa3e66c709512cbd0635c4290a6a52c6fbae"
+  },
+  "zones.bin": {
+   "bytes": 3388576,
+   "sha256": "1037407864f01a4a7c10903d2d59c36fe9c9d22f325ce300bbf7dbfa6153794b"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2950723,
+   "sha256": "ed2d1207b7c47b0b4192b55ef3c46b49bae141a92b3fdf4861063f70de8cd2ad"
+  },
+  "poi.json": {
+   "bytes": 1233278,
+   "sha256": "51144f0b4004813fe14a0b5d9dfeb35c16350982755ddb53f432d880bdbde739"
+  },
+  "tiles.pmtiles": {
+   "bytes": 13056184,
+   "sha256": "fc54766bab9b9e92f4b79a4bc3b2684745d6a55b6e20332741811e3d58bb6caf"
+  }
+ },
+ "totalBytes": 21105594,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

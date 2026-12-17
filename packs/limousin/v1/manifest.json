@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "id": "limousin",
+ "name": "Limousin",
+ "depts": [
+  "19",
+  "23",
+  "87"
+ ],
+ "region": "R75",
+ "zoneBase": 14750,
+ "zoneCount": 730,
+ "areaCount": 37,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 553647,
+  "cy0": 604417,
+  "nx": 26320,
+  "ny": 6891
+ },
+ "extent": {
+  "minLon": 0.62924,
+  "minLat": 44.920285,
+  "maxLon": 2.611285,
+  "maxLat": 46.455365
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 161639,
+   "sha256": "77ede10a272b4336d65a82d39921336a2f39983f8e1593949916439ca68f1d52"
+  },
+  "areas.json": {
+   "bytes": 18273,
+   "sha256": "1466a16847fac1e9fc1ed7debeb8b885fa408f24a1a511b95dc7a13ba638c95b"
+  },
+  "zones.bin": {
+   "bytes": 1854756,
+   "sha256": "db253cec72d7ba081fe370a841bbc39faa3385ba40fb552ab61ac39ee8ea1ab8"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1663527,
+   "sha256": "969b63da69b1d384280d348f1f3b27d097cb8b01a562e98701b7f0760f3413ce"
+  },
+  "poi.json": {
+   "bytes": 509743,
+   "sha256": "acb563d53d2736e9d62ce05f5524175eabb31ad79df715ce5a7a0ee8182d1a76"
+  },
+  "tiles.pmtiles": {
+   "bytes": 9317541,
+   "sha256": "3f854255c8a9433aaa6389a16ca2d794437b4dfc207381335d235831ee212e67"
+  }
+ },
+ "totalBytes": 13525479,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

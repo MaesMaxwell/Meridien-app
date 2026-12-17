@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "id": "reunion",
+ "name": "La Réunion",
+ "depts": [
+  "974"
+ ],
+ "region": "R04",
+ "zoneBase": 39350,
+ "zoneCount": 24,
+ "areaCount": 7,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 974493,
+  "cy0": 307357,
+  "nx": 9138,
+  "ny": 2334
+ },
+ "extent": {
+  "minLon": 55.216495,
+  "minLat": -21.38963,
+  "maxLon": 55.836655,
+  "maxLat": -20.8718
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 5477,
+   "sha256": "ce55620cd0ccb17c4aa1b861ec6164f7786950f8685da754c56722fc4e87ee66"
+  },
+  "areas.json": {
+   "bytes": 2491,
+   "sha256": "ad2309dfde277bc615689d0b7fa0f50ac602f99c49bba704db96fc3bbbd92b8d"
+  },
+  "zones.bin": {
+   "bytes": 140298,
+   "sha256": "8b3a3ff11c282de918aedffe040f86fa8361682fa09236a82948b8dbd26ff223"
+  },
+  "accessible.bin.gz": {
+   "bytes": 204718,
+   "sha256": "58411b72abcf56eaab4bb04f66fea6f879eb2936678cafbf39e464ea20434cbc"
+  },
+  "poi.json": {
+   "bytes": 29548,
+   "sha256": "6e69583c86a0812004636045cba22b67c16a8256fb92dd4da1a8f80d3b989c08"
+  },
+  "tiles.pmtiles": {
+   "bytes": 851238,
+   "sha256": "e1e37b2c47da65d87006652a729b9b482ca6ff044e5127222d631c2b313e6596"
+  }
+ },
+ "totalBytes": 1233770,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

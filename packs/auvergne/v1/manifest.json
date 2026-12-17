@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "id": "auvergne",
+ "name": "Auvergne",
+ "depts": [
+  "03",
+  "15",
+  "43",
+  "63"
+ ],
+ "region": "R84",
+ "zoneBase": 4250,
+ "zoneCount": 1284,
+ "areaCount": 50,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 558041,
+  "cy0": 603061,
+  "nx": 27895,
+  "ny": 9801
+ },
+ "extent": {
+  "minLon": 2.06288,
+  "minLat": 44.615765,
+  "maxLon": 4.490825,
+  "maxLat": 46.804285
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 280207,
+   "sha256": "90cb4e1d1f35ed4f3c334242c3aa0befe4b7eb852475da600b0b8fd4660d3d65"
+  },
+  "areas.json": {
+   "bytes": 27356,
+   "sha256": "59eba63c649fb25845726e388d85d0704711a274030cdf1ac4df7e557c9a1c7e"
+  },
+  "zones.bin": {
+   "bytes": 2686506,
+   "sha256": "080125aad7ddde5e4c439c65f02ca1e05bba6073bd338d9c1d5c64b23fe49aeb"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2579122,
+   "sha256": "d89a5ec2998a33954759de1c5ce9b5b9cd761febc3a03ba91adbc3615ae70577"
+  },
+  "poi.json": {
+   "bytes": 862596,
+   "sha256": "24e6dce2e3ba91e372c2dd1481b99077339016a0bb462fd74b2a3786edced9c2"
+  },
+  "tiles.pmtiles": {
+   "bytes": 12887086,
+   "sha256": "3f765a039e6e442869568d9cd8e864e77783073d62463994047dcc9fcec48e90"
+  }
+ },
+ "totalBytes": 19322873,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

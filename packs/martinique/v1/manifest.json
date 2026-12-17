@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "id": "martinique",
+ "name": "Martinique",
+ "depts": [
+  "972"
+ ],
+ "region": "R02",
+ "zoneBase": 39150,
+ "zoneCount": 34,
+ "areaCount": 5,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 512017,
+  "cy0": 467650,
+  "nx": 1809,
+  "ny": 2183
+ },
+ "extent": {
+  "minLon": -61.22904,
+  "minLat": 14.388645,
+  "maxLon": -60.809655,
+  "maxLat": 14.878715
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 7770,
+   "sha256": "66a79e7b867a62ab524f22aa4a2459a031d9a3bdd21f70dad8f070df5cf47a5d"
+  },
+  "areas.json": {
+   "bytes": 1880,
+   "sha256": "8cf5b304c769ad291f98405c7fa6dd7c742a335a61a0b4a1ba9ea505eb257c99"
+  },
+  "zones.bin": {
+   "bytes": 163760,
+   "sha256": "0344d537f7f9e6e649504dc295244613c7dd535bd746b9a139052543163d9069"
+  },
+  "accessible.bin.gz": {
+   "bytes": 122121,
+   "sha256": "0a578c40a1f32c870d57ebdaa7fa3f275da37f6e1061ff9c870660d14fe94876"
+  },
+  "poi.json": {
+   "bytes": 39434,
+   "sha256": "c967833f4b9dabb6aa5744ae7b505765fb844af9010bbbe31f6853df040e52cc"
+  },
+  "tiles.pmtiles": {
+   "bytes": 441433,
+   "sha256": "09afb1d28ccb19830b6a1b09b20e65a381228169563cf126114111baa2367be9"
+  }
+ },
+ "totalBytes": 776398,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

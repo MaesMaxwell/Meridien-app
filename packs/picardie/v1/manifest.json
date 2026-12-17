@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "id": "picardie",
+ "name": "Picardie",
+ "depts": [
+  "02",
+  "60",
+  "80"
+ ],
+ "region": "R32",
+ "zoneBase": 26650,
+ "zoneCount": 2250,
+ "areaCount": 57,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 513728,
+  "cy0": 621967,
+  "nx": 29922,
+  "ny": 6865
+ },
+ "extent": {
+  "minLon": 1.38022,
+  "minLat": 48.837215,
+  "maxLon": 4.255835,
+  "maxLat": 50.366335
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 490740,
+   "sha256": "235a5088af0b306eb26f193f62369ed9d1bdae22bbbe3c220e9102eb8a428e00"
+  },
+  "areas.json": {
+   "bytes": 38063,
+   "sha256": "6756986b4074c9e978c04abb96067dd25ae6bf3b8aa582db3accc7f29a2f654e"
+  },
+  "zones.bin": {
+   "bytes": 2849926,
+   "sha256": "297e17852911fa0e6ffce457e3dc5e07b2aeacd1ee64380e0b8630ef3a18fb61"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1811421,
+   "sha256": "5bb0b613d63f26a21f4b1900078dc16c80bd0503a5e314363fbe8dacaea60bb5"
+  },
+  "poi.json": {
+   "bytes": 946953,
+   "sha256": "beac63bb8fd945129a548ab6e107e1e75f10b5ac85b76b05172bcddd77d9db01"
+  },
+  "tiles.pmtiles": {
+   "bytes": 7905083,
+   "sha256": "3f92248d3b7174b5d6d35b73af1bea04a20a707e6a6371bc8f399e904c13680a"
+  }
+ },
+ "totalBytes": 14042186,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

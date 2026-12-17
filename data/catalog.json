@@ -1,0 +1,1998 @@
+{
+ "format": 2,
+ "registry": "2026-12-a",
+ "hosts": {
+  "app": "./"
+ },
+ "regions": [
+  {
+   "id": "R84",
+   "name": "Auvergne-Rhône-Alpes",
+   "group": "metropole",
+   "pieces": [
+    "alpes",
+    "rhone",
+    "auvergne"
+   ]
+  },
+  {
+   "id": "R93",
+   "name": "Provence-Alpes-Côte d'Azur",
+   "group": "metropole",
+   "pieces": [
+    "paca"
+   ]
+  },
+  {
+   "id": "R76",
+   "name": "Occitanie",
+   "group": "metropole",
+   "pieces": [
+    "midi-pyrenees",
+    "languedoc"
+   ]
+  },
+  {
+   "id": "R94",
+   "name": "Corse",
+   "group": "metropole",
+   "pieces": [
+    "corse"
+   ]
+  },
+  {
+   "id": "R75",
+   "name": "Nouvelle-Aquitaine",
+   "group": "metropole",
+   "pieces": [
+    "aquitaine",
+    "limousin",
+    "poitou"
+   ]
+  },
+  {
+   "id": "R52",
+   "name": "Pays de la Loire",
+   "group": "metropole",
+   "pieces": [
+    "pays-loire"
+   ]
+  },
+  {
+   "id": "R53",
+   "name": "Bretagne",
+   "group": "metropole",
+   "pieces": [
+    "bretagne"
+   ]
+  },
+  {
+   "id": "R24",
+   "name": "Centre-Val de Loire",
+   "group": "metropole",
+   "pieces": [
+    "centre"
+   ]
+  },
+  {
+   "id": "R28",
+   "name": "Normandie",
+   "group": "metropole",
+   "pieces": [
+    "basse-normandie",
+    "haute-normandie"
+   ]
+  },
+  {
+   "id": "R32",
+   "name": "Hauts-de-France",
+   "group": "metropole",
+   "pieces": [
+    "nord-pdc",
+    "picardie"
+   ]
+  },
+  {
+   "id": "R44",
+   "name": "Grand Est",
+   "group": "metropole",
+   "pieces": [
+    "alsace",
+    "lorraine",
+    "champagne"
+   ]
+  },
+  {
+   "id": "R27",
+   "name": "Bourgogne-Franche-Comté",
+   "group": "metropole",
+   "pieces": [
+    "bourgogne",
+    "franche-comte"
+   ]
+  },
+  {
+   "id": "R11",
+   "name": "Île-de-France",
+   "group": "metropole",
+   "pieces": [
+    "idf"
+   ],
+   "bbox": [
+    1.4463,
+    48.120075,
+    3.559025,
+    49.24149
+   ]
+  },
+  {
+   "id": "R01",
+   "name": "Guadeloupe",
+   "group": "outre-mer",
+   "pieces": [
+    "guadeloupe"
+   ],
+   "bbox": [
+    -61.80984,
+    15.83202,
+    -61.00196,
+    16.51449
+   ]
+  },
+  {
+   "id": "R02",
+   "name": "Martinique",
+   "group": "outre-mer",
+   "pieces": [
+    "martinique"
+   ],
+   "bbox": [
+    -61.22904,
+    14.388645,
+    -60.809655,
+    14.878715
+   ]
+  },
+  {
+   "id": "R03",
+   "name": "Guyane",
+   "group": "outre-mer",
+   "pieces": [
+    "guyane"
+   ],
+   "bbox": [
+    -54.602415,
+    2.111075,
+    -51.619065,
+    5.74868
+   ]
+  },
+  {
+   "id": "R04",
+   "name": "La Réunion",
+   "group": "outre-mer",
+   "pieces": [
+    "reunion"
+   ],
+   "bbox": [
+    55.216495,
+    -21.38963,
+    55.836655,
+    -20.8718
+   ]
+  },
+  {
+   "id": "R06",
+   "name": "Mayotte",
+   "group": "outre-mer",
+   "pieces": [
+    "mayotte"
+   ],
+   "bbox": [
+    45.01833,
+    -13.005415,
+    45.29999,
+    -12.63659
+   ]
+  }
+ ],
+ "pieces": [
+  {
+   "id": "idf",
+   "name": "Île-de-France",
+   "region": "R11",
+   "depts": [
+    "75",
+    "77",
+    "78",
+    "91",
+    "92",
+    "93",
+    "94",
+    "95"
+   ],
+   "status": "built",
+   "base": true,
+   "host": "app",
+   "path": "data/",
+   "version": 1,
+   "zoneBase": 0,
+   "zoneCount": 1286,
+   "zoneReserve": 1286,
+   "totalBytes": 30034637,
+   "files": {
+    "SOURCES.md": {
+     "bytes": 79052,
+     "sha256": "27c3640351a18035a068d3880e04c8fdf0222504ce2008a37210b4f3bc0a8702"
+    },
+    "accessible.bin.gz": {
+     "bytes": 1302054,
+     "sha256": "1677b9206f38875701c23da70c2f99a959d449c268f56e41059974592855d03a"
+    },
+    "areas.json": {
+     "bytes": 31117,
+     "sha256": "3099b0e0b8817d6bb0aa59112a0f04f47b7f4376a437f8bc0a2f2f5e51847e35"
+    },
+    "atlas.json": {
+     "bytes": 864359,
+     "sha256": "b579f16f6ccf8eecdd37ca2d714214a56dbc2c333a4d7287df00ddf477e6ed0b"
+    },
+    "grid.json": {
+     "bytes": 226,
+     "sha256": "ac315bea573149b79859f843f3f203d7ef892733575a50f2ca9ec59b61e22fd4"
+    },
+    "idf.pmtiles": {
+     "bytes": 8757557,
+     "sha256": "10112f3e283a2a977ff78eb01de0b034dda59c200f45e9fb2439f846c93fbe84"
+    },
+    "pc.pmtiles": {
+     "bytes": 16054831,
+     "sha256": "93b53b9bc3bf94c011ce0da771d452895d83880a81b3701fccf92a233ecf4df1"
+    },
+    "poi.json": {
+     "bytes": 1028011,
+     "sha256": "c0fe5fbbbd21c15cddd9e5e9abea4bf59c7255a53fe423b02946df763ea38211"
+    },
+    "zones.bin": {
+     "bytes": 1637346,
+     "sha256": "4cdb7a321ed9b5218e8b486551e958c323dd8fe63eec5127866c6656fdbc0631"
+    },
+    "zones.json": {
+     "bytes": 280084,
+     "sha256": "785ba00be5978c390ab2e103aeead0659ce63da15f875999a061b62444218b5b"
+    }
+   },
+   "tiers": {
+    "game": [
+     "SOURCES.md",
+     "accessible.bin.gz",
+     "areas.json",
+     "atlas.json",
+     "grid.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "idf.pmtiles",
+     "pc.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "alpes",
+   "name": "Alpes du Nord",
+   "region": "R84",
+   "depts": [
+    "73",
+    "74",
+    "38"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/alpes/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 1286,
+   "zoneCount": 1064,
+   "zoneReserve": 1064,
+   "totalBytes": 24572622,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1947264,
+     "sha256": "b6834b2f7736e3798186d81e5de99401e3585ccaac5f4061347a45b2fc309386"
+    },
+    "alpes.pmtiles": {
+     "bytes": 18433970,
+     "sha256": "008a7a670277c60d9614fd18b08f67ddc850e21b85353339b7acb94e0d33cd35"
+    },
+    "areas.json": {
+     "bytes": 28709,
+     "sha256": "8473b7cf9db29f20cd379f45f29151700a1cf775c7e486aa5d51050497513680"
+    },
+    "domaines.json": {
+     "bytes": 1210485,
+     "sha256": "427a8a7b3c782c2a7f98b754580cbecf31716bd8da376f173ae0e65883b37d87"
+    },
+    "manifest.json": {
+     "bytes": 1650,
+     "sha256": "a15f1c8df6d9ade526ea13b2766af749fe324bffb800ee643f27ea1f9602cb5c"
+    },
+    "poi.json": {
+     "bytes": 885951,
+     "sha256": "cba1d47452e331a4c65bab4f8c84b5fecb35e2b325899ef4178574880701d82e"
+    },
+    "zones.bin": {
+     "bytes": 1831302,
+     "sha256": "c1f5a66101be721887152bbdbc5d26e01809c82d2757e72eb603d0e30688d4f1"
+    },
+    "zones.json": {
+     "bytes": 233291,
+     "sha256": "6c66394dd98d1a1ef2d967781db42ff744a6667cf633502f596aab528a2f23bb"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "domaines.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "alpes.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "rhone",
+   "name": "Rhône-Alpes (reste)",
+   "region": "R84",
+   "depts": [
+    "01",
+    "07",
+    "26",
+    "42",
+    "69"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/rhone/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 2350,
+   "zoneCount": 1687,
+   "zoneReserve": 1900,
+   "totalBytes": 28987760,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2902319,
+     "sha256": "d588d912f07c9ce2c5c9cef4c2d679cb62d84bf6598b8fb2346d213b42ae11b5"
+    },
+    "areas.json": {
+     "bytes": 38791,
+     "sha256": "791db83e73a78a4f1e32ce365aaf34167530dac7b7c9f1d24f8645c1e1f2350e"
+    },
+    "manifest.json": {
+     "bytes": 1848,
+     "sha256": "eb4d935f123fde5c20303af690aa320aa815f75836eaae990ae9cec9c8e5c1c2"
+    },
+    "poi.json": {
+     "bytes": 1341832,
+     "sha256": "88475dd95756db907fc39df2850172dee5bd1475554d667a628378c0776bf6ed"
+    },
+    "tiles.pmtiles": {
+     "bytes": 21471723,
+     "sha256": "de5bae25e5706c84cb5e49db0d07758260d3f5b41a42fc6830039b042c5cd4f0",
+     "parts": [
+      {
+       "name": "tiles.pmtiles.p00",
+       "bytes": 20000000,
+       "sha256": "6ebc1cebb6b87f402f1265bcbf1766a726a5577b101c9eceafb059e94a44a228"
+      },
+      {
+       "name": "tiles.pmtiles.p01",
+       "bytes": 1471723,
+       "sha256": "767fca6d3933bf03fb2e8efce79f198404b40ead13c4de9b5b003fda41e00ec7"
+      }
+     ]
+    },
+    "zones.bin": {
+     "bytes": 2861668,
+     "sha256": "d5b52ec727167671db0d89d65e9bdd76606669bbf0e4d981a0fb89e2f1abe046"
+    },
+    "zones.json": {
+     "bytes": 369579,
+     "sha256": "d0cb5b0577986e05167f709bb41e9bed1bff190373bfba495707f0a4bdd15f4a"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "auvergne",
+   "name": "Auvergne",
+   "region": "R84",
+   "depts": [
+    "03",
+    "15",
+    "43",
+    "63"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/auvergne/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 4250,
+   "zoneCount": 1284,
+   "zoneReserve": 1500,
+   "totalBytes": 19324380,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2579122,
+     "sha256": "d89a5ec2998a33954759de1c5ce9b5b9cd761febc3a03ba91adbc3615ae70577"
+    },
+    "areas.json": {
+     "bytes": 27356,
+     "sha256": "59eba63c649fb25845726e388d85d0704711a274030cdf1ac4df7e557c9a1c7e"
+    },
+    "manifest.json": {
+     "bytes": 1507,
+     "sha256": "1562de239640e4f39ccb19d6dbf5af7098ed4332632928c99e5b02c4c6a3a21d"
+    },
+    "poi.json": {
+     "bytes": 862596,
+     "sha256": "24e6dce2e3ba91e372c2dd1481b99077339016a0bb462fd74b2a3786edced9c2"
+    },
+    "tiles.pmtiles": {
+     "bytes": 12887086,
+     "sha256": "3f765a039e6e442869568d9cd8e864e77783073d62463994047dcc9fcec48e90"
+    },
+    "zones.bin": {
+     "bytes": 2686506,
+     "sha256": "080125aad7ddde5e4c439c65f02ca1e05bba6073bd338d9c1d5c64b23fe49aeb"
+    },
+    "zones.json": {
+     "bytes": 280207,
+     "sha256": "90cb4e1d1f35ed4f3c334242c3aa0befe4b7eb852475da600b0b8fd4660d3d65"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "paca",
+   "name": "Provence-Alpes-Côte d'Azur",
+   "region": "R93",
+   "depts": [
+    "04",
+    "05",
+    "06",
+    "13",
+    "83",
+    "84"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/paca/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 5750,
+   "zoneCount": 961,
+   "zoneReserve": 1100,
+   "totalBytes": 21851485,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 3050428,
+     "sha256": "b87f0d0b393945da0eec50a5dba75d5b4fbcbc73608ef3446c21f5794d43cf91"
+    },
+    "areas.json": {
+     "bytes": 28242,
+     "sha256": "7a33025f2374ca6e32b8714f4b59d278ff2863ff5564480d1627d43624db11c9"
+    },
+    "manifest.json": {
+     "bytes": 1538,
+     "sha256": "cc5bff6c4dc832865aff7d66a933767457aa6ae5ce9beb231dc2daf46e63aea9"
+    },
+    "poi.json": {
+     "bytes": 987973,
+     "sha256": "80450a49ac63cdf1a2522963c6b5eb7cf3102acaebab6f71102e69b22e62374e"
+    },
+    "tiles.pmtiles": {
+     "bytes": 15241390,
+     "sha256": "386f4358a1b4a5ea03025b3ad57c005c2ffadbc87fa6cacd4afd1ace1be357cd"
+    },
+    "zones.bin": {
+     "bytes": 2332422,
+     "sha256": "229e5999309a931322aba6701bee000c097c118dce13f0a88bec7c7bb2b67a03"
+    },
+    "zones.json": {
+     "bytes": 209492,
+     "sha256": "13678513cd99d0f8aa67ac019389243224cbe0adf08de495dc04a3a80475437b"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "midi-pyrenees",
+   "name": "Midi-Pyrénées",
+   "region": "R76",
+   "depts": [
+    "09",
+    "12",
+    "31",
+    "32",
+    "46",
+    "65",
+    "81",
+    "82"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/midi-pyrenees/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 6850,
+   "zoneCount": 2949,
+   "zoneReserve": 3300,
+   "totalBytes": 34244281,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 4493554,
+     "sha256": "4bc0e43deefbb24e050e45856a6b73c0a0d7e1482fc7f25d4b31a45cdf481dbc"
+    },
+    "areas.json": {
+     "bytes": 60974,
+     "sha256": "3e1973912f4a4e4de054ebd89235472975ea43746a2de73eb8f43ad9038ad86a"
+    },
+    "manifest.json": {
+     "bytes": 1879,
+     "sha256": "916b21cf2d651b38100a4699260a254ca2bcc549cb615e402b42e046ad7c6325"
+    },
+    "poi.json": {
+     "bytes": 1807175,
+     "sha256": "8634ff5a70a3645d30cc7fcf41f96b7e599a3dfdc2a87263a5686ae8a9848816"
+    },
+    "tiles.pmtiles": {
+     "bytes": 22493964,
+     "sha256": "e5326660c8fe0a41882ff38b66dd46db1d52915a4e0af6a4a1505d1e15d59b9c",
+     "parts": [
+      {
+       "name": "tiles.pmtiles.p00",
+       "bytes": 20000000,
+       "sha256": "8dce403c13e83cc84f2e3e0ef166d5d509278d80cfc2877992fbe1bf9a0072a2"
+      },
+      {
+       "name": "tiles.pmtiles.p01",
+       "bytes": 2493964,
+       "sha256": "363389da3377f7aa1421c89ad1e482c843802f3dc0101d6789517304661e9809"
+      }
+     ]
+    },
+    "zones.bin": {
+     "bytes": 4750528,
+     "sha256": "c665a54de9cde2a0298928b8800c87683db79179fb87484e6ee9a540725ff8ae"
+    },
+    "zones.json": {
+     "bytes": 636207,
+     "sha256": "9b05dac6e9ac755f7b51a24da3b71118c6ded5d9093cdd138f58c1378cc9e430"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "languedoc",
+   "name": "Languedoc-Roussillon",
+   "region": "R76",
+   "depts": [
+    "11",
+    "30",
+    "34",
+    "48",
+    "66"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/languedoc/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 10150,
+   "zoneCount": 1504,
+   "zoneReserve": 1700,
+   "totalBytes": 18820940,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2966080,
+     "sha256": "1e04b52d8af4d19e6de8c70037fc1713f1863c871565e708952f569b9ebc1222"
+    },
+    "areas.json": {
+     "bytes": 35507,
+     "sha256": "31d6e163c733fa1429e3fdcea2baf2d42d16af62f38545be6f5c8179e48d987b"
+    },
+    "manifest.json": {
+     "bytes": 1529,
+     "sha256": "831fcab8b962b87e01f2177b4f703715e2bb58a7b23e090b4f5325c5b0b8ad04"
+    },
+    "poi.json": {
+     "bytes": 1230699,
+     "sha256": "51b70f8d0d634fc4ed30bce8e13cf359438c359861402fff48e6ffa7762a7823"
+    },
+    "tiles.pmtiles": {
+     "bytes": 11513670,
+     "sha256": "56bc8d00c205fd931437465905b50fa6364dd3034a075bac3ab7b231a8e64bc3"
+    },
+    "zones.bin": {
+     "bytes": 2744010,
+     "sha256": "0f15b0ec4c98e94ef99184dd884b82766b8e8942bcf3217826cbccfa4e2c0f4d"
+    },
+    "zones.json": {
+     "bytes": 329445,
+     "sha256": "20c58f56ddb4a5a52e6f8f5de4a8b62ecfd1bee22258ba2c666bfec96c557a5f"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "corse",
+   "name": "Corse",
+   "region": "R94",
+   "depts": [
+    "2A",
+    "2B"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/corse/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 11850,
+   "zoneCount": 360,
+   "zoneReserve": 400,
+   "totalBytes": 4612074,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 555751,
+     "sha256": "7238c5d4ef97814b7e338296d7fc81a3d8d179074431b8e8a14dee21914a4255"
+    },
+    "areas.json": {
+     "bytes": 9973,
+     "sha256": "d0a6ad55fbbecece7c905e219f35caa682d09ca81f6eb1f042d1d8920a84577e"
+    },
+    "manifest.json": {
+     "bytes": 1480,
+     "sha256": "12b7c50409bdaa4f704c4f6718d1cd6195cb0fcd1811a37b235205c7cb1361e9"
+    },
+    "poi.json": {
+     "bytes": 247531,
+     "sha256": "1f3034af1bc4083d01fa007964f5b3b8bfe926ba64451942a2661b81cfe07a52"
+    },
+    "tiles.pmtiles": {
+     "bytes": 2874040,
+     "sha256": "73370aa896e8c37f54cebf077e25e0562c3054b342a22b1b8edb6dd0d15d0d58"
+    },
+    "zones.bin": {
+     "bytes": 845010,
+     "sha256": "a2ceb0900e74916820ba45bdc78dc31c11159e94dc5313ea14849edfbed6aeaf"
+    },
+    "zones.json": {
+     "bytes": 78289,
+     "sha256": "612be1ad31cd601aa1f51c96096ba0242b0ceea5f2a31e137cf7a1a4e84f9ca9"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "aquitaine",
+   "name": "Aquitaine",
+   "region": "R75",
+   "depts": [
+    "24",
+    "33",
+    "40",
+    "47",
+    "64"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/aquitaine/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 12250,
+   "zoneCount": 2229,
+   "zoneReserve": 2500,
+   "totalBytes": 27040392,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 3906231,
+     "sha256": "13a20fb9276c2e469dbb76e483222a1503c7bcf0c09b6d9361c339a4cee04a7e"
+    },
+    "areas.json": {
+     "bytes": 49627,
+     "sha256": "fa4f9798df871747e640852de410229cb18d3aea58ad1ba21e30cabfbdbfa817"
+    },
+    "manifest.json": {
+     "bytes": 1519,
+     "sha256": "abf7862f97f7ef4813d58feff215799ae0a8607d585e36567864aa4a219dd0f5"
+    },
+    "poi.json": {
+     "bytes": 1481353,
+     "sha256": "e37b63975129f80a6add90dbce0eb674af2a59b48a85b3625a2639b2bea64c7d"
+    },
+    "tiles.pmtiles": {
+     "bytes": 17236536,
+     "sha256": "7dfd46b3dcf40ac40d47af2185adb041ba45d9c8b633603caaa579c3ea59f4e1"
+    },
+    "zones.bin": {
+     "bytes": 3872822,
+     "sha256": "68b1add8aa8090bbcf5c743493b5a2b227895ab659a0025755050666314d6a2f"
+    },
+    "zones.json": {
+     "bytes": 492304,
+     "sha256": "3e62fccb12c863bf65252d24c27bcb77491f12b136db3df215cab5864dabed7a"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "limousin",
+   "name": "Limousin",
+   "region": "R75",
+   "depts": [
+    "19",
+    "23",
+    "87"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/limousin/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 14750,
+   "zoneCount": 730,
+   "zoneReserve": 900,
+   "totalBytes": 13526977,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1663527,
+     "sha256": "969b63da69b1d384280d348f1f3b27d097cb8b01a562e98701b7f0760f3413ce"
+    },
+    "areas.json": {
+     "bytes": 18273,
+     "sha256": "1466a16847fac1e9fc1ed7debeb8b885fa408f24a1a511b95dc7a13ba638c95b"
+    },
+    "manifest.json": {
+     "bytes": 1498,
+     "sha256": "bd864bec92aafd152aa587da051505d6b5326795b7be3fe8eec75b956bdf2ec1"
+    },
+    "poi.json": {
+     "bytes": 509743,
+     "sha256": "acb563d53d2736e9d62ce05f5524175eabb31ad79df715ce5a7a0ee8182d1a76"
+    },
+    "tiles.pmtiles": {
+     "bytes": 9317541,
+     "sha256": "3f854255c8a9433aaa6389a16ca2d794437b4dfc207381335d235831ee212e67"
+    },
+    "zones.bin": {
+     "bytes": 1854756,
+     "sha256": "db253cec72d7ba081fe370a841bbc39faa3385ba40fb552ab61ac39ee8ea1ab8"
+    },
+    "zones.json": {
+     "bytes": 161639,
+     "sha256": "77ede10a272b4336d65a82d39921336a2f39983f8e1593949916439ca68f1d52"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "poitou",
+   "name": "Poitou-Charentes",
+   "region": "R75",
+   "depts": [
+    "16",
+    "17",
+    "79",
+    "86"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/poitou/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 15650,
+   "zoneCount": 1346,
+   "zoneReserve": 1500,
+   "totalBytes": 15664557,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2593646,
+     "sha256": "0ee4c89a7c91091a3b018f2d63ad564c99e461dd34b68c5b8a0ca4c7e6cda559"
+    },
+    "areas.json": {
+     "bytes": 24573,
+     "sha256": "61441be8f7449f9392195f0fbe7ec658dbf7bff62bffe03f9e2d7a10bec7f5ba"
+    },
+    "manifest.json": {
+     "bytes": 1511,
+     "sha256": "0022bedadadedb9253d235375e723b2312c5f24ee8108a78f35020414dda1ae0"
+    },
+    "poi.json": {
+     "bytes": 896081,
+     "sha256": "7062b37fe6f3d0e213b591d304f59520d7dedaf29d1fb7cc91b24f92fd8f8b75"
+    },
+    "tiles.pmtiles": {
+     "bytes": 9317351,
+     "sha256": "6d19827537e940ef88f4152cf7817ad9020f453b86b953a7c597e2cc096c9010"
+    },
+    "zones.bin": {
+     "bytes": 2535730,
+     "sha256": "88aaf56d81fb05705f2866d7a8ae741ed7eb53431ba3d39136a5ea0a08cd9992"
+    },
+    "zones.json": {
+     "bytes": 295665,
+     "sha256": "a3af9edac8d2c04d16b23ae9690adecb9fc1605d9605475143c27c40d5c9722c"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "pays-loire",
+   "name": "Pays de la Loire",
+   "region": "R52",
+   "depts": [
+    "44",
+    "49",
+    "53",
+    "72",
+    "85"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/pays-loire/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 17150,
+   "zoneCount": 1232,
+   "zoneReserve": 1400,
+   "totalBytes": 18721344,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 3164496,
+     "sha256": "2cc44d845bde39b18ce5ac2a404c7f2e4ad40874b86e2d9a8d969d082d8f0e58"
+    },
+    "areas.json": {
+     "bytes": 35781,
+     "sha256": "8a737bbabd31664a4efad68d3416c8374e15ae061196520ecc67608b24c334f6"
+    },
+    "manifest.json": {
+     "bytes": 1528,
+     "sha256": "ac0c8ed648f0a93f2e6b97d8600fd6c0e116e7a113068b11dfe460450c123ba3"
+    },
+    "poi.json": {
+     "bytes": 1036424,
+     "sha256": "0da9a6a78c4fa35489dea5c750b49a3d85aaddda53e895bd46e486ac0f59da5e"
+    },
+    "tiles.pmtiles": {
+     "bytes": 11447052,
+     "sha256": "ba3cc0870fd67c9599e8e0fe33ccfe9dc37aa6ea81efe5c52397059106810b18"
+    },
+    "zones.bin": {
+     "bytes": 2759896,
+     "sha256": "0ed0e8067fdf83a11d8ea11b378acfe25bd91e38e0cda348d441357329bd6b6a"
+    },
+    "zones.json": {
+     "bytes": 276167,
+     "sha256": "017abaf95bc5b91496be1968e95cc2e01dd803cfcafa07bb3cba4de03255fd8b"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "bretagne",
+   "name": "Bretagne",
+   "region": "R53",
+   "depts": [
+    "22",
+    "29",
+    "35",
+    "56"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/bretagne/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 18550,
+   "zoneCount": 1206,
+   "zoneReserve": 1400,
+   "totalBytes": 19744263,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2962881,
+     "sha256": "8f8f185b4b813933f3808ea0f5d9dfd718cbadc7b924fd4edc8b1471ae003924"
+    },
+    "areas.json": {
+     "bytes": 33487,
+     "sha256": "4c44003b4f401199af15a48ec7d8e91ae094c56f4d50026567d5967c48b7c779"
+    },
+    "manifest.json": {
+     "bytes": 1512,
+     "sha256": "0024cc14f3c401f45d154bea89b4e99166e4e45b5af5d6ef1c5e71f7cceb28f1"
+    },
+    "poi.json": {
+     "bytes": 1182521,
+     "sha256": "e2abd4693031269eda1a4411b70f1e8b9ecbadf3a4557664b956bde63c78dcdf"
+    },
+    "tiles.pmtiles": {
+     "bytes": 12549281,
+     "sha256": "562c6ee5b33e960c7425fc11d06e956777766c5932aef630f74409d8c3cce031"
+    },
+    "zones.bin": {
+     "bytes": 2746828,
+     "sha256": "da820b31d6776fb875e5642ce2710c48a86af07a45a9fcde70cbecea29785f10"
+    },
+    "zones.json": {
+     "bytes": 267753,
+     "sha256": "7808c150fa370d3c7de58c08cffff10c4edc2d4b986c9d5240595282bb0e7e52"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "centre",
+   "name": "Centre-Val de Loire",
+   "region": "R24",
+   "depts": [
+    "18",
+    "28",
+    "36",
+    "37",
+    "41",
+    "45"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/centre/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 19950,
+   "zoneCount": 1756,
+   "zoneReserve": 2000,
+   "totalBytes": 21433612,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 3569818,
+     "sha256": "e20e2d35831d6bc48802e0f40b6019a69895bcd10f6c94ad63bb3100843cea40"
+    },
+    "areas.json": {
+     "bytes": 43991,
+     "sha256": "bc6f0096e0fa8a59310f74ca4b568e0446f475fd14a1dfcdc5c1a5f869f17bfd"
+    },
+    "manifest.json": {
+     "bytes": 1532,
+     "sha256": "2cfc7603b7c77dcedb65dfb2b63129e84d721b8210f5a2a5940b512b06415a32"
+    },
+    "poi.json": {
+     "bytes": 1266246,
+     "sha256": "4e05174ca7cfe419b2a5ab7c595a8f0e0a0ff35888523ff72ca0339f926e50e8"
+    },
+    "tiles.pmtiles": {
+     "bytes": 12715526,
+     "sha256": "44b6897b4f6fe40fb5f1511fcbd483a614d445ce44705ba01b4f6e4244372ed6"
+    },
+    "zones.bin": {
+     "bytes": 3449550,
+     "sha256": "ae445c8068bc6edd19e14280d6866f1cbaae71f31af70d0df33c9b5876fa8dd8"
+    },
+    "zones.json": {
+     "bytes": 386949,
+     "sha256": "7d40413ea41db23235ba3cec2a2a6960931c63faecd424c64a9e58f13408f9ee"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "basse-normandie",
+   "name": "Basse-Normandie",
+   "region": "R28",
+   "depts": [
+    "14",
+    "50",
+    "61"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/basse-normandie/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 21950,
+   "zoneCount": 1358,
+   "zoneReserve": 1500,
+   "totalBytes": 12002772,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1729051,
+     "sha256": "6b09a223b382a0581c0d543090b28d897af6a19bdc9649dce18233c297d3b7ec"
+    },
+    "areas.json": {
+     "bytes": 25547,
+     "sha256": "f9f74e13a2cc41ce9be9b4aaaf35155351282fe43efed88681ee194340349f67"
+    },
+    "manifest.json": {
+     "bytes": 1512,
+     "sha256": "df1852fc7d95d536848d4a085fff8c55d9642a1aa383edd66e045d23151d392d"
+    },
+    "poi.json": {
+     "bytes": 837113,
+     "sha256": "80b31562476fc99196660399f0ebce331e1f87fac121d716e452978a2448f6ff"
+    },
+    "tiles.pmtiles": {
+     "bytes": 7028624,
+     "sha256": "f5cf9d57215b52e266c2b2a22da7064db6368647580fbe47404dabf9076bb496"
+    },
+    "zones.bin": {
+     "bytes": 2079486,
+     "sha256": "088352920e4c0cdbb42490983738c86edb6eb1fd964eb63223d821b1c3b6bbdf"
+    },
+    "zones.json": {
+     "bytes": 301439,
+     "sha256": "c319bc320d5e47e1c85a98f239c5d6502c9e8e13595d22b5b0bf3c0b9da58514"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "haute-normandie",
+   "name": "Haute-Normandie",
+   "region": "R28",
+   "depts": [
+    "27",
+    "76"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/haute-normandie/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 23450,
+   "zoneCount": 1293,
+   "zoneReserve": 1500,
+   "totalBytes": 9193403,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1185455,
+     "sha256": "5229b7ace10cc53273ee68576648967b768dd16d39c2a3fa159d5503abf4c21a"
+    },
+    "areas.json": {
+     "bytes": 22389,
+     "sha256": "1fc49beccae0bafab442658f7bb1dca76945563de6275367c7e854e5f4fed5e5"
+    },
+    "manifest.json": {
+     "bytes": 1503,
+     "sha256": "04673a987bf8d498042e2a40735d1785c42275201fd9ea8dac47f5d172c0000f"
+    },
+    "poi.json": {
+     "bytes": 582279,
+     "sha256": "f4c20146b7d1cba626f9cf65d30c0908fb11fa8a0a294aeae28b8f1aced906bf"
+    },
+    "tiles.pmtiles": {
+     "bytes": 5383767,
+     "sha256": "1930f7b95d613900edb6c7beae97835c174f41e2003ad22c33a382fec72795c6"
+    },
+    "zones.bin": {
+     "bytes": 1731972,
+     "sha256": "2742d45857702a099e970511340426829c36eda2de65b3105529be7b03ec6063"
+    },
+    "zones.json": {
+     "bytes": 286038,
+     "sha256": "7185c80064fcf84c7befa5ec536d835619e789e0f43e64ddf5516c39a5f75a30"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "nord-pdc",
+   "name": "Nord-Pas-de-Calais",
+   "region": "R32",
+   "depts": [
+    "59",
+    "62"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/nord-pdc/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 24950,
+   "zoneCount": 1538,
+   "zoneReserve": 1700,
+   "totalBytes": 10484470,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1248452,
+     "sha256": "059d853e76ea1551f1d16c865c07d159774d0eba052d68967327186afa7d0a8e"
+    },
+    "areas.json": {
+     "bytes": 25006,
+     "sha256": "c99b67faf4a48b51d3e8e94188384b1f2cfeb5b40b644b59af06ba5c59b4bbdf"
+    },
+    "manifest.json": {
+     "bytes": 1499,
+     "sha256": "c14595665a19169d727a14042eef371f9c4590f9a9dd129a5623fcd76e490e76"
+    },
+    "poi.json": {
+     "bytes": 872622,
+     "sha256": "be2c136210576ddc65a47bb4781cbf8706cb419c7fe4a0584516511104aa7227"
+    },
+    "tiles.pmtiles": {
+     "bytes": 6088966,
+     "sha256": "f4b7ad92dc970b5b8b1feac9e582064485f3882f58828fecd651bec57ce6a32a"
+    },
+    "zones.bin": {
+     "bytes": 1915496,
+     "sha256": "2510cb0eed79438e46178e18e6ee1202dcaff4fddf1d9dffa55a3ce6def40d4d"
+    },
+    "zones.json": {
+     "bytes": 332429,
+     "sha256": "3259cadad02a22d205203857fc0a0776395669500e1a771836edb6280a699265"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "picardie",
+   "name": "Picardie",
+   "region": "R32",
+   "depts": [
+    "02",
+    "60",
+    "80"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/picardie/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 26650,
+   "zoneCount": 2250,
+   "zoneReserve": 2500,
+   "totalBytes": 14043685,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1811421,
+     "sha256": "5bb0b613d63f26a21f4b1900078dc16c80bd0503a5e314363fbe8dacaea60bb5"
+    },
+    "areas.json": {
+     "bytes": 38063,
+     "sha256": "6756986b4074c9e978c04abb96067dd25ae6bf3b8aa582db3accc7f29a2f654e"
+    },
+    "manifest.json": {
+     "bytes": 1499,
+     "sha256": "dc85861bd18214d555f4b6823d3f09fda8e34b5ee666e82325a0cb50d70267d8"
+    },
+    "poi.json": {
+     "bytes": 946953,
+     "sha256": "beac63bb8fd945129a548ab6e107e1e75f10b5ac85b76b05172bcddd77d9db01"
+    },
+    "tiles.pmtiles": {
+     "bytes": 7905083,
+     "sha256": "3f92248d3b7174b5d6d35b73af1bea04a20a707e6a6371bc8f399e904c13680a"
+    },
+    "zones.bin": {
+     "bytes": 2849926,
+     "sha256": "297e17852911fa0e6ffce457e3dc5e07b2aeacd1ee64380e0b8630ef3a18fb61"
+    },
+    "zones.json": {
+     "bytes": 490740,
+     "sha256": "235a5088af0b306eb26f193f62369ed9d1bdae22bbbe3c220e9102eb8a428e00"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "alsace",
+   "name": "Alsace",
+   "region": "R44",
+   "depts": [
+    "67",
+    "68"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/alsace/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 29150,
+   "zoneCount": 880,
+   "zoneReserve": 1000,
+   "totalBytes": 8253797,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1046173,
+     "sha256": "bd98c0229cb9e646e67c8aa3ac782879aa92a410bfb6f40d0018c45180c391de"
+    },
+    "areas.json": {
+     "bytes": 21512,
+     "sha256": "c26b68fe3d4d1b81a1dce78e065f066bff58369814d9ecbdce3f9421184c0755"
+    },
+    "manifest.json": {
+     "bytes": 1484,
+     "sha256": "17cd93324a8541e89fe325b6b3d12927b8130f9537fbc9aa4b2fc7ced1107469"
+    },
+    "poi.json": {
+     "bytes": 580274,
+     "sha256": "ff8299a99d274267b790d524b5d93146633a6e398790032ff6fbf2fcce624106"
+    },
+    "tiles.pmtiles": {
+     "bytes": 5255688,
+     "sha256": "865ac3a82aee294673c2edc9737b66504a178ea29f813db5acb9cb55bdc08f12"
+    },
+    "zones.bin": {
+     "bytes": 1156424,
+     "sha256": "eb3c2870f5e9d0bdcfd150f48292120c2b865e8b2946950ac68fec4a03cdd976"
+    },
+    "zones.json": {
+     "bytes": 192242,
+     "sha256": "9824737a0633731ea182a7ef608594d6c4395c0652610b9b800129811bb3c366"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "lorraine",
+   "name": "Lorraine",
+   "region": "R44",
+   "depts": [
+    "54",
+    "55",
+    "57",
+    "88"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/lorraine/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 30150,
+   "zoneCount": 2322,
+   "zoneReserve": 2600,
+   "totalBytes": 18489365,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2251021,
+     "sha256": "fa48de520b831ed822e541e8b504d45d3183af51cbab0e0936f5573f063d0394"
+    },
+    "areas.json": {
+     "bytes": 43546,
+     "sha256": "0fdd7e2f2971c9bceb16e91a4e3a80f4325683afaacddd7b1c104b3a65222610"
+    },
+    "manifest.json": {
+     "bytes": 1509,
+     "sha256": "2037a4bf0922fbb5e68a465adc5c1bb5705e688df25ce57eb84f3e7eb797eff2"
+    },
+    "poi.json": {
+     "bytes": 1282352,
+     "sha256": "2b96f0d26a2216b60de63c3c80a5ab87ac8e2aea7a9c506a2c36f30f8e7ef04d"
+    },
+    "tiles.pmtiles": {
+     "bytes": 11229911,
+     "sha256": "db0a975c60f4a3ff91238ea31646eeb3cdfa644b76f01d19e9a8917eb1d8731f"
+    },
+    "zones.bin": {
+     "bytes": 3174994,
+     "sha256": "a97be0a2bc5521971bacb8897daeeedf45e6a87cc4ec70a13364e93415e73c3b"
+    },
+    "zones.json": {
+     "bytes": 506032,
+     "sha256": "cc7a6ba3b8f4649aab81b58f7166d86e3ff852cf50fd2e1af927b5ed055eefb6"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "champagne",
+   "name": "Champagne-Ardenne",
+   "region": "R44",
+   "depts": [
+    "08",
+    "10",
+    "51",
+    "52"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/champagne/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 32750,
+   "zoneCount": 1916,
+   "zoneReserve": 2200,
+   "totalBytes": 15572138,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2206619,
+     "sha256": "e91510dd4ef753fe87feb3e4ac255b8c5c3ff509e052098af668bad15974da0d"
+    },
+    "areas.json": {
+     "bytes": 31595,
+     "sha256": "48718674741847d41f5509bd0cae6a7f82657d3d0675dca1bc2a2460e8cf4ab0"
+    },
+    "manifest.json": {
+     "bytes": 1517,
+     "sha256": "500ec3dc4468811257e81e60ab6ead709ccd1d05e091e0879e49e24725a6759d"
+    },
+    "poi.json": {
+     "bytes": 830351,
+     "sha256": "de0aa5c5a2f9330feb70df99068d94c6406da86922a6ab2eff80450ab6814602"
+    },
+    "tiles.pmtiles": {
+     "bytes": 9066798,
+     "sha256": "5f5c885a3941cc033c1d4a78eb0bb4f47d66f84b2d984ef47aa19c4ac6db895c"
+    },
+    "zones.bin": {
+     "bytes": 3018044,
+     "sha256": "2a6a9e6f69b134c10d5bdf000dd4d1111bbad6756dd3c21da33634464a23bef5"
+    },
+    "zones.json": {
+     "bytes": 417214,
+     "sha256": "10124c7b0db129944ebe77926f19a4bbc0419282b3d1706e3682e0bbe32d3a97"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "bourgogne",
+   "name": "Bourgogne",
+   "region": "R27",
+   "depts": [
+    "21",
+    "58",
+    "71",
+    "89"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/bourgogne/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 34950,
+   "zoneCount": 1994,
+   "zoneReserve": 2200,
+   "totalBytes": 21107107,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 2950723,
+     "sha256": "ed2d1207b7c47b0b4192b55ef3c46b49bae141a92b3fdf4861063f70de8cd2ad"
+    },
+    "areas.json": {
+     "bytes": 40371,
+     "sha256": "4ef6ff2be33efd664a2f6e32344caa3e66c709512cbd0635c4290a6a52c6fbae"
+    },
+    "manifest.json": {
+     "bytes": 1513,
+     "sha256": "7e66cf3b00789010320fa885e75df2816a06d6fe45238d6f39757663df924a2e"
+    },
+    "poi.json": {
+     "bytes": 1233278,
+     "sha256": "51144f0b4004813fe14a0b5d9dfeb35c16350982755ddb53f432d880bdbde739"
+    },
+    "tiles.pmtiles": {
+     "bytes": 13056184,
+     "sha256": "fc54766bab9b9e92f4b79a4bc3b2684745d6a55b6e20332741811e3d58bb6caf"
+    },
+    "zones.bin": {
+     "bytes": 3388576,
+     "sha256": "1037407864f01a4a7c10903d2d59c36fe9c9d22f325ce300bbf7dbfa6153794b"
+    },
+    "zones.json": {
+     "bytes": 436462,
+     "sha256": "a84f84ad5fe282f754044151b6a8d574ecc07f81fa5ead299a8b6402797601a3"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "franche-comte",
+   "name": "Franche-Comté",
+   "region": "R27",
+   "depts": [
+    "25",
+    "39",
+    "70",
+    "90"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/franche-comte/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 37150,
+   "zoneCount": 1703,
+   "zoneReserve": 1900,
+   "totalBytes": 15014838,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 1642349,
+     "sha256": "b22d2a8f54299164d23f0d8f95392a2e10f59ce6982a55fdf4b19dc72fe0c2e6"
+    },
+    "areas.json": {
+     "bytes": 33466,
+     "sha256": "c8c96afd7e5c0848f72585000cb6288e7b115e0c7bc02cb13d8a68d3cb2013fe"
+    },
+    "manifest.json": {
+     "bytes": 1519,
+     "sha256": "2eb64d694d47df2a41c6a780fadf3e75ed71e58505943029f2fec2b7beb8d1d9"
+    },
+    "poi.json": {
+     "bytes": 804009,
+     "sha256": "2478a38d05273caddf79ea3fa1aefe96d3c36a68f9cd86ce8d441f5ae1558b09"
+    },
+    "tiles.pmtiles": {
+     "bytes": 9844369,
+     "sha256": "45323ad394f3afede3e8007a9cad486e01fe38d4f8014d28fdd620653c045556"
+    },
+    "zones.bin": {
+     "bytes": 2317056,
+     "sha256": "1e0509245dd95e794c0dd2010565f4c39ff461aa0ca4bbb4b41a434c123cc778"
+    },
+    "zones.json": {
+     "bytes": 372070,
+     "sha256": "18faa5127c916738ffb401e0bdec315d12d79d4dadef2e787038a99d63a2772b"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "guadeloupe",
+   "name": "Guadeloupe",
+   "region": "R01",
+   "depts": [
+    "971"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/guadeloupe/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 39050,
+   "zoneCount": 32,
+   "zoneReserve": 100,
+   "totalBytes": 1045322,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 167293,
+     "sha256": "06d2a5f7f8931428b68822b55e562037afbe6d7723b8b42ca61a306ccae6d3f0"
+    },
+    "areas.json": {
+     "bytes": 2749,
+     "sha256": "c11c056e14fe6322e6595f239123873ef59ac5691bfbb2943d4f30d3ed568387"
+    },
+    "manifest.json": {
+     "bytes": 1477,
+     "sha256": "05f8638be490abbc5437370385aeb1a1140e543918ee1cda89983b7bf601ae39"
+    },
+    "poi.json": {
+     "bytes": 44043,
+     "sha256": "be6c8e80b4832d6d2b7e162f04c686ee6b948e52239b275183a4c450325fab5d"
+    },
+    "tiles.pmtiles": {
+     "bytes": 650589,
+     "sha256": "2c87d0015e2be36691fbd0db35938323836d69fcd7aa1f213c253fd9dbca7fdd"
+    },
+    "zones.bin": {
+     "bytes": 171886,
+     "sha256": "d5cbe7d3a7fc61c2ac1b150a34eb747fb1ffb0eb767ed87bd8ca4ba3bf306c5d"
+    },
+    "zones.json": {
+     "bytes": 7285,
+     "sha256": "9a46e04bcfa23183a32fefe0e9967eb78b3481726bc2265ab7e6383909f741fb"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "martinique",
+   "name": "Martinique",
+   "region": "R02",
+   "depts": [
+    "972"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/martinique/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 39150,
+   "zoneCount": 34,
+   "zoneReserve": 100,
+   "totalBytes": 777877,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 122121,
+     "sha256": "0a578c40a1f32c870d57ebdaa7fa3f275da37f6e1061ff9c870660d14fe94876"
+    },
+    "areas.json": {
+     "bytes": 1880,
+     "sha256": "8cf5b304c769ad291f98405c7fa6dd7c742a335a61a0b4a1ba9ea505eb257c99"
+    },
+    "manifest.json": {
+     "bytes": 1479,
+     "sha256": "e94ea88b6f1cec12993abbaa15555e7fb75d07899ee784d0d74db6d29a2d3053"
+    },
+    "poi.json": {
+     "bytes": 39434,
+     "sha256": "c967833f4b9dabb6aa5744ae7b505765fb844af9010bbbe31f6853df040e52cc"
+    },
+    "tiles.pmtiles": {
+     "bytes": 441433,
+     "sha256": "09afb1d28ccb19830b6a1b09b20e65a381228169563cf126114111baa2367be9"
+    },
+    "zones.bin": {
+     "bytes": 163760,
+     "sha256": "0344d537f7f9e6e649504dc295244613c7dd535bd746b9a139052543163d9069"
+    },
+    "zones.json": {
+     "bytes": 7770,
+     "sha256": "66a79e7b867a62ab524f22aa4a2459a031d9a3bdd21f70dad8f070df5cf47a5d"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "guyane",
+   "name": "Guyane",
+   "region": "R03",
+   "depts": [
+    "973"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/guyane/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 39250,
+   "zoneCount": 22,
+   "zoneReserve": 100,
+   "totalBytes": 5436413,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 174922,
+     "sha256": "f1201fd1621f456ec0bacf8feca3e507a3c3b73bc4392576f700304ce0ca1837"
+    },
+    "areas.json": {
+     "bytes": 1978,
+     "sha256": "9fb14f3a28029f2b2fedd3bad08f31ae22dfe27a121b98f0d2d8e2b1d5cc023b"
+    },
+    "manifest.json": {
+     "bytes": 1473,
+     "sha256": "69c295289a5c8f3ed6bc6fff412dcec9c4fced2df49b6e898a4ad4fa76cd6da0"
+    },
+    "poi.json": {
+     "bytes": 24540,
+     "sha256": "361c0c40eb07c425f363141ed201a630e6f2e811612413acdeb03c28b8e5d54a"
+    },
+    "tiles.pmtiles": {
+     "bytes": 4256539,
+     "sha256": "e888c76f19b42934cf33a4946e0a89e301bf6babc27122f691423e57134aca5d"
+    },
+    "zones.bin": {
+     "bytes": 972056,
+     "sha256": "bd7a78daebd0ff3e0054db53f8f01722970b2a1d9cdfd2288bf44f7121a0b45f"
+    },
+    "zones.json": {
+     "bytes": 4905,
+     "sha256": "ed6e7671e983f082e409a8561c74c612e1c474386148b2fc3925623622e8fb3b"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "reunion",
+   "name": "La Réunion",
+   "region": "R04",
+   "depts": [
+    "974"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/reunion/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 39350,
+   "zoneCount": 24,
+   "zoneReserve": 100,
+   "totalBytes": 1235246,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 204718,
+     "sha256": "58411b72abcf56eaab4bb04f66fea6f879eb2936678cafbf39e464ea20434cbc"
+    },
+    "areas.json": {
+     "bytes": 2491,
+     "sha256": "ad2309dfde277bc615689d0b7fa0f50ac602f99c49bba704db96fc3bbbd92b8d"
+    },
+    "manifest.json": {
+     "bytes": 1476,
+     "sha256": "766707f450443509be3643da61476ecdc5bf57f50d865ad18ffd2c648618263a"
+    },
+    "poi.json": {
+     "bytes": 29548,
+     "sha256": "6e69583c86a0812004636045cba22b67c16a8256fb92dd4da1a8f80d3b989c08"
+    },
+    "tiles.pmtiles": {
+     "bytes": 851238,
+     "sha256": "e1e37b2c47da65d87006652a729b9b482ca6ff044e5127222d631c2b313e6596"
+    },
+    "zones.bin": {
+     "bytes": 140298,
+     "sha256": "8b3a3ff11c282de918aedffe040f86fa8361682fa09236a82948b8dbd26ff223"
+    },
+    "zones.json": {
+     "bytes": 5477,
+     "sha256": "ce55620cd0ccb17c4aa1b861ec6164f7786950f8685da754c56722fc4e87ee66"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  },
+  {
+   "id": "mayotte",
+   "name": "Mayotte",
+   "region": "R06",
+   "depts": [
+    "976"
+   ],
+   "status": "built",
+   "host": "app",
+   "path": "packs/mayotte/v1/",
+   "version": 1,
+   "packFormat": 1,
+   "zoneBase": 39450,
+   "zoneCount": 17,
+   "zoneReserve": 100,
+   "totalBytes": 438107,
+   "files": {
+    "accessible.bin.gz": {
+     "bytes": 37342,
+     "sha256": "7898fde4742f0c379a3a56bff16cddeb5894736650223823505d1f0d6ff6caca"
+    },
+    "areas.json": {
+     "bytes": 2259,
+     "sha256": "a67d2e11d6e7c573a0c40880f96dcb2caed51b525fe2a39fa542c71c2ad9aefd"
+    },
+    "manifest.json": {
+     "bytes": 1469,
+     "sha256": "5a17cdbae6a7dd5404812f2fcb24f3da0873a72e664f1d45bae1ea066a1e09d6"
+    },
+    "poi.json": {
+     "bytes": 14887,
+     "sha256": "167640fa00aed8f55c9cc488f10e95fe2d7aba887ca34f4bc17d2e56b22c7393"
+    },
+    "tiles.pmtiles": {
+     "bytes": 302870,
+     "sha256": "07b8ea0627e797139b1065b61a4816add6b28840d1985e98acafc20a243702eb"
+    },
+    "zones.bin": {
+     "bytes": 75468,
+     "sha256": "b10e126bb1d7fe308b6a53b5993c39d684355b5374374fd361b75f8a6ae02f49"
+    },
+    "zones.json": {
+     "bytes": 3812,
+     "sha256": "c2305727a3f4907a6a1012405a84b8ad4a21d5156867469c5b8387023fa7b23f"
+    }
+   },
+   "tiers": {
+    "game": [
+     "accessible.bin.gz",
+     "areas.json",
+     "manifest.json",
+     "poi.json",
+     "zones.bin",
+     "zones.json"
+    ],
+    "map": [
+     "tiles.pmtiles"
+    ]
+   }
+  }
+ ]
+}

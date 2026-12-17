@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "id": "paca",
+ "name": "Provence-Alpes-Côte d'Azur",
+ "depts": [
+  "04",
+  "05",
+  "06",
+  "13",
+  "83",
+  "84"
+ ],
+ "region": "R93",
+ "zoneBase": 5750,
+ "zoneCount": 961,
+ "areaCount": 61,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 574984,
+  "cy0": 595732,
+  "nx": 41288,
+  "ny": 9633
+ },
+ "extent": {
+  "minLon": 4.230215,
+  "minLat": 42.982005,
+  "maxLon": 7.718985,
+  "maxLat": 45.126845
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 209492,
+   "sha256": "13678513cd99d0f8aa67ac019389243224cbe0adf08de495dc04a3a80475437b"
+  },
+  "areas.json": {
+   "bytes": 28242,
+   "sha256": "7a33025f2374ca6e32b8714f4b59d278ff2863ff5564480d1627d43624db11c9"
+  },
+  "zones.bin": {
+   "bytes": 2332422,
+   "sha256": "229e5999309a931322aba6701bee000c097c118dce13f0a88bec7c7bb2b67a03"
+  },
+  "accessible.bin.gz": {
+   "bytes": 3050428,
+   "sha256": "b87f0d0b393945da0eec50a5dba75d5b4fbcbc73608ef3446c21f5794d43cf91"
+  },
+  "poi.json": {
+   "bytes": 987973,
+   "sha256": "80450a49ac63cdf1a2522963c6b5eb7cf3102acaebab6f71102e69b22e62374e"
+  },
+  "tiles.pmtiles": {
+   "bytes": 15241390,
+   "sha256": "386f4358a1b4a5ea03025b3ad57c005c2ffadbc87fa6cacd4afd1ace1be357cd"
+  }
+ },
+ "totalBytes": 21849947,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

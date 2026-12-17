@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "id": "centre",
+ "name": "Centre-Val de Loire",
+ "depts": [
+  "18",
+  "28",
+  "36",
+  "37",
+  "41",
+  "45"
+ ],
+ "region": "R24",
+ "zoneBase": 19950,
+ "zoneCount": 1756,
+ "areaCount": 89,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 531248,
+  "cy0": 610824,
+  "nx": 30061,
+  "ny": 11607
+ },
+ "extent": {
+  "minLon": 0.05274,
+  "minLat": 46.3469,
+  "maxLon": 3.12868,
+  "maxLat": 48.941035
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 386949,
+   "sha256": "7d40413ea41db23235ba3cec2a2a6960931c63faecd424c64a9e58f13408f9ee"
+  },
+  "areas.json": {
+   "bytes": 43991,
+   "sha256": "bc6f0096e0fa8a59310f74ca4b568e0446f475fd14a1dfcdc5c1a5f869f17bfd"
+  },
+  "zones.bin": {
+   "bytes": 3449550,
+   "sha256": "ae445c8068bc6edd19e14280d6866f1cbaae71f31af70d0df33c9b5876fa8dd8"
+  },
+  "accessible.bin.gz": {
+   "bytes": 3569818,
+   "sha256": "e20e2d35831d6bc48802e0f40b6019a69895bcd10f6c94ad63bb3100843cea40"
+  },
+  "poi.json": {
+   "bytes": 1266246,
+   "sha256": "4e05174ca7cfe419b2a5ab7c595a8f0e0a0ff35888523ff72ca0339f926e50e8"
+  },
+  "tiles.pmtiles": {
+   "bytes": 12715526,
+   "sha256": "44b6897b4f6fe40fb5f1511fcbd483a614d445ce44705ba01b4f6e4244372ed6"
+  }
+ },
+ "totalBytes": 21432080,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

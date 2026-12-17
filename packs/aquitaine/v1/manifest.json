@@ -1,0 +1,74 @@
+{
+ "version": 1,
+ "id": "aquitaine",
+ "name": "Aquitaine",
+ "depts": [
+  "24",
+  "33",
+  "40",
+  "47",
+  "64"
+ ],
+ "region": "R75",
+ "zoneBase": 12250,
+ "zoneCount": 2229,
+ "areaCount": 93,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 556187,
+  "cy0": 594823,
+  "nx": 39499,
+  "ny": 13160
+ },
+ "extent": {
+  "minLon": -1.79235,
+  "minLat": 42.777855,
+  "maxLon": 1.44824,
+  "maxLat": 45.71476
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 492304,
+   "sha256": "3e62fccb12c863bf65252d24c27bcb77491f12b136db3df215cab5864dabed7a"
+  },
+  "areas.json": {
+   "bytes": 49627,
+   "sha256": "fa4f9798df871747e640852de410229cb18d3aea58ad1ba21e30cabfbdbfa817"
+  },
+  "zones.bin": {
+   "bytes": 3872822,
+   "sha256": "68b1add8aa8090bbcf5c743493b5a2b227895ab659a0025755050666314d6a2f"
+  },
+  "accessible.bin.gz": {
+   "bytes": 3906231,
+   "sha256": "13a20fb9276c2e469dbb76e483222a1503c7bcf0c09b6d9361c339a4cee04a7e"
+  },
+  "poi.json": {
+   "bytes": 1481353,
+   "sha256": "e37b63975129f80a6add90dbce0eb674af2a59b48a85b3625a2639b2bea64c7d"
+  },
+  "tiles.pmtiles": {
+   "bytes": 17236536,
+   "sha256": "7dfd46b3dcf40ac40d47af2185adb041ba45d9c8b633603caaa579c3ea59f4e1"
+  }
+ },
+ "totalBytes": 27038873,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

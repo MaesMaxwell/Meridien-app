@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "id": "bretagne",
+ "name": "Bretagne",
+ "depts": [
+  "22",
+  "29",
+  "35",
+  "56"
+ ],
+ "region": "R53",
+ "zoneBase": 18550,
+ "zoneCount": 1206,
+ "areaCount": 69,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 515923,
+  "cy0": 614997,
+  "nx": 22511,
+  "ny": 7255
+ },
+ "extent": {
+  "minLon": -5.141275,
+  "minLat": 47.277905,
+  "maxLon": -1.015615,
+  "maxLat": 48.900965
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 267753,
+   "sha256": "7808c150fa370d3c7de58c08cffff10c4edc2d4b986c9d5240595282bb0e7e52"
+  },
+  "areas.json": {
+   "bytes": 33487,
+   "sha256": "4c44003b4f401199af15a48ec7d8e91ae094c56f4d50026567d5967c48b7c779"
+  },
+  "zones.bin": {
+   "bytes": 2746828,
+   "sha256": "da820b31d6776fb875e5642ce2710c48a86af07a45a9fcde70cbecea29785f10"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2962881,
+   "sha256": "8f8f185b4b813933f3808ea0f5d9dfd718cbadc7b924fd4edc8b1471ae003924"
+  },
+  "poi.json": {
+   "bytes": 1182521,
+   "sha256": "e2abd4693031269eda1a4411b70f1e8b9ecbadf3a4557664b956bde63c78dcdf"
+  },
+  "tiles.pmtiles": {
+   "bytes": 12549281,
+   "sha256": "562c6ee5b33e960c7425fc11d06e956777766c5932aef630f74409d8c3cce031"
+  }
+ },
+ "totalBytes": 19742751,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}
