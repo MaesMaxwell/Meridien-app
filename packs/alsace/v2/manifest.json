@@ -1,0 +1,71 @@
+{
+ "version": 2,
+ "id": "alsace",
+ "name": "Alsace",
+ "depts": [
+  "67",
+  "68"
+ ],
+ "region": "R44",
+ "zoneBase": 29150,
+ "zoneCount": 880,
+ "areaCount": 43,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 540318,
+  "cy0": 615631,
+  "nx": 25936,
+  "ny": 7436
+ },
+ "extent": {
+  "minLon": 6.841015,
+  "minLat": 47.42034,
+  "maxLon": 8.232495,
+  "maxLat": 49.07783
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 192242,
+   "sha256": "9824737a0633731ea182a7ef608594d6c4395c0652610b9b800129811bb3c366"
+  },
+  "areas.json": {
+   "bytes": 21512,
+   "sha256": "c26b68fe3d4d1b81a1dce78e065f066bff58369814d9ecbdce3f9421184c0755"
+  },
+  "zones.bin": {
+   "bytes": 1156424,
+   "sha256": "eb3c2870f5e9d0bdcfd150f48292120c2b865e8b2946950ac68fec4a03cdd976"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1046173,
+   "sha256": "bd98c0229cb9e646e67c8aa3ac782879aa92a410bfb6f40d0018c45180c391de"
+  },
+  "poi.json": {
+   "bytes": 580274,
+   "sha256": "ff8299a99d274267b790d524b5d93146633a6e398790032ff6fbf2fcce624106"
+  },
+  "tiles.pmtiles": {
+   "bytes": 5342931,
+   "sha256": "1e31bfe35e5fedc2c13b53324c298094e4c01e1defe581578d825e64f3793e67"
+  }
+ },
+ "totalBytes": 8339556,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

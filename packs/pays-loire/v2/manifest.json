@@ -1,0 +1,74 @@
+{
+ "version": 2,
+ "id": "pays-loire",
+ "name": "Pays de la Loire",
+ "depts": [
+  "44",
+  "49",
+  "53",
+  "72",
+  "85"
+ ],
+ "region": "R52",
+ "zoneBase": 17150,
+ "zoneCount": 1232,
+ "areaCount": 77,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 523345,
+  "cy0": 610467,
+  "nx": 31184,
+  "ny": 10303
+ },
+ "extent": {
+  "minLon": -2.62574,
+  "minLat": 46.266665,
+  "maxLon": 0.91665,
+  "maxLat": 48.567995
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 276167,
+   "sha256": "017abaf95bc5b91496be1968e95cc2e01dd803cfcafa07bb3cba4de03255fd8b"
+  },
+  "areas.json": {
+   "bytes": 35781,
+   "sha256": "8a737bbabd31664a4efad68d3416c8374e15ae061196520ecc67608b24c334f6"
+  },
+  "zones.bin": {
+   "bytes": 2759896,
+   "sha256": "0ed0e8067fdf83a11d8ea11b378acfe25bd91e38e0cda348d441357329bd6b6a"
+  },
+  "accessible.bin.gz": {
+   "bytes": 3164496,
+   "sha256": "2cc44d845bde39b18ce5ac2a404c7f2e4ad40874b86e2d9a8d969d082d8f0e58"
+  },
+  "poi.json": {
+   "bytes": 1036424,
+   "sha256": "0da9a6a78c4fa35489dea5c750b49a3d85aaddda53e895bd46e486ac0f59da5e"
+  },
+  "tiles.pmtiles": {
+   "bytes": 11607901,
+   "sha256": "3c5afd58e5c65cb0f8c58e921a2db4df58d1946bed21b50db68b53938d3519ab"
+  }
+ },
+ "totalBytes": 18880665,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

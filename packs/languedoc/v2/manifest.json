@@ -1,0 +1,74 @@
+{
+ "version": 2,
+ "id": "languedoc",
+ "name": "Languedoc-Roussillon",
+ "depts": [
+  "11",
+  "30",
+  "34",
+  "48",
+  "66"
+ ],
+ "region": "R76",
+ "zoneBase": 10150,
+ "zoneCount": 1504,
+ "areaCount": 69,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 577035,
+  "cy0": 592842,
+  "nx": 29804,
+  "ny": 11823
+ },
+ "extent": {
+  "minLon": 1.68843,
+  "minLat": 42.33292,
+  "maxLon": 4.84557,
+  "maxLat": 44.975755
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 329445,
+   "sha256": "20c58f56ddb4a5a52e6f8f5de4a8b62ecfd1bee22258ba2c666bfec96c557a5f"
+  },
+  "areas.json": {
+   "bytes": 35507,
+   "sha256": "31d6e163c733fa1429e3fdcea2baf2d42d16af62f38545be6f5c8179e48d987b"
+  },
+  "zones.bin": {
+   "bytes": 2744010,
+   "sha256": "0f15b0ec4c98e94ef99184dd884b82766b8e8942bcf3217826cbccfa4e2c0f4d"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2966080,
+   "sha256": "1e04b52d8af4d19e6de8c70037fc1713f1863c871565e708952f569b9ebc1222"
+  },
+  "poi.json": {
+   "bytes": 1230699,
+   "sha256": "51b70f8d0d634fc4ed30bce8e13cf359438c359861402fff48e6ffa7762a7823"
+  },
+  "tiles.pmtiles": {
+   "bytes": 11675881,
+   "sha256": "5c896ab14a5c704fe4335339bb8284e60120bfa7aff1f39e4ff3c25df61c7817"
+  }
+ },
+ "totalBytes": 18981622,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

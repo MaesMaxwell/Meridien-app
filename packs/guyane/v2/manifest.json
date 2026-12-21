@@ -1,0 +1,70 @@
+{
+ "version": 2,
+ "id": "guyane",
+ "name": "Guyane",
+ "depts": [
+  "973"
+ ],
+ "region": "R03",
+ "zoneBase": 39250,
+ "zoneCount": 22,
+ "areaCount": 6,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 555799,
+  "cy0": 412654,
+  "nx": 15312,
+  "ny": 16280
+ },
+ "extent": {
+  "minLon": -54.602415,
+  "minLat": 2.111075,
+  "maxLon": -51.619065,
+  "maxLat": 5.74868
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 4905,
+   "sha256": "ed6e7671e983f082e409a8561c74c612e1c474386148b2fc3925623622e8fb3b"
+  },
+  "areas.json": {
+   "bytes": 1978,
+   "sha256": "9fb14f3a28029f2b2fedd3bad08f31ae22dfe27a121b98f0d2d8e2b1d5cc023b"
+  },
+  "zones.bin": {
+   "bytes": 972056,
+   "sha256": "bd7a78daebd0ff3e0054db53f8f01722970b2a1d9cdfd2288bf44f7121a0b45f"
+  },
+  "accessible.bin.gz": {
+   "bytes": 174922,
+   "sha256": "f1201fd1621f456ec0bacf8feca3e507a3c3b73bc4392576f700304ce0ca1837"
+  },
+  "poi.json": {
+   "bytes": 24540,
+   "sha256": "361c0c40eb07c425f363141ed201a630e6f2e811612413acdeb03c28b8e5d54a"
+  },
+  "tiles.pmtiles": {
+   "bytes": 4270746,
+   "sha256": "8b93ce155b5689a2178bbfceffab4d63b8c6bc8de88f8c3522c40a60af9f6e65"
+  }
+ },
+ "totalBytes": 5449147,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

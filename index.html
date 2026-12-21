@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F2E8D0">
+  <meta name="referrer" content="no-referrer">
+  <!--
+    Politique de sécurité : tout vient de l'origine de l'appli. Aucune requête vers un autre site n'est possible
+    (le navigateur la bloque), même en cas d'erreur de code. Les workers de MapLibre utilisent des blobs.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-wPpTi6ByyzHgQaV1SiKmoayae7lt0SxG5pT8HRGUW/w='; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+  <title>Méridien</title>
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Méridien">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
+  <link rel="stylesheet" href="css/app.css">
+  <!-- pmtiles.js importe « fflate » par son nom : on le relie au fichier embarqué. Cette ligne est autorisée par son empreinte SHA-256 dans la politique ci-dessus : ne pas la modifier (même un espace) sans recalculer l'empreinte. -->
+  <script type="importmap">{"imports":{"fflate":"./vendor/fflate/fflate.js"}}</script>
+</head>
+<body>
+  <div id="map" aria-label="Carte"></div>
+
+  <!-- Titre conservé pour les lecteurs d'écran seulement : l'écran d'accueil est la carte plein écran (direction artistique A). -->
+  <header id="topbar" class="sr-only"><h1>Méridien</h1></header>
+
+  <div id="loading" role="status" aria-live="polite">
+    <div class="loading-box">
+      <div class="loading-title">Méridien</div>
+      <progress id="loading-bar" max="100" value="0" aria-label="Avancement du chargement"></progress>
+      <div id="loading-pct">0 %</div>
+      <div id="loading-text">Démarrage…</div>
+      <div class="loading-hint">Premier lancement : <span id="first-size">quelques dizaines de Mo</span> à télécharger, une seule fois, pour que l'appli fonctionne ensuite sans réseau (Wi-Fi conseillé).</div>
+    </div>
+  </div>
+
+  <div id="fatal" role="alert" hidden>
+    <div class="loading-box">
+      <div class="loading-title">Impossible de démarrer</div>
+      <div id="fatal-text"></div>
+    </div>
+  </div>
+
+  <!-- Sortie en direct (étape 24) : bandeau visible pendant l'enregistrement, avec le rappel permanent. -->
+  <div id="live-bar" hidden role="status">
+    <div id="live-bar-main"><span class="rec">&#9679; REC</span> <span id="live-bar-time">00:00:00</span> · <span id="live-bar-dist">0,00 km</span> · <span id="live-bar-acc" class="acc">GPS…</span></div>
+    <!-- Vitesse courante (gros chiffres, lisible d'un coup d'œil) et mode de déplacement (live-ui.js). -->
+    <div id="live-speedrow"><span id="live-speed-val" aria-label="Vitesse">–</span><span id="live-speed-unit">km/h</span><span id="live-mode">Auto</span></div>
+    <div class="warn">Verrouiller l'écran ou changer d'appli coupe l'enregistrement.</div>
+    <!-- Boussole d'exploration (Lot 3 C, G0) : une ligne discrète, sans interaction ni son ; masquée en véhicule et à grande vitesse (compass-ui.js). -->
+    <div id="live-compass" hidden aria-live="off"><span id="live-compass-arrow" aria-hidden="true">&#8593;</span> <span id="live-compass-text"></span></div>
+  </div>
+  <!-- Lieux en direct (Lot 3 B) : pastille d'approche (distance + direction, sans nom) et bannière d'annonce (zone aria-live, jamais modale). -->
+  <div id="live-approach" hidden><span id="live-approach-arrow" aria-hidden="true">&#8593;</span> <span id="live-approach-text"></span></div>
+  <div id="live-banner" hidden role="status" aria-live="polite"></div>
+  <!-- Récompense « lieu découvert » (live-ui.js) : courte, décorative (la bannière ci-dessus porte l'annonce lue), jamais bloquante.
+       #live-reward-media : emplacement réservé pour une image du lieu plus tard (non implémenté). -->
+  <div id="live-reward" hidden aria-hidden="true"><div id="live-reward-media" hidden></div><div class="rw-body"><div class="rw-xp"><b id="live-reward-xp"></b><small id="live-reward-note"></small></div><div id="live-reward-name"></div><div id="live-reward-why"></div></div></div>
+  <div id="live-dot" hidden aria-hidden="true"><i id="live-ring"></i><b></b></div>
+  <!-- Boussole d'exploration, hors direct : cercles posés sur les zones proposées (décoratifs, jamais cliquables). -->
+  <div id="compass-layer" aria-hidden="true"></div>
+  <button id="compass-btn" type="button" aria-expanded="false" aria-controls="compass-card">Où explorer ?</button>
+  <!-- Carte d'info « Où explorer ? » (mobile d'abord) : compacte en bas, juste au-dessus de la barre du bas. Par défaut UNE ligne (flèche, distance, direction, zone) ;
+       un toucher sur la ligne (ou un geste vers le haut) déplie les détails, un geste vers le bas replie puis ferme ; la croix ferme. La carte reste visible et interactive. -->
+  <section id="compass-card" hidden aria-labelledby="compass-title">
+    <h2 id="compass-title" class="sr-only">Zone à découvrir</h2>
+    <div id="compass-head">
+      <button id="compass-toggle" type="button" aria-expanded="false" aria-controls="compass-more" aria-label="Afficher ou masquer les détails de la zone à découvrir">
+        <span class="cc-grip" aria-hidden="true"></span>
+        <span class="cc-line"><span id="compass-arrow" aria-hidden="true">&#8593;</span><span id="compass-summary" aria-live="polite"></span><span class="cc-chev" aria-hidden="true">&#9650;</span></span>
+      </button>
+      <button id="compass-close" class="cc-x" type="button" aria-label="Fermer la boussole d'exploration">&#10005;</button>
+    </div>
+    <!-- Flair (niveau 30) : lieu inconnu le plus proche, distance et direction, jamais le nom. Masqué sans flair. -->
+    <p id="compass-flair" class="cc-flair" hidden></p>
+    <div id="compass-more" hidden>
+      <p id="compass-main" tabindex="-1"></p>
+      <p id="compass-detail"></p>
+      <div class="btn-row">
+        <button id="compass-next" class="btn small primary" type="button">Zone suivante</button>
+        <button id="compass-locate" class="btn small" type="button">Ma position</button>
+      </div>
+      <div class="field-row"><label for="compass-radius">Rayon de recherche</label>
+        <select id="compass-radius"><option value="2000">2 km</option><option value="5000" selected>5 km</option><option value="10000">10 km</option></select></div>
+      <p id="compass-source" class="note"></p>
+      <p class="note">Suggestion, pas un itinéraire : le tracé est à toi. Reste sur des voies ouvertes, respecte le code de la route (à vélo, ne lis pas l'écran en roulant). Voies d'OpenStreetMap, parfois fermées ou privées. Calcul local : rien n'est envoyé ni enregistré.</p>
+    </div>
+  </section>
+
+  <!-- Puce de zone (zone-chip.js, lot P2-1) : où l'on regarde (commune ou groupe selon le zoom, % et reste à faire, jamais un nom de lieu).
+       Un toucher ouvre l'onglet Zones sur la zone. Placée après #live-bar et avant #toasts (règles CSS de voisinage). -->
+  <button id="zone-chip" type="button" hidden><span class="zc-text"></span></button>
+
+  <!-- Écran d'accueil : carte plein écran, badge de niveau (en haut à gauche) et UN bouton principal (en haut à droite).
+       #live-bar (ci-dessus) s'affiche sous cette rangée pendant un enregistrement. -->
+  <button id="level-badge" type="button" hidden aria-label="Ouvrir mon profil"><span id="level-badge-num" aria-hidden="true">1</span><span class="lb-col"><span class="lb-label" aria-hidden="true">NIVEAU</span><span id="level-badge-bar" aria-hidden="true"><i></i></span></span><span id="level-badge-text" class="sr-only">Niv. 1</span></button>
+  <button id="btn-live" class="cta" type="button">Lancer une sortie</button>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <!-- Recentrage sur la position (recenter-ui.js) : visible en permanence, y compris pendant un enregistrement. -->
+  <button id="recenter-btn" type="button" hidden aria-label="Me recentrer sur ma position"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <!-- Bouton de territoire (territory-ui.js, lot R10b) : caché tant qu'aucune région d'outre-mer n'est installée. Puces « Métropole · DOM installés ». -->
+  <div id="territory" hidden>
+    <ul id="territory-list" hidden aria-label="Territoires"></ul>
+    <button id="territory-btn" type="button" aria-expanded="false" aria-controls="territory-list" aria-label="Changer de territoire sur la carte"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="tr-label">Métropole</span></button>
+  </div>
+  <!-- Légende des icônes de lieux (poi-ui.js) -->
+  <button id="poi-legend-btn" type="button" aria-expanded="false" aria-controls="poi-legend">Légende</button>
+  <section id="poi-legend" hidden aria-labelledby="poi-legend-title">
+    <div class="pl-head"><h2 id="poi-legend-title">Légende des lieux</h2><button id="poi-legend-close" class="btn small" type="button">Fermer</button></div>
+    <ul id="poi-legend-list"></ul>
+    <p id="poi-legend-note"></p>
+    <!-- Légende de l'état « souvenir » du brouillard (affichée par souvenir-state.js quand des souvenirs sont visibles). -->
+    <!-- Légende du brouillard léger de la « vue d'explorateur » (affichée par explorer-view.js quand un halo est visible). -->
+    <div id="halo-legend" hidden><i class="halo-swatch" aria-hidden="true"></i><span>Vue d'explorateur : visible, ne compte pas dans les %</span></div>
+    <div id="souv-legend" hidden><i class="souv-swatch" aria-hidden="true"></i><span>Souvenir : lieu ajouté à la main — ne compte pas</span></div>
+  </section>
+
+  <!-- Fin du tout premier préchargement (lot R1e) : propose l'écran Régions. Placé AVANT #welcome : il le remplace tant qu'il est ouvert. -->
+  <section id="regions-invite" hidden aria-labelledby="regions-invite-title">
+    <h2 id="regions-invite-title">Tu fais du sport ailleurs qu'en Île-de-France ?</h2>
+    <p>Choisis tes régions. Rien n'est téléchargé tant que tu n'as pas touché « Télécharger ».</p>
+    <div class="btn-row"><button id="regions-invite-go" class="btn primary" type="button">Régions</button><button id="regions-invite-later" class="btn" type="button">Plus tard</button></div>
+  </section>
+
+  <!-- Premier lancement (base vide) : deux lignes d'explication et l'accès à l'import. Affiché par welcome-ui.js. -->
+  <section id="welcome" hidden aria-labelledby="welcome-title">
+    <h2 id="welcome-title">Bienvenue sur Méridien</h2>
+    <p>Chaque sortie dissipe un peu le brouillard de la carte. Tout reste sur cet appareil.</p>
+    <div class="btn-row"><button id="welcome-import" class="btn primary" type="button">Importer mes sorties</button><button id="welcome-later" class="btn" type="button">Plus tard</button></div>
+  </section>
+
+  <!-- Bas de l'écran : zone touchée (repliée sinon), navigation en 4 entrées, mentions de la carte. -->
+  <div id="dock">
+    <!-- Lieu touché (découvert ou repère « ? ») : posé au-dessus de la feuille de zone, qui s'efface pendant ce temps. -->
+    <section id="poi-sheet" hidden aria-label="Lieu touché" aria-live="polite">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="ps-head"><canvas id="ps-icon" width="72" height="72" aria-hidden="true"></canvas><div class="ps-titles"><h2 id="ps-name"></h2><div id="ps-sub"></div></div></div>
+      <p id="ps-state"></p>
+      <div class="btn-row"><button id="ps-close" class="btn small" type="button">Fermer</button></div>
+    </section>
+    <section id="zone-sheet" hidden aria-label="Zone touchée">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="zs-head"><h2 id="zs-name"></h2><span id="zs-dept"></span></div>
+      <div class="zs-row"><span id="zs-pct-label">Explorée</span><strong id="zs-pct"></strong></div>
+      <div class="zs-bar"><i id="zs-bar"></i></div>
+      <div class="zs-row zs-souv" id="zs-souv-row" hidden><span>Souvenirs (vus en photo ou déclarés)</span><strong id="zs-souv"></strong></div>
+      <div class="zs-free note" id="zs-free-note" hidden>Réglage personnel — sans effet en V2.</div>
+      <div class="zs-tiles">
+        <div class="zs-tile"><span>Lieux</span><strong id="zs-poi"></strong></div>
+        <div class="zs-tile" id="zs-status-tile"><span>Statut</span><strong id="zs-status"></strong></div>
+      </div>
+      <div class="btn-row"><button id="zs-more" class="btn small primary" type="button">Voir dans Zones</button><button id="zs-close" class="btn small" type="button">Fermer</button></div>
+    </section>
+    <nav id="tabbar" aria-label="Navigation">
+      <button id="btn-map" class="tab" type="button" aria-current="page">Carte</button>
+      <button id="btn-zones" class="tab" type="button">Zones</button>
+      <button id="btn-sorties" class="tab" type="button">Sorties</button>
+      <button id="btn-profile" class="tab" type="button">Profil</button>
+      <!-- Mentions de la carte (obligation de licence) : repliées derrière ce bouton « i », ouvertes en 1 toucher (attribution-ui.js). -->
+      <button id="info-btn" type="button" aria-label="Informations et mentions légales de la carte" aria-expanded="false" aria-controls="attrib-pop"><span class="info-i" aria-hidden="true">i</span></button>
+    </nav>
+    <section id="attrib-pop" role="dialog" aria-labelledby="attrib-title" hidden>
+      <div class="ap-head"><h2 id="attrib-title">Mentions de la carte</h2><button id="attrib-close" class="btn small" type="button" aria-label="Fermer les mentions de la carte">Fermer</button></div>
+      <p id="attribution">© contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> (ODbL) · IGN – ADMIN EXPRESS · MapLibre</p>
+      <p class="ap-more">Détail des licences : Profil, puis « À propos / Licences ».</p>
+    </section>
+  </div>
+
+  <!-- Vue « Zones » (étape 22) : feuille basse sur téléphone, colonne à gauche sur ordinateur ; la carte reste visible. -->
+  <section id="zones-panel" class="sheet zsheet" data-snap="half" hidden aria-labelledby="zones-title">
+    <!-- Poignée : tirer, ou appuyer pour passer réduite -> mi-hauteur -> pleine (sheet-snap.js). Le contenu défile à part. -->
+    <div id="zones-grip" class="zs-grip" role="slider" tabindex="0" aria-label="Hauteur de la feuille Zones : tirer ou appuyer pour la changer" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="2"><span class="grip-bar"></span></div>
+    <div id="zones-head" class="panel-head">
+      <h2 id="zones-title">Zones</h2>
+      <!-- Outils d'en-tête : icônes seules (cibles 44 px), nom accessible par aria-label (zones-view.js met à jour l'état actif). -->
+      <div class="head-btns">
+        <button id="zones-search-btn" class="ibtn" type="button" aria-label="Rechercher une zone" aria-expanded="false" aria-controls="zones-searchbar"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+        <button id="zones-sort-btn" class="ibtn" type="button" aria-label="Trier les zones" aria-expanded="false" aria-controls="zones-pop-sort"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h11M4 18h6"/></svg></button>
+        <button id="zones-filter-btn" class="ibtn" type="button" aria-label="Filtrer les zones" aria-expanded="false" aria-controls="zones-pop-filter"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5h18l-7 8.5V20l-4-2v-4.5z"/></svg></button>
+        <button id="zones-toggle" class="ibtn" type="button" aria-label="Réduire la feuille" aria-expanded="true" aria-controls="zones-scroll" data-state="open"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg></button>
+        <button id="zones-close" class="ibtn" type="button" aria-label="Fermer la vue Zones"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+    </div>
+    <!-- Recherche : repliée tant qu'on ne touche pas la loupe ; porte toujours sur toutes les zones. -->
+    <div id="zones-searchbar" class="zsearch" hidden>
+      <input id="zones-search" type="search" placeholder="Rechercher une zone ou une commune" autocomplete="off" aria-label="Rechercher une zone ou une commune">
+    </div>
+    <!-- Bascule « Communes · Domaines skiables » (D7) : visible seulement s'il existe au moins une sortie de ski ; pas un 5e onglet (zones-view.js). -->
+    <div id="zones-mode" class="zmode" role="group" aria-label="Type de zones affichées" hidden>
+      <button id="zones-mode-communes" class="zmode-btn" type="button" aria-pressed="true">Communes</button>
+      <button id="zones-mode-domains" class="zmode-btn" type="button" aria-pressed="false">Domaines skiables</button>
+    </div>
+    <!-- Menus de tri et de filtre (ouverts par les icônes de l'en-tête, au-dessus de la liste) -->
+    <div class="zpop-anchor">
+      <div id="zones-pop-sort" class="zpop" role="group" aria-label="Trier" hidden>
+        <label class="field">Trier par
+          <select id="zones-sort">
+            <option value="pctDesc">% de découverte (le plus haut d'abord)</option>
+            <option value="pctAsc">% de découverte (le plus bas d'abord)</option>
+            <option value="remainingDesc">Reste à découvrir (le plus d'abord)</option>
+            <option value="poiRemaining">Lieux restants (les plus proches de la maîtrise d'abord)</option>
+            <option value="name">Nom (A à Z)</option>
+            <option value="near">Où il me reste le plus à découvrir près de moi</option>
+          </select>
+        </label>
+        <div id="zones-near" hidden>
+          <div id="zones-ref" class="note"></div>
+          <div class="btn-row">
+            <button id="zones-locate" class="btn small" type="button">Utiliser ma position</button>
+            <button id="zones-center" class="btn small" type="button">Centre de la carte</button>
+          </div>
+        </div>
+      </div>
+      <div id="zones-pop-filter" class="zpop" role="group" aria-label="Filtrer" hidden>
+        <label class="field">Afficher
+          <select id="zones-mfilter">
+            <option value="all">Toutes les communes</option>
+            <option value="mastered">Maîtrisées</option>
+            <option value="almost">Presque (1 lieu restant)</option>
+            <option value="none">Sans lieu (non maîtrisables)</option>
+          </select>
+        </label>
+        <div class="checks">
+          <label class="check"><input id="zones-group" type="checkbox" checked> Par département</label>
+          <label class="check"><input id="zones-fog" type="checkbox"> Brouillard</label>
+        </div>
+      </div>
+    </div>
+    <!-- Mode libre (réglage personnel) : bandeau discret, affiché seulement quand les % comptent aussi les souvenirs. -->
+    <div id="zones-free-banner" class="free-banner" role="note" hidden>Réglage personnel — sans effet en V2 : les pourcentages comptent aussi mes souvenirs.</div>
+    <!-- Une ligne de synthèse, toujours visible (même feuille réduite) -->
+    <div id="zones-summary"></div>
+    <div id="zones-scroll">
+    <!-- Fil d'Ariane de la hiérarchie : Île-de-France › département › groupe (rempli par zones-view.js) -->
+    <nav id="zones-crumbs" aria-label="Niveau affiché" hidden></nav>
+    <div id="zone-card" hidden></div>
+    <p id="zones-msg" role="status" hidden></p>
+    <ul id="zones-list"></ul>
+    <!-- Domaines skiables (D7, domains-view.js) : liste puis fiche ; visible seulement dans la bascule « Domaines skiables ». -->
+    <div id="domains-box" hidden>
+      <div id="domains-controls" class="dcontrols">
+        <input id="domains-search" type="search" placeholder="Rechercher un domaine" autocomplete="off" aria-label="Rechercher un domaine skiable">
+        <div class="dsel">
+          <label class="field">Trier par
+            <select id="domains-sort">
+              <option value="pctDesc">% décroissant</option>
+              <option value="pctAsc">% croissant</option>
+              <option value="state">État (maîtrisé d'abord)</option>
+              <option value="remainingDesc">Reste à faire</option>
+              <option value="name">Nom (A à Z)</option>
+              <option value="near">Près du centre de la carte</option>
+            </select>
+          </label>
+          <label class="field">Afficher
+            <select id="domains-filter">
+              <option value="all">Tous</option>
+              <option value="started">Entamés ou plus</option>
+              <option value="entame">Entamés</option>
+              <option value="habitue">Habitués</option>
+              <option value="maitrise">Maîtrisés</option>
+              <option value="inconnu">Inconnus (jamais skiés)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <p id="domains-msg" role="status" hidden></p>
+      <ul id="domains-list"></ul>
+      <div id="domain-card" hidden></div>
+    </div>
+    </div>
+  </section>
+
+  <section id="import-panel" hidden aria-labelledby="import-title">
+    <div class="panel-head">
+      <h2 id="import-title">Importer des sorties</h2>
+      <button id="import-close" class="btn" type="button">Fermer</button>
+    </div>
+    <p>Choisissez vos fichiers GPX ou TCX, ou l'archive ZIP de votre export Strava ou Apple Santé. Tout est analysé sur cet appareil : rien n'est envoyé nulle part.</p>
+    <p class="err" id="import-unavailable" hidden></p>
+    <div id="drop" class="dropzone">Sur ordinateur, vous pouvez aussi déposer les fichiers ici.</div>
+    <div class="btn-row">
+      <label id="pick-files" class="btn primary" for="file-input">Choisir des fichiers</label>
+      <label id="pick-dir" class="btn" for="dir-input">Choisir un dossier</label>
+    </div>
+    <input id="file-input" class="sr-only" type="file" multiple>
+    <input id="dir-input" class="sr-only" type="file" webkitdirectory multiple>
+    <div id="import-progress" hidden>
+      <progress id="import-bar" max="100"></progress>
+      <div id="import-line" role="status" aria-live="polite"></div>
+      <div id="import-current"></div>
+      <div class="btn-row"><button id="import-cancel" class="btn danger" type="button">Interrompre</button></div>
+    </div>
+    <div id="import-result" hidden></div>
+    <p class="note">Formats lus : GPX, TCX (et leurs versions .gz), ZIP d'export Strava ou Apple Santé. Les fichiers FIT sont comptés « non supportés » pour le moment.</p>
+    <div id="storage-line"></div>
+  </section>
+
+  <section id="live-panel" class="sheet" hidden aria-labelledby="live-title">
+    <div class="panel-head">
+      <h2 id="live-title">Sortie en direct</h2>
+      <button id="live-close" class="btn" type="button">Fermer</button>
+    </div>
+    <p class="warn-box" id="live-warn">Verrouiller l'écran ou changer d'appli coupe l'enregistrement.</p>
+    <div id="live-resume" hidden>
+      <p><strong>Une sortie en direct a été interrompue</strong> (<span id="live-resume-info"></span>). Que faire ?</p>
+      <div class="btn-row">
+        <button id="live-resume-go" class="btn primary" type="button">Reprendre</button>
+        <button id="live-resume-save" class="btn" type="button">Enregistrer telle quelle</button>
+        <button id="live-resume-drop" class="btn danger" type="button">Abandonner</button>
+      </div>
+    </div>
+    <dl id="live-stats" class="counts">
+      <dt>État</dt><dd id="live-st-state">arrêté</dd>
+      <dt>Durée</dt><dd id="live-st-time">00:00:00</dd>
+      <dt>Distance</dt><dd id="live-st-dist">0,00 km</dd>
+      <dt>Positions retenues</dt><dd id="live-st-pts">0</dd>
+      <dt>Précision GPS</dt><dd id="live-st-acc">—</dd>
+      <dt>Déplacement</dt><dd id="live-st-mode">—</dd>
+      <dt>Position</dt><dd id="live-st-pos">—</dd>
+    </dl>
+    <p id="live-msg" role="status" hidden></p>
+    <div class="btn-row">
+      <button id="live-start" class="btn primary" type="button">Démarrer</button>
+      <button id="live-stop" class="btn danger" type="button" hidden>Arrêter</button>
+      <button id="live-retry" class="btn" type="button" hidden>Réessayer l'enregistrement</button>
+    </div>
+    <label class="check"><input id="live-wake" type="checkbox" checked> Garder l'écran allumé</label>
+    <label class="check"><input id="live-follow" type="checkbox" checked> Suivre ma position sur la carte</label>
+    <div id="live-wake-state" class="note"></div>
+    <div class="field-row">
+      <label for="live-announce">Annonces des lieux en direct</label>
+      <select id="live-announce">
+        <option value="all" selected>Toutes (suspendues au-dessus de 15 km/h)</option>
+        <option value="stop">À l'arrêt seulement</option>
+        <option value="none">Aucune</option>
+      </select>
+    </div>
+    <label class="check"><input id="live-vibrate" type="checkbox"> Vibrer à chaque annonce (pas sur iPhone)</label>
+    <label class="check"><input id="live-sound" type="checkbox"> Bip à chaque annonce</label>
+    <label class="check"><input id="live-compass-on" type="checkbox" checked> Boussole : zone non explorée la plus proche, en une ligne (suggestion, pas un itinéraire ; masquée au-dessus de 15 km/h et en véhicule)</label>
+    <label class="check"><input id="live-economy" type="checkbox"> Mode économie : lieux contrôlés toutes les 5 s, sans pastille d'approche</label>
+    <p class="note">Le brouillard se dissipe en direct. Les lieux et les repères « ? » apparaissent pendant la sortie ; ils sont confirmés, avec les pourcentages des zones et l'XP, à l'arrêt, quand la sortie est enregistrée.</p>
+  </section>
+
+  <!-- Écran d'attente (recalcul de la découverte, sauvegarde) -->
+  <div id="busy" hidden role="alertdialog" aria-labelledby="busy-title">
+    <div class="loading-box">
+      <div class="loading-title" id="busy-title"></div>
+      <div id="busy-text"></div>
+      <progress id="busy-bar" max="100"></progress>
+      <div class="btn-row"><button id="busy-alt" class="btn" type="button" hidden></button><button id="busy-action" class="btn primary" type="button" hidden></button><button id="busy-cancel" class="btn danger" type="button" hidden>Interrompre</button></div>
+    </div>
+  </div>
+
+  <!-- Liste des sorties et correction du mode (étape 25) -->
+  <section id="sorties-panel" class="fs-panel" hidden aria-labelledby="sorties-title">
+    <div class="panel-head">
+      <h2 id="sorties-title">Sorties</h2>
+      <button id="sorties-close" class="btn" type="button">Fermer</button>
+    </div>
+    <!-- Bascule Sorties | Souvenirs (Carnet des souvenirs : souvenirs-ui.js) -->
+    <div id="sorties-seg" class="seg" role="group" aria-label="Afficher les sorties ou les souvenirs">
+      <button id="seg-sorties" class="btn small on" type="button" aria-pressed="true">Sorties</button>
+      <button id="seg-souvenirs" class="btn small" type="button" aria-pressed="false">Souvenirs</button>
+    </div>
+    <div id="sorties-view">
+    <div class="btn-row"><button id="btn-import" class="btn primary" type="button">Importer des sorties</button></div>
+    <p id="sorties-summary" class="note"></p>
+    <details class="opts"><summary>À quoi sert le mode d'une sortie ?</summary>
+      <p>Le mode détecté (à pied / vélo, véhicule, mixte) décide si une portion éclaircit le brouillard (explorée) ou ne laisse qu'un aperçu. Si la détection se trompe, forcez le mode d'une sortie : la découverte est recalculée à partir de la trace conservée.</p>
+    </details>
+    <details class="opts"><summary>Trier et filtrer</summary>
+    <div class="zones-controls">
+      <label class="field">Trier par
+        <select id="sorties-sort">
+          <option value="dateDesc">Date (la plus récente d'abord)</option>
+          <option value="dateAsc">Date (la plus ancienne d'abord)</option>
+          <option value="distDesc">Distance (la plus longue d'abord)</option>
+          <option value="vehDesc">Part en véhicule (la plus haute d'abord)</option>
+        </select>
+      </label>
+      <label class="field">Afficher
+        <select id="sorties-filter">
+          <option value="all">Toutes les sorties</option>
+          <option value="veh">Mode véhicule ou mixte</option>
+          <option value="forced">Mode corrigé à la main</option>
+        </select>
+      </label>
+    </div>
+    </details>
+    <p id="sorties-msg" role="status" hidden></p>
+    <ul id="sorties-list"></ul>
+    <div class="btn-row"><button id="sorties-more" class="btn" type="button" hidden>Afficher la suite</button></div>
+    </div>
+
+    <!-- Souvenirs : voyages sans trace GPS (photos, lieux déclarés). Rien de ceci ne compte dans l'XP, les lieux ni la maîtrise. -->
+    <div id="souvenirs-view" hidden>
+      <p id="souv-summary" class="note"></p>
+      <div id="souv-home">
+        <h3>Ajouter des souvenirs</h3>
+        <p>Choisissez des photos (sur ordinateur, vous pouvez aussi choisir un dossier). <strong>Méridien ne garde que la position et la date de prise de vue</strong> de chaque photo : jamais l'image, ni son nom, ni le modèle de l'appareil. Tout est lu sur cet appareil, rien n'est envoyé nulle part, et rien n'est enregistré avant votre confirmation.</p>
+        <div class="btn-row">
+          <label id="souv-pick" class="btn primary" for="souv-input">Choisir des photos</label>
+          <label id="souv-pick-dir" class="btn" for="souv-dir-input">Choisir un dossier</label>
+          <button id="souv-add-btn" class="btn" type="button">Ajouter un lieu à la main</button>
+        </div>
+        <input id="souv-input" class="sr-only" type="file" accept="image/*,.heic,.heif" multiple aria-label="Choisir des photos à ajouter aux souvenirs">
+        <input id="souv-dir-input" class="sr-only" type="file" accept="image/*,.heic,.heif" webkitdirectory multiple aria-label="Choisir un dossier de photos à ajouter aux souvenirs">
+        <div id="souv-progress" hidden>
+          <progress id="souv-bar" max="100" value="0" aria-label="Avancement de la lecture des photos"></progress>
+          <div id="souv-line" role="status" aria-live="polite"></div>
+          <div class="btn-row"><button id="souv-cancel" class="btn danger" type="button">Annuler</button></div>
+        </div>
+        <p id="souv-msg" role="status" hidden></p>
+        <p class="note">Pas sûr que vos photos contiennent leur position ? Profil, puis « Vérifier mes photos » (rien n'est enregistré).</p>
+        <h3>Carnet</h3>
+        <div id="souv-carnet"></div>
+        <details id="souv-excl-box" class="opts" hidden><summary>Zones à ignorer mémorisées</summary>
+          <p class="note">Ces zones (domicile, travail…) ne sont jamais enregistrées ni exportées : elles restent sur cet appareil.</p>
+          <ul id="souv-excl" class="souv-list"></ul>
+        </details>
+      </div>
+      <!-- Revue avant enregistrement : comptes, groupes denses PROPOSÉS (jamais cochés d'office). -->
+      <div id="souv-review" hidden></div>
+      <!-- Ajout d'un souvenir à la main : lieu, rayon, date ou période (aucun texte libre). -->
+      <form id="souv-add" hidden novalidate>
+        <h3>Ajouter un lieu</h3>
+        <p>Pour un voyage sans photo avec position. Aucun texte libre n'est enregistré : seulement le lieu, le rayon et la date.</p>
+        <div class="field-row">
+          <label class="field">Latitude <input id="souv-lat" type="text" inputmode="decimal" autocomplete="off" placeholder="48,8566" aria-describedby="souv-add-help"></label>
+          <label class="field">Longitude <input id="souv-lon" type="text" inputmode="decimal" autocomplete="off" placeholder="2,3522" aria-describedby="souv-add-help"></label>
+        </div>
+        <div class="btn-row">
+          <button id="souv-pin" class="btn small" type="button">Placer sur la carte</button>
+          <button id="souv-center" class="btn small" type="button">Centre de la carte</button>
+        </div>
+        <p id="souv-add-help" class="note">Pour un lieu hors de la carte (un voyage à l'étranger), tapez ses coordonnées en degrés (par exemple -8,65 et 115,22 pour Bali). Il sera conservé et affiché quand la carte du monde sera installée.</p>
+        <label class="field">Rayon (100 à 1 000 m) <input id="souv-radius" type="number" min="100" max="1000" step="50" value="200"></label>
+        <fieldset class="field-set"><legend>Date</legend>
+          <label class="check"><input type="radio" name="souv-when" value="day" checked> Un jour</label>
+          <label class="check"><input type="radio" name="souv-when" value="range"> Une période</label>
+          <label class="check"><input type="radio" name="souv-when" value="none"> Sans date</label>
+          <div class="field-row">
+            <label class="field" id="souv-d1-l">Jour <input id="souv-d1" type="date"></label>
+            <label class="field" id="souv-d2-l" hidden>Jusqu'au <input id="souv-d2" type="date"></label>
+          </div>
+        </fieldset>
+        <p id="souv-add-msg" role="status" hidden></p>
+        <div class="btn-row"><button id="souv-add-save" class="btn primary" type="submit">Enregistrer ce souvenir</button><button id="souv-add-cancel" class="btn" type="button">Annuler</button></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Placement d'un souvenir sur la carte : un repère au centre, on déplace la carte puis on valide. -->
+  <div id="pin-cross" hidden aria-hidden="true"><i></i></div>
+  <div id="pin-bar" role="dialog" aria-label="Placer le souvenir sur la carte" hidden>
+    <span>Déplacez la carte : le repère indique le lieu.</span>
+    <button id="pin-ok" class="btn small primary" type="button">Placer ici</button>
+    <button id="pin-cancel" class="btn small" type="button">Annuler</button>
+  </div>
+
+  <!-- Données : sauvegarde, réimport, suppression, seuils véhicule (étape 26) -->
+  <section id="data-panel" class="fs-panel" hidden aria-labelledby="data-title">
+    <div class="panel-head">
+      <h2 id="data-title">Données</h2>
+      <button id="data-close" class="btn" type="button">Fermer</button>
+    </div>
+    <p id="data-info" class="note"></p>
+    <p id="offline-info" class="note"></p>
+    <p class="warn"><strong>Safari (iPhone) :</strong> le navigateur peut effacer les données d'un site qu'on n'ouvre pas pendant environ une semaine, surtout s'il n'est pas ajouté à l'écran d'accueil. Pour les protéger : ajoutez Méridien à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil ») et exportez une sauvegarde régulièrement.</p>
+    <p id="data-msg" role="status" hidden></p>
+    <!-- Couverture (lot 4b) : sorties dont la trace est hors des régions chargées, comptées sans réseau -->
+    <h3>Couverture des données</h3>
+    <p id="cov-line" role="status">Calcul en cours…</p>
+    <div class="btn-row"><button id="cov-btn" class="btn" type="button" hidden aria-expanded="false" aria-controls="cov-list">Voir lesquelles</button></div>
+    <ul id="cov-list" class="cov-list" hidden></ul>
+    <h3>Sauvegarde</h3>
+    <p>Le fichier contient toutes vos sorties (traces complètes). Il reste sur votre appareil : rien n'est envoyé nulle part.</p>
+    <div class="btn-row">
+      <button id="data-export" class="btn primary" type="button">Exporter une sauvegarde</button>
+      <button id="data-import" class="btn" type="button">Réimporter une sauvegarde</button>
+      <input id="backup-input" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p class="note">Au réimport, les sorties déjà présentes sont ignorées (pas de doublons) puis la découverte est recalculée.</p>
+    <h3>Seuils de détection du véhicule</h3>
+    <p>Une portion est considérée « véhicule » (aperçu seulement) au-dessus de ces vitesses. Les valeurs sont enregistrées sur cet appareil.</p>
+    <div id="veh-form"></div>
+    <p id="veh-msg" role="status" hidden></p>
+    <div class="btn-row">
+      <button id="veh-save" class="btn primary" type="button">Enregistrer les seuils</button>
+      <button id="veh-reset" class="btn" type="button">Valeurs par défaut</button>
+    </div>
+    <h3>Souvenirs</h3>
+    <div class="checks">
+      <label class="check"><input id="souv-show" type="checkbox" checked> Afficher les souvenirs sur la carte</label>
+      <label class="check"><input id="photos-as-traces" type="checkbox"> Compter mes photos comme des traces (cases dévoilées, XP, lieux)</label>
+      <label class="check"><input id="souv-free" type="checkbox"> Mode libre : compter mes lieux ajoutés à la main dans les % affichés</label>
+    </div>
+    <p class="note" id="souv-free-note"><strong>Réglage personnel.</strong> N'aura aucun effet dans la future version (seule la distance mesurée comptera). Il ne change que les pourcentages et les couleurs de la vue Zones : jamais l'XP, le niveau, les lieux, la maîtrise ni les titres.</p>
+    <p id="souv-pref-msg" role="status" hidden></p>
+    <h3>Suppression totale</h3>
+    <p>Efface toutes les sorties et toute la découverte de cet appareil, sans retour possible. Exportez d'abord une sauvegarde si vous voulez pouvoir tout retrouver.</p>
+    <div class="btn-row"><button id="data-delete" class="btn danger" type="button">Tout supprimer…</button></div>
+    <div id="del-box" class="warn" hidden>
+      <p><strong>Confirmation.</strong> Tapez <code>SUPPRIMER</code> pour effacer définitivement toutes vos données.</p>
+      <input id="del-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Tapez SUPPRIMER pour confirmer">
+      <div class="btn-row"><button id="del-go" class="btn danger" type="button" disabled>Supprimer définitivement</button><button id="del-cancel" class="btn" type="button">Annuler</button></div>
+    </div>
+  </section>
+
+  <!-- Vérifier mes photos (souvenirs, étape 0) : test de lecture seule, n'enregistre RIEN. Géré par photo-check-ui.js + photo-worker.js. -->
+  <section id="photos-panel" class="fs-panel" hidden aria-labelledby="photos-title">
+    <div class="panel-head">
+      <h2 id="photos-title">Vérifier mes photos</h2>
+      <button id="photos-close" class="btn" type="button" aria-label="Fermer la vérification des photos">Fermer</button>
+    </div>
+    <p>Ce test dit si vos photos contiennent leur position (le lieu de prise de vue). Méridien lit uniquement l'en-tête de chaque photo, jamais l'image elle-même.</p>
+    <p class="note"><strong>Rien n'est enregistré :</strong> ni photo, ni position, ni nom de fichier, ni résultat. Rien n'est envoyé nulle part. Tout est effacé quand vous fermez cet écran.</p>
+    <div class="btn-row">
+      <label id="photos-pick" class="btn primary" for="photos-input">Choisir des photos</label>
+      <label id="photos-pick-dir" class="btn" for="photos-dir-input">Choisir un dossier</label>
+    </div>
+    <input id="photos-input" class="sr-only" type="file" accept="image/*,.heic,.heif" multiple aria-label="Choisir des photos à vérifier">
+    <input id="photos-dir-input" class="sr-only" type="file" accept="image/*,.heic,.heif" webkitdirectory multiple aria-label="Choisir un dossier de photos à vérifier">
+    <p id="photos-empty" class="empty">Aucune photo vérifiée pour l'instant. Choisissez quelques photos d'un voyage (une dizaine suffit) : le résultat s'affiche ici.</p>
+    <div id="photos-progress" hidden>
+      <progress id="photos-bar" max="100" value="0" aria-label="Avancement de la vérification des photos"></progress>
+      <div id="photos-line" role="status" aria-live="polite"></div>
+      <div class="btn-row"><button id="photos-cancel" class="btn danger" type="button" aria-label="Annuler la vérification des photos">Annuler</button></div>
+    </div>
+    <div id="photos-result" role="status" aria-live="polite" hidden></div>
+    <details id="photos-help" class="opts"><summary>Comment faire apparaître la position sur iPhone ?</summary>
+      <p><strong>Ce que nous ne savons pas encore :</strong> quand vous choisissez une photo depuis Safari, l'iPhone peut en retirer la position. Cela dépend de la version d'iOS et de vos réglages. C'est précisément ce que ce test mesure : le résultat ci-dessus est la réponse pour votre appareil.</p>
+      <p>Si le résultat est « aucune position » alors que vos photos sont bien géolocalisées dans l'app Photos :</p>
+      <ol>
+        <li>Touchez « Choisir des photos », puis dans la fenêtre de sélection de l'iPhone touchez « Options » (en bas ou en haut de la fenêtre, selon la version d'iOS).</li>
+        <li>Activez « Localisation » ou « Toutes les données de photo » (le nom varie selon la version d'iOS), puis choisissez de nouveau vos photos.</li>
+        <li>Si cette option n'existe pas ou ne change rien, enregistrez les photos dans l'app Fichiers (depuis Photos : Partager, puis « Enregistrer dans Fichiers »), puis choisissez-les depuis Fichiers. Ce chemin peut conserver la position, mais ce n'est pas vérifié : refaites ce test pour le savoir.</li>
+        <li>En dernier recours, passez par un ordinateur : copiez les photos sur le PC, choisissez le dossier ici (bouton « Choisir un dossier »), puis transférez le résultat vers l'iPhone avec la sauvegarde de Méridien.</li>
+      </ol>
+      <p class="note">Une photo prise avec la localisation de l'appareil photo désactivée, une capture d'écran ou une image reçue par messagerie n'a jamais de position : ce n'est pas un défaut de l'appli.</p>
+    </details>
+  </section>
+
+  <!-- Régions : cartes téléchargeables à la demande (lot R1d). Géré par regions-ui.js ; rien n'est téléchargé sans toucher un bouton. -->
+  <section id="regions-panel" class="fs-panel" hidden aria-labelledby="regions-title">
+    <div class="panel-head">
+      <h2 id="regions-title">Régions</h2>
+      <button id="regions-close" class="btn" type="button" aria-label="Fermer l'écran Régions">Fermer</button>
+    </div>
+    <div id="reg-gauge" class="reg-gauge" role="status">Calcul de l'espace…</div>
+    <p id="reg-home" class="note" hidden>Ajoute Méridien à l'écran d'accueil (Partager, puis « Sur l'écran d'accueil ») : sinon l'iPhone peut effacer les cartes après une semaine sans ouverture.</p>
+    <div class="reg-tabs" role="tablist" aria-label="Zone du monde">
+      <button id="reg-tab-metropole" class="reg-tab on" role="tab" type="button" aria-selected="true">Métropole</button>
+      <button id="reg-tab-outre-mer" class="reg-tab" role="tab" type="button" aria-selected="false">Outre-mer</button>
+    </div>
+    <p id="reg-msg" role="status" hidden></p>
+    <div id="reg-reload" class="reg-reload" role="status" hidden><p>Relance Méridien pour activer ce changement de régions.</p><button id="reg-reload-go" class="btn primary" type="button">Recharger</button></div>
+    <ul id="reg-list" class="reg-list"></ul>
+    <details id="reg-privacy" class="opts"><summary>Confidentialité</summary>
+      <p>Méridien télécharge des cartes, pas tes données. Quand tu installes une région, le serveur des cartes (GitHub) voit qu'un appareil a téléchargé cette région, comme un site voit quelle page tu ouvres. Il ne voit jamais ta position, tes sorties ni ta progression. Rien n'est téléchargé sans que tu touches « Télécharger ».</p>
+    </details>
+    <div id="reg-bottom" class="reg-bottom">
+      <div id="reg-progress" class="reg-progress" hidden>
+        <div id="reg-prog-line" role="status" aria-live="polite"></div>
+        <progress id="reg-bar" max="100" value="0" aria-label="Avancement du téléchargement"></progress>
+        <button id="reg-cancel" class="btn danger" type="button">Annuler</button>
+      </div>
+      <div id="reg-sheet" class="reg-sheet" role="alertdialog" aria-labelledby="reg-sheet-text" hidden>
+        <p id="reg-sheet-text"></p>
+        <div class="btn-row"><button id="reg-sheet-ok" class="btn primary" type="button">Télécharger</button><button id="reg-sheet-no" class="btn" type="button">Plus tard</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Profil : niveau, XP, records, frise des temps forts -->
+  <section id="profile-panel" class="fs-panel" hidden aria-labelledby="profile-title">
+    <div class="panel-head">
+      <h2 id="profile-title">Mon profil</h2>
+      <button id="profile-close" class="btn" type="button">Fermer</button>
+    </div>
+    <p id="profile-status" role="status" hidden></p>
+    <div id="profile-body"></div>
+    <div id="profile-foot">
+      <!-- P3-3 : actions en grille 2 x 2 sous le pouce (Souvenirs, Photos, puis Régions et Données en dernière rangée), À propos en dessous -->
+      <div class="btn-row" id="profile-actions"><button id="btn-souvenirs" class="btn" type="button">Mes souvenirs</button><button id="btn-photos" class="btn" type="button" aria-label="Vérifier mes photos : tester si elles contiennent leur position">Vérifier mes photos</button><button id="btn-regions" class="btn" type="button">Régions</button><button id="btn-data" class="btn" type="button">Données et sauvegarde</button></div>
+      <p id="status" class="note" role="status" aria-live="polite"></p>
+      <details id="about" class="opts"><summary>À propos / Licences</summary>
+        <p><strong>Méridien</strong> fonctionne entièrement sur cet appareil : aucune donnée n'est envoyée nulle part.</p>
+        <ul class="about-list">
+          <li>Fond de carte, voies et lieux : © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>, licence ODbL 1.0.</li>
+          <li>Paquet Alpes (Isère, Savoie, Haute-Savoie) : pistes, remontées, glaciers, sommets, refuges et lieux extraits d'OpenStreetMap (extrait Geofabrik), © contributeurs OpenStreetMap, licence ODbL 1.0 ; la base dérivée est redistribuée sous la même licence.</li>
+          <li>Limites et codes des communes (Île-de-France, Isère, Savoie, Haute-Savoie) : IGN – ADMIN EXPRESS (COG), Licence Ouverte 2.0 (Etalab).</li>
+          <li>Affichage de la carte : MapLibre GL JS, licence BSD-3-Clause.</li>
+          <li>Lecture des cartes : PMTiles, licence BSD-3-Clause. Lecture des archives : fflate, licence MIT.</li>
+          <li>Polices des noms de la carte : Noto Sans, licence SIL Open Font 1.1.</li>
+        </ul>
+        <p class="note">Les textes complets des licences des bibliothèques sont dans le dossier vendor de l'application.</p>
+      </details>
+    </div>
+    <!-- Feuille basse du Profil (P3-1) : vide tant qu'elle est fermée, contenu construit à l'ouverture -->
+    <div id="profile-sheet" class="psheet" hidden role="dialog" aria-modal="true" aria-labelledby="profile-sheet-title">
+      <div id="profile-sheet-back" class="psheet-back"></div>
+      <div class="psheet-box">
+        <div id="profile-sheet-grip" class="psheet-grip" aria-hidden="true"></div>
+        <h3 id="profile-sheet-title"></h3>
+        <div id="profile-sheet-body"></div>
+        <button id="profile-sheet-close" class="btn primary" type="button">Retour</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Écran de révélation après un gros import, et rejeu de la progression -->
+  <div id="reveal" hidden role="dialog" aria-modal="true" aria-labelledby="reveal-title">
+    <div id="reveal-box" class="reveal-box">
+      <div id="reveal-title" class="reveal-kicker">Ton historique te donne le niveau</div>
+      <div id="reveal-level" aria-live="polite">1</div>
+      <div id="reveal-xp"></div>
+      <ul id="reveal-list"></ul>
+      <p class="reveal-hint">Touche l'écran pour passer l'animation.</p>
+      <div class="btn-row">
+        <button id="reveal-replay" class="btn" type="button">Rejouer ma progression</button>
+        <button id="reveal-profile" class="btn primary" type="button">Voir mon profil</button>
+        <button id="reveal-close" class="btn" type="button">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nouvelle version prête (étape 27) -->
+  <div id="update-bar" role="status" hidden>
+    <span id="update-text">Une nouvelle version de Méridien est prête.</span>
+    <button id="update-go" class="btn primary" type="button">Recharger</button>
+    <!-- Sortie de secours (lot R1e) : affichée seulement quand la mise à jour est reportée pour protéger les Alpes ; jamais automatique. -->
+    <button id="update-force" class="btn" type="button" hidden>Mettre à jour quand même — les Alpes devront être retéléchargées (25 Mo)</button>
+  </div>
+
+  <div id="debug" hidden></div>
+
+  <script type="module" src="js/app/main.js"></script>
+</body>
+</html>

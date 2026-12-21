@@ -1,0 +1,89 @@
+{
+ "version": 2,
+ "id": "midi-pyrenees",
+ "name": "Midi-Pyrénées",
+ "depts": [
+  "09",
+  "12",
+  "31",
+  "32",
+  "46",
+  "65",
+  "81",
+  "82"
+ ],
+ "region": "R76",
+ "zoneBase": 6850,
+ "zoneCount": 2949,
+ "areaCount": 109,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 560760,
+  "cy0": 593904,
+  "nx": 41503,
+  "ny": 11104
+ },
+ "extent": {
+  "minLon": -0.327175,
+  "minLat": 42.571475,
+  "maxLon": 3.45176,
+  "maxLat": 45.046675
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 636207,
+   "sha256": "9b05dac6e9ac755f7b51a24da3b71118c6ded5d9093cdd138f58c1378cc9e430"
+  },
+  "areas.json": {
+   "bytes": 60974,
+   "sha256": "3e1973912f4a4e4de054ebd89235472975ea43746a2de73eb8f43ad9038ad86a"
+  },
+  "zones.bin": {
+   "bytes": 4750528,
+   "sha256": "c665a54de9cde2a0298928b8800c87683db79179fb87484e6ee9a540725ff8ae"
+  },
+  "accessible.bin.gz": {
+   "bytes": 4493554,
+   "sha256": "4bc0e43deefbb24e050e45856a6b73c0a0d7e1482fc7f25d4b31a45cdf481dbc"
+  },
+  "poi.json": {
+   "bytes": 1807175,
+   "sha256": "8634ff5a70a3645d30cc7fcf41f96b7e599a3dfdc2a87263a5686ae8a9848816"
+  },
+  "tiles.pmtiles": {
+   "bytes": 22808611,
+   "sha256": "cc09d03b677994d8793377ab8d587795142451c7ba4474254bd2b0c2ae0251b4",
+   "parts": [
+    {
+     "name": "tiles.pmtiles.p00",
+     "bytes": 20000000,
+     "sha256": "0bb324e3bcd3f1baf45c843f42dd5e25dc6f19350c63a014c0db4b95f4c41e21"
+    },
+    {
+     "name": "tiles.pmtiles.p01",
+     "bytes": 2808611,
+     "sha256": "31deb32480110af502682845ac674bd6f92d59fa4a517095260af686fa275c2b"
+    }
+   ]
+  }
+ },
+ "totalBytes": 34557049,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

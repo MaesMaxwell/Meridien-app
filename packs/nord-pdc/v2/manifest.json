@@ -1,0 +1,71 @@
+{
+ "version": 2,
+ "id": "nord-pdc",
+ "name": "Nord-Pas-de-Calais",
+ "depts": [
+  "59",
+  "62"
+ ],
+ "region": "R32",
+ "zoneBase": 24950,
+ "zoneCount": 1538,
+ "areaCount": 36,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 503260,
+  "cy0": 627035,
+  "nx": 29512,
+  "ny": 5042
+ },
+ "extent": {
+  "minLon": 1.555625,
+  "minLat": 49.96906,
+  "maxLon": 4.23126,
+  "maxLat": 51.08899
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 332429,
+   "sha256": "3259cadad02a22d205203857fc0a0776395669500e1a771836edb6280a699265"
+  },
+  "areas.json": {
+   "bytes": 25006,
+   "sha256": "c99b67faf4a48b51d3e8e94188384b1f2cfeb5b40b644b59af06ba5c59b4bbdf"
+  },
+  "zones.bin": {
+   "bytes": 1915496,
+   "sha256": "2510cb0eed79438e46178e18e6ee1202dcaff4fddf1d9dffa55a3ce6def40d4d"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1248452,
+   "sha256": "059d853e76ea1551f1d16c865c07d159774d0eba052d68967327186afa7d0a8e"
+  },
+  "poi.json": {
+   "bytes": 872622,
+   "sha256": "be2c136210576ddc65a47bb4781cbf8706cb419c7fe4a0584516511104aa7227"
+  },
+  "tiles.pmtiles": {
+   "bytes": 6237981,
+   "sha256": "8721812414d8ba194518dd7db5afa7d62be647a13fbc085dd3d08dac747dd570"
+  }
+ },
+ "totalBytes": 10631986,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

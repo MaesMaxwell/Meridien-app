@@ -1,0 +1,76 @@
+{
+ "version": 2,
+ "id": "alpes",
+ "name": "Alpes (Isère, Savoie, Haute-Savoie)",
+ "depts": [
+  "73",
+  "74",
+  "38"
+ ],
+ "region": "R84",
+ "zoneBase": 1286,
+ "zoneCount": 1064,
+ "areaCount": 61,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 566253,
+  "cy0": 603418,
+  "nx": 28242,
+  "ny": 7680
+ },
+ "extent": {
+  "minLon": 4.74204,
+  "minLat": 44.69587,
+  "maxLon": 7.185565,
+  "maxLat": 46.408235
+ },
+ "tiles": {
+  "file": "alpes.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 233291,
+   "sha256": "6c66394dd98d1a1ef2d967781db42ff744a6667cf633502f596aab528a2f23bb"
+  },
+  "areas.json": {
+   "bytes": 28709,
+   "sha256": "8473b7cf9db29f20cd379f45f29151700a1cf775c7e486aa5d51050497513680"
+  },
+  "zones.bin": {
+   "bytes": 1831302,
+   "sha256": "c1f5a66101be721887152bbdbc5d26e01809c82d2757e72eb603d0e30688d4f1"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1947264,
+   "sha256": "b6834b2f7736e3798186d81e5de99401e3585ccaac5f4061347a45b2fc309386"
+  },
+  "poi.json": {
+   "bytes": 885951,
+   "sha256": "cba1d47452e331a4c65bab4f8c84b5fecb35e2b325899ef4178574880701d82e"
+  },
+  "alpes.pmtiles": {
+   "bytes": 18549387,
+   "sha256": "953fd52bb4bea9f61b4033b04dab05b55b742d97319125fba466ae2a9afb4a50"
+  },
+  "domaines.json": {
+   "bytes": 1210485,
+   "sha256": "427a8a7b3c782c2a7f98b754580cbecf31716bd8da376f173ae0e65883b37d87"
+  }
+ },
+ "totalBytes": 24686389,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

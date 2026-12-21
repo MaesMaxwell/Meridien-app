@@ -1,0 +1,70 @@
+{
+ "version": 2,
+ "id": "mayotte",
+ "name": "Mayotte",
+ "depts": [
+  "976"
+ ],
+ "region": "R06",
+ "zoneBase": 39450,
+ "zoneCount": 17,
+ "areaCount": 7,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 974277,
+  "cy0": 344908,
+  "nx": 5159,
+  "ny": 1671
+ },
+ "extent": {
+  "minLon": 45.01833,
+  "minLat": -13.005415,
+  "maxLon": 45.29999,
+  "maxLat": -12.63659
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 3812,
+   "sha256": "c2305727a3f4907a6a1012405a84b8ad4a21d5156867469c5b8387023fa7b23f"
+  },
+  "areas.json": {
+   "bytes": 2259,
+   "sha256": "a67d2e11d6e7c573a0c40880f96dcb2caed51b525fe2a39fa542c71c2ad9aefd"
+  },
+  "zones.bin": {
+   "bytes": 75468,
+   "sha256": "b10e126bb1d7fe308b6a53b5993c39d684355b5374374fd361b75f8a6ae02f49"
+  },
+  "accessible.bin.gz": {
+   "bytes": 37342,
+   "sha256": "7898fde4742f0c379a3a56bff16cddeb5894736650223823505d1f0d6ff6caca"
+  },
+  "poi.json": {
+   "bytes": 14887,
+   "sha256": "167640fa00aed8f55c9cc488f10e95fe2d7aba887ca34f4bc17d2e56b22c7393"
+  },
+  "tiles.pmtiles": {
+   "bytes": 305489,
+   "sha256": "959a5dd706c63e6e85c7a23e5141df6720643decd9c5bcb450d65354711533f2"
+  }
+ },
+ "totalBytes": 439257,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

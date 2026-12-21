@@ -1,0 +1,71 @@
+{
+ "version": 2,
+ "id": "haute-normandie",
+ "name": "Haute-Normandie",
+ "depts": [
+  "27",
+  "76"
+ ],
+ "region": "R28",
+ "zoneBase": 23450,
+ "zoneCount": 1293,
+ "areaCount": 34,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 510004,
+  "cy0": 621207,
+  "nx": 26408,
+  "ny": 6315
+ },
+ "extent": {
+  "minLon": 0.06558,
+  "minLat": 48.66643,
+  "maxLon": 1.802865,
+  "maxLat": 50.072205
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 286038,
+   "sha256": "7185c80064fcf84c7befa5ec536d835619e789e0f43e64ddf5516c39a5f75a30"
+  },
+  "areas.json": {
+   "bytes": 22389,
+   "sha256": "1fc49beccae0bafab442658f7bb1dca76945563de6275367c7e854e5f4fed5e5"
+  },
+  "zones.bin": {
+   "bytes": 1731972,
+   "sha256": "2742d45857702a099e970511340426829c36eda2de65b3105529be7b03ec6063"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1185455,
+   "sha256": "5229b7ace10cc53273ee68576648967b768dd16d39c2a3fa159d5503abf4c21a"
+  },
+  "poi.json": {
+   "bytes": 582279,
+   "sha256": "f4c20146b7d1cba626f9cf65d30c0908fb11fa8a0a294aeae28b8f1aced906bf"
+  },
+  "tiles.pmtiles": {
+   "bytes": 5512218,
+   "sha256": "2727eb5940b525d8465456d9daf54a4ee71c1d6f5feaa7a7c4d7386303826245"
+  }
+ },
+ "totalBytes": 9320351,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

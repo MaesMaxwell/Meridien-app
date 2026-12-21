@@ -1,0 +1,73 @@
+{
+ "version": 2,
+ "id": "lorraine",
+ "name": "Lorraine",
+ "depts": [
+  "54",
+  "55",
+  "57",
+  "88"
+ ],
+ "region": "R44",
+ "zoneBase": 30150,
+ "zoneCount": 2322,
+ "areaCount": 71,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 534671,
+  "cy0": 617381,
+  "nx": 29801,
+  "ny": 8086
+ },
+ "extent": {
+  "minLon": 4.88839,
+  "minLat": 47.813285,
+  "maxLon": 7.640025,
+  "maxLat": 49.616845
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 506032,
+   "sha256": "cc7a6ba3b8f4649aab81b58f7166d86e3ff852cf50fd2e1af927b5ed055eefb6"
+  },
+  "areas.json": {
+   "bytes": 43546,
+   "sha256": "0fdd7e2f2971c9bceb16e91a4e3a80f4325683afaacddd7b1c104b3a65222610"
+  },
+  "zones.bin": {
+   "bytes": 3174994,
+   "sha256": "a97be0a2bc5521971bacb8897daeeedf45e6a87cc4ec70a13364e93415e73c3b"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2251021,
+   "sha256": "fa48de520b831ed822e541e8b504d45d3183af51cbab0e0936f5573f063d0394"
+  },
+  "poi.json": {
+   "bytes": 1282352,
+   "sha256": "2b96f0d26a2216b60de63c3c80a5ab87ac8e2aea7a9c506a2c36f30f8e7ef04d"
+  },
+  "tiles.pmtiles": {
+   "bytes": 11468008,
+   "sha256": "31af380150bb5326ea53443e48662858f0c208d4b8b8bf9ddcc523b204bdae3a"
+  }
+ },
+ "totalBytes": 18725953,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

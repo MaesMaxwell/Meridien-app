@@ -1,0 +1,70 @@
+{
+ "version": 2,
+ "id": "guadeloupe",
+ "name": "Guadeloupe",
+ "depts": [
+  "971"
+ ],
+ "region": "R01",
+ "zoneBase": 39050,
+ "zoneCount": 32,
+ "areaCount": 8,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 504604,
+  "cy0": 474104,
+  "nx": 6000,
+  "ny": 3067
+ },
+ "extent": {
+  "minLon": -61.80984,
+  "minLat": 15.83202,
+  "maxLon": -61.00196,
+  "maxLat": 16.51449
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 7285,
+   "sha256": "9a46e04bcfa23183a32fefe0e9967eb78b3481726bc2265ab7e6383909f741fb"
+  },
+  "areas.json": {
+   "bytes": 2749,
+   "sha256": "c11c056e14fe6322e6595f239123873ef59ac5691bfbb2943d4f30d3ed568387"
+  },
+  "zones.bin": {
+   "bytes": 171886,
+   "sha256": "d5cbe7d3a7fc61c2ac1b150a34eb747fb1ffb0eb767ed87bd8ca4ba3bf306c5d"
+  },
+  "accessible.bin.gz": {
+   "bytes": 167293,
+   "sha256": "06d2a5f7f8931428b68822b55e562037afbe6d7723b8b42ca61a306ccae6d3f0"
+  },
+  "poi.json": {
+   "bytes": 44043,
+   "sha256": "be6c8e80b4832d6d2b7e162f04c686ee6b948e52239b275183a4c450325fab5d"
+  },
+  "tiles.pmtiles": {
+   "bytes": 656463,
+   "sha256": "edfe47097c65a0ba16b90c9a9e5890058e823779ee7bf772d2473afab7664f17"
+  }
+ },
+ "totalBytes": 1049719,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

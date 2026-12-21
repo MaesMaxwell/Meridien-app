@@ -1,0 +1,73 @@
+{
+ "version": 2,
+ "id": "franche-comte",
+ "name": "Franche-Comté",
+ "depts": [
+  "25",
+  "39",
+  "70",
+  "90"
+ ],
+ "region": "R27",
+ "zoneBase": 37150,
+ "zoneCount": 1703,
+ "areaCount": 58,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 546588,
+  "cy0": 610440,
+  "nx": 27027,
+  "ny": 7908
+ },
+ "extent": {
+  "minLon": 5.252035,
+  "minLat": 46.260685,
+  "maxLon": 7.143365,
+  "maxLat": 48.024135
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 372070,
+   "sha256": "18faa5127c916738ffb401e0bdec315d12d79d4dadef2e787038a99d63a2772b"
+  },
+  "areas.json": {
+   "bytes": 33466,
+   "sha256": "c8c96afd7e5c0848f72585000cb6288e7b115e0c7bc02cb13d8a68d3cb2013fe"
+  },
+  "zones.bin": {
+   "bytes": 2317056,
+   "sha256": "1e0509245dd95e794c0dd2010565f4c39ff461aa0ca4bbb4b41a434c123cc778"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1642349,
+   "sha256": "b22d2a8f54299164d23f0d8f95392a2e10f59ce6982a55fdf4b19dc72fe0c2e6"
+  },
+  "poi.json": {
+   "bytes": 804009,
+   "sha256": "2478a38d05273caddf79ea3fa1aefe96d3c36a68f9cd86ce8d441f5ae1558b09"
+  },
+  "tiles.pmtiles": {
+   "bytes": 10016912,
+   "sha256": "79bada9e8eb5a60fcb0c85490c53b9665374aa1e6be382e1199041bc7535ea7e"
+  }
+ },
+ "totalBytes": 15185862,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "grid": {
+    "kind": "bands",
+    "cellM": 25,
+    "chunk": 64,
+    "mPerDeg": 111320,
+    "lat0": 48.10,
+    "lon0": 1.40,
+    "latRef": 48.68,
+    "latMax": 49.26,
+    "lonMax": 3.60
+  },
+  "discovery": {
+    "radiusM": 30,
+    "glimpseHalfWidthM": 10,
+    "maxInterpM": 1000,
+    "maxGapS": 120,
+    "gapMinDistM": 200,
+    "maxAccuracyM": 50,
+    "simplifyToleranceM": 5
+  },
+  "vehicle": {
+    "smoothWindowS": 60,
+    "vehicleKmh": 45,
+    "sustainS": 60,
+    "peakKmh": 65,
+    "peakS": 20,
+    "lowVarKmh": 30,
+    "lowVarCv": 0.10,
+    "lowVarWindowS": 180,
+    "mergeStopS": 180,
+    "extendS": 30,
+    "footVehicleKmh": 25,
+    "vehicleShare": 0.8
+  },
+  "dedup": {
+    "startToleranceS": 120,
+    "durationTolerance": 0.05,
+    "distanceTolerance": 0.05,
+    "geoRoundM": 50,
+    "geoDistanceTolerance": 0.02
+  },
+  "zones": {
+    "nearKm": 10,
+    "poiRadiusM": 42,
+    "poiPerZone": 8,
+    "masteryMinPoi": 1
+  },
+  "xp": {
+    "perNewCell": 1,
+    "perHumanKm": 10,
+    "dayFullKm": 20,
+    "dayReducedFactor": 0.25,
+    "dayCapKm": 60,
+    "poiFirst": 50,
+    "zoneFirst": 100,
+    "zoneEnterMinCells": 20,
+    "masteryBase": 200,
+    "masteryPerPoi": 50,
+    "levelBase": 500,
+    "levelExp": 2,
+    "levelMax": 99,
+    "revealMinSorties": 20
+  },
+  "areas": {
+    "maxChildren": 75,
+    "zoomGroupMin": 9,
+    "zoomCommuneMin": 10.5,
+    "deptLabelMinZoom": 6.5,
+    "deptLabelFadeEndZoom": 7.5,
+    "deptLabelPx": 11,
+    "deptLabelPxHi": 12
+  },
+  "ui": {
+    "masteredFogOpacity": 0.35,
+    "poiHintRadiusM": 150
+  },
+  "zoneChip": {
+    "minZoom": 9,
+    "settleMs": 150
+  },
+  "atlas": {
+    "enabled": true,
+    "names": true,
+    "fadeStartZoom": 7,
+    "fadeEndZoom": 9,
+    "nameFadeStartZoom": 6,
+    "nameFadeEndZoom": 8,
+    "fogInkAlpha": 0.8,
+    "fogInkHoldZoom": 10.5,
+    "fogInkEndZoom": 11,
+    "loadZoom": 11,
+    "maxDpr": 2,
+    "widthZoomLo": 4,
+    "widthZoomHi": 7,
+    "countryW4": 1.6, "countryW7": 2.2, "countryAlpha": 0.85,
+    "coastW4": 1.3, "coastW7": 1.8, "coastAlpha": 0.8,
+    "regionW4": 1.0, "regionW7": 1.4, "regionAlpha": 0.7,
+    "deptW4": 0.5, "deptW7": 0.8,
+    "deptAlphaLo": 0.35, "deptAlphaHi": 0.5, "deptAlphaZoomLo": 4, "deptAlphaZoomHi": 6,
+    "seaAlpha": 0.55,
+    "haloExtraPx": 2,
+    "haloAlpha": 0.7,
+    "seaPx": 13, "countryPx": 12, "regionPx": 14,
+    "nameAlpha": 0.65,
+    "regionNameAlpha": 0.8,
+    "regionFadeStartZoom": 6.5,
+    "regionFadeEndZoom": 7.5
+  },
+  "contours": {
+    "enabled": true,
+    "startZoom": 9,
+    "endZoom": 14,
+    "widthPx": 1.3,
+    "alpha": 0.75,
+    "dashPx": 10,
+    "gapPx": 6,
+    "haloExtraPx": 0,
+    "haloAlpha": 0.6,
+    "tolPx": 1.2,
+    "levelTolMult": 1.8,
+    "maxVertices": 6000,
+    "budgetMs": 3,
+    "overBudgetFrames": 3,
+    "relaxFrames": 40,
+    "marginScreens": 0.75,
+    "rebuildZoomStep": 0.5,
+    "maxCacheLines": 16000,
+    "maxCacheVertices": 300000,
+    "communeStartZoom": 10.5,
+    "communeWidthPx": 0.9,
+    "communeAlpha": 0.6,
+    "communeDotPx": 0.8,
+    "communeGapPx": 3,
+    "communeSolidAlpha": 0.4,
+    "communeMaxVertices": 8000,
+    "buildSliceMs": 3
+  },
+  "souvenirs": {
+    "radiusM": 200,
+    "readBytes": 65536,
+    "batchFiles": 200,
+    "clusterRadiusM": 300,
+    "clusterMinCount": 50,
+    "photoRadiusM": 50
+  },
+  "live": {
+    "approachM": 300,
+    "announceMinGapS": 30,
+    "fastKmh": 15,
+    "slowKmh": 5,
+    "slowS": 5,
+    "economyEveryS": 5,
+    "bannerS": 4
+  },
+  "compass": {
+    "radiusM": 5000,
+    "minCells": 60,
+    "maxPatches": 5,
+    "refreshS": 20,
+    "minMoveM": 60
+  },
+  "titles": {
+    "principalShare": 0.6,
+    "walkMaxKmh": 7,
+    "runMaxKmh": 13,
+    "movingMinKmh": 1,
+    "hikeMinKm": 12,
+    "hikeExcludeDepts": ["75", "92", "93", "94"],
+    "noveltyCellsPerKm": 96,
+    "noveltyHigh": 0.35,
+    "noveltyLow": 0.08,
+    "noveltyMinKm": 10,
+    "noveltyWindowDays": 365,
+    "names": { "polyvalent": "Polyvalent", "novice": "Débutant", "explorer": "explorateur", "faithful": "fidèle", "regular": "Régulier" },
+    "ranks": {
+      "marche": { "unit": "km", "steps": [ { "name": "Promeneur", "min": 100 }, { "name": "Marcheur", "min": 500 }, { "name": "Arpenteur", "min": 2000 }, { "name": "Grand arpenteur", "min": 5000 } ] },
+      "course": { "unit": "km", "steps": [ { "name": "Joggeur", "min": 100 }, { "name": "Coureur", "min": 500 }, { "name": "Foulée d'or", "min": 2000 } ] },
+      "velo": { "unit": "km", "steps": [ { "name": "Cyclotouriste", "min": 500 }, { "name": "Cycliste", "min": 2500 }, { "name": "Rouleur", "min": 10000 }, { "name": "Grand rouleur", "min": 25000 } ] },
+      "randonnee": { "unit": "km", "steps": [ { "name": "Randonneur", "min": 100 }, { "name": "Grand randonneur", "min": 500 }, { "name": "Baroudeur", "min": 2000 } ] },
+      "ski": { "unit": "h", "steps": [ { "name": "Skieur", "min": 10 }, { "name": "Skieur confirmé", "min": 50 }, { "name": "Montagnard", "min": 150 } ] }
+    }
+  },
+  "ski": {
+    "maxKmh": 100,
+    "liftMinKmh": 4,
+    "liftMaxKmh": 25,
+    "liftMinS": 90,
+    "liftStraightM": 15,
+    "liftMaxCv": 0.15,
+    "smoothWindowS": 30
+  },
+  "streak": {
+    "activeMinSorties": 2,
+    "activeMinMinutes": 20,
+    "bonusPerWeekPct": 5,
+    "maxBonusPct": 10,
+    "regularWindowWeeks": 12,
+    "regularMinWeeks": 10
+  },
+  "explorerView": {
+    "haloAlpha": 0.30,
+    "tiers": [ { "level": 10, "pct": 5 }, { "level": 20, "pct": 10 }, { "level": 30, "pct": 15 } ],
+    "hintTiers": [ { "level": 10, "hintM": 175 }, { "level": 20, "hintM": 200 }, { "level": 30, "hintM": 250 } ],
+    "flairLevel": 30,
+    "flairM": 0,
+    "hintMaxShown": 40
+  },
+  "domains": {
+    "enabled": true,
+    "sampleM": 20,
+    "pisteToleranceM": 45,
+    "pisteTieM": 10,
+    "pisteNetRatio": 0.5,
+    "pisteDoneRatio": 0.5,
+    "liftStationM": 60,
+    "liftCorridorM": 35,
+    "liftMinKmh": 5,
+    "liftMaxKmh": 60,
+    "medalLiftM": 150,
+    "habitualPct": 50,
+    "liaisonMaxM": 300,
+    "families": [ "ski" ]
+  },
+  "badges": {
+    "enabled": false
+  }
+}

@@ -1,0 +1,73 @@
+{
+ "version": 2,
+ "id": "poitou",
+ "name": "Poitou-Charentes",
+ "depts": [
+  "16",
+  "17",
+  "79",
+  "86"
+ ],
+ "region": "R75",
+ "zoneBase": 15650,
+ "zoneCount": 1346,
+ "areaCount": 40,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 536787,
+  "cy0": 605195,
+  "nx": 28782,
+  "ny": 9349
+ },
+ "extent": {
+  "minLon": -1.56269,
+  "minLat": 45.08874,
+  "maxLon": 1.21322,
+  "maxLat": 47.17599
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 295665,
+   "sha256": "a3af9edac8d2c04d16b23ae9690adecb9fc1605d9605475143c27c40d5c9722c"
+  },
+  "areas.json": {
+   "bytes": 24573,
+   "sha256": "61441be8f7449f9392195f0fbe7ec658dbf7bff62bffe03f9e2d7a10bec7f5ba"
+  },
+  "zones.bin": {
+   "bytes": 2535730,
+   "sha256": "88aaf56d81fb05705f2866d7a8ae741ed7eb53431ba3d39136a5ea0a08cd9992"
+  },
+  "accessible.bin.gz": {
+   "bytes": 2593646,
+   "sha256": "0ee4c89a7c91091a3b018f2d63ad564c99e461dd34b68c5b8a0ca4c7e6cda559"
+  },
+  "poi.json": {
+   "bytes": 896081,
+   "sha256": "7062b37fe6f3d0e213b591d304f59520d7dedaf29d1fb7cc91b24f92fd8f8b75"
+  },
+  "tiles.pmtiles": {
+   "bytes": 9470742,
+   "sha256": "1ec0cd2fbfb17ad8e2c2e828c685ce6fba01e2d7db3ad57a0de7db6a7c5c7ed8"
+  }
+ },
+ "totalBytes": 15816437,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}

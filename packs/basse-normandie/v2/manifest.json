@@ -1,0 +1,72 @@
+{
+ "version": 2,
+ "id": "basse-normandie",
+ "name": "Basse-Normandie",
+ "depts": [
+  "14",
+  "50",
+  "61"
+ ],
+ "region": "R28",
+ "zoneBase": 21950,
+ "zoneCount": 1358,
+ "areaCount": 42,
+ "grid": {
+  "kind": "bands",
+  "cellM": 25,
+  "chunk": 64,
+  "mPerDeg": 111320,
+  "rows": 4453,
+  "blocksPerBand": 70,
+  "rowStride": 4480
+ },
+ "raster": {
+  "file": "zones.bin",
+  "cx0": 514881,
+  "cy0": 619041,
+  "nx": 19094,
+  "ny": 6930
+ },
+ "extent": {
+  "minLon": -1.95497,
+  "minLat": 48.17989,
+  "maxLon": 0.97659,
+  "maxLat": 49.729995
+ },
+ "tiles": {
+  "file": "tiles.pmtiles",
+  "minzoom": 6,
+  "maxzoom": 12
+ },
+ "files": {
+  "zones.json": {
+   "bytes": 301439,
+   "sha256": "c319bc320d5e47e1c85a98f239c5d6502c9e8e13595d22b5b0bf3c0b9da58514"
+  },
+  "areas.json": {
+   "bytes": 25547,
+   "sha256": "f9f74e13a2cc41ce9be9b4aaaf35155351282fe43efed88681ee194340349f67"
+  },
+  "zones.bin": {
+   "bytes": 2079486,
+   "sha256": "088352920e4c0cdbb42490983738c86edb6eb1fd964eb63223d821b1c3b6bbdf"
+  },
+  "accessible.bin.gz": {
+   "bytes": 1729051,
+   "sha256": "6b09a223b382a0581c0d543090b28d897af6a19bdc9649dce18233c297d3b7ec"
+  },
+  "poi.json": {
+   "bytes": 837113,
+   "sha256": "80b31562476fc99196660399f0ebce331e1f87fac121d716e452978a2448f6ff"
+  },
+  "tiles.pmtiles": {
+   "bytes": 7192720,
+   "sha256": "53f18a33a644407e2943e9f343c2e9c768fb62b1b811c557bd538c4fd282cbb8"
+  }
+ },
+ "totalBytes": 12165356,
+ "licenses": [
+  "© contributeurs OpenStreetMap (ODbL 1.0)",
+  "IGN ADMIN EXPRESS COG (Licence Ouverte 2.0)"
+ ]
+}
