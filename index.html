@@ -134,12 +134,17 @@
     <div class="btn-row"><button id="welcome-import" class="btn primary" type="button">Importer mes sorties</button><button id="welcome-later" class="btn" type="button">Plus tard</button></div>
   </section>
 
+  <!-- Lot B6 : rappel de mise à jour d'une région (maj-rappel.js). Placé APRÈS #welcome (règles CSS de voisinage). -->
+  <div id="maj-rappel" role="status" hidden><button id="maj-rappel-go" class="btn" type="button">Mise à jour de région disponible ›</button><button id="maj-rappel-close" class="btn" type="button" aria-label="Fermer le rappel">✕</button></div>
+
   <!-- Bas de l'écran : zone touchée (repliée sinon), navigation en 4 entrées, mentions de la carte. -->
   <div id="dock">
     <!-- Lieu touché (découvert ou repère « ? ») : posé au-dessus de la feuille de zone, qui s'efface pendant ce temps. -->
     <section id="poi-sheet" hidden aria-label="Lieu touché" aria-live="polite">
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="ps-head"><canvas id="ps-icon" width="72" height="72" aria-hidden="true"></canvas><div class="ps-titles"><h2 id="ps-name"></h2><div id="ps-sub"></div></div></div>
+      <p id="ps-desc" hidden></p>
+      <button type="button" id="ps-desc-more" class="desc-more" aria-controls="ps-desc" aria-expanded="false" hidden>Lire la suite</button>
       <p id="ps-state"></p>
       <div class="btn-row"><button id="ps-close" class="btn small" type="button">Fermer</button></div>
     </section>
@@ -190,10 +195,11 @@
     <div id="zones-searchbar" class="zsearch" hidden>
       <input id="zones-search" type="search" placeholder="Rechercher une zone ou une commune" autocomplete="off" aria-label="Rechercher une zone ou une commune">
     </div>
-    <!-- Bascule « Communes · Domaines skiables » (D7) : visible seulement s'il existe au moins une sortie de ski ; pas un 5e onglet (zones-view.js). -->
+    <!-- Bascule « Communes · Domaines skiables · Itinéraires » : Domaines seulement avec une sortie de ski, Itinéraires seulement si un itinéraire est publié (zones-view.js). -->
     <div id="zones-mode" class="zmode" role="group" aria-label="Type de zones affichées" hidden>
       <button id="zones-mode-communes" class="zmode-btn" type="button" aria-pressed="true">Communes</button>
       <button id="zones-mode-domains" class="zmode-btn" type="button" aria-pressed="false">Domaines skiables</button>
+      <button id="zones-mode-routes" class="zmode-btn" type="button" aria-pressed="false" hidden>Itinéraires</button>
     </div>
     <!-- Menus de tri et de filtre (ouverts par les icônes de l'en-tête, au-dessus de la liste) -->
     <div class="zpop-anchor">
@@ -241,6 +247,14 @@
     <div id="zone-card" hidden></div>
     <p id="zones-msg" role="status" hidden></p>
     <ul id="zones-list"></ul>
+    <!-- Itinéraires GPX (routes-view.js) : téléchargement, liste puis fiche ; visible seulement dans la bascule « Itinéraires ». -->
+    <div id="routes-box" hidden>
+      <p id="routes-msg" role="status" hidden></p>
+      <progress id="routes-progress" aria-label="Avancement" hidden></progress>
+      <button id="routes-action" class="btn primary" type="button" hidden></button>
+      <ul id="routes-list" aria-label="Itinéraires"></ul>
+      <div id="route-card" hidden></div>
+    </div>
     <!-- Domaines skiables (D7, domains-view.js) : liste puis fiche ; visible seulement dans la bascule « Domaines skiables ». -->
     <div id="domains-box" hidden>
       <div id="domains-controls" class="dcontrols">

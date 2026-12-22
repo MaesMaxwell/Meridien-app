@@ -27,7 +27,7 @@
  */
 import { LiveRecorder } from './live-recorder.js';
 import { commitSorties } from './plane-commit.js';
-import { fmtKm } from './format.js';
+import { fmtKm, poiDesc } from './format.js';
 import { buildLivePoiIndex, liveCheck, markFound, bearingLabel, SpeedTracker, Announcer } from '../core/live-poi.js';
 import { isMastered } from '../core/mastery.js';
 import { poiReason } from './poi-reason.js';
@@ -113,7 +113,7 @@ export function setupLiveUi(ctx) {
   const soundEl = /** @type {HTMLInputElement} */ ($('live-sound')), economyEl = /** @type {HTMLInputElement} */ ($('live-economy'));
   const speedValEl = $('live-speed-val'), modeEl = $('live-mode');
   const rewardEl = $('live-reward'), rewardXp = $('live-reward-xp'), rewardNote = $('live-reward-note'), rewardName = $('live-reward-name'), rewardWhy = $('live-reward-why');
-  /** Lieux trouvés en attente de récompense : même file, mêmes règles d'attente et d'âge que les annonces (la récompense accompagne la bannière). @type {{t:number, name:string, cat:string}[]} */
+  /** Lieux trouvés en attente de récompense : même file, mêmes règles d'attente et d'âge que les annonces (la récompense accompagne la bannière). @type {{t:number, name:string, cat:string, desc?:string}[]} */
   let rewardQ = [];
   /** @type {ReturnType<typeof setTimeout>|null} */ let rewardTimer = null;
   /** Durée d'affichage de la récompense (ms) : doit rester <= à la durée des animations CSS (#live-reward). */
@@ -414,7 +414,7 @@ export function setupLiveUi(ctx) {
         markFound(liveIdx, id);
         const p = poiMap ? poiMap.get(id) : null;
         foundLive.set(id, p && Number.isInteger(p.zone) ? p.zone : -1);
-        if (p) { fresh.push(p.name); rewardQ.push({ t: nowS, name: p.name, cat: p.cat }); }
+        if (p) { fresh.push(p.name); rewardQ.push({ t: nowS, name: p.name, cat: p.cat, desc: poiDesc(p) }); }
         changed = true;
       }
       for (const h of r.data.hints) { const k = h.lat + ',' + h.lon; if (!hintsLive.has(k)) { hintsLive.set(k, h); changed = true; } }
@@ -488,7 +488,7 @@ export function setupLiveUi(ctx) {
    * « pourquoi c'est un lieu » (poiReason : issue de la catégorie seule). Décorative (aria-hidden : la bannière est la version lue), jamais
    * bloquante (pointer-events: none), sans son. Mouvement réduit : seulement un fondu (CSS). L'XP affichée est celle de la bannière
    * (cfg.xp.poiFirst par lieu) : aucune règle d'XP n'est touchée.
-   * @param {{t:number, name:string, cat:string}[]} items
+   * @param {{t:number, name:string, cat:string, desc?:string}[]} items
    */
   function showReward(items) {
     try {
@@ -497,7 +497,8 @@ export function setupLiveUi(ctx) {
       rewardXp.textContent = `+${ctx.cfg.xp.poiFirst * n} XP`;
       rewardNote.textContent = 'confirmés à l\'arrêt';
       rewardName.textContent = n === 1 ? items[0].name : `${n} lieux découverts`;
-      rewardWhy.textContent = n === 1 ? poiReason(items[0].cat) : items.map((q) => q.name).join(', ');
+      rewardWhy.textContent = n === 1 ? items[0].desc || poiReason(items[0].cat) : items.map((q) => q.name).join(', ');
+      rewardWhy.className = n === 1 && items[0].desc ? 'desc' : ''; // une description tient sur trois lignes au plus
       // Redémarre l'animation si une récompense est déjà à l'écran (retrait puis remise de l'élément).
       rewardEl.hidden = true; void rewardEl.offsetWidth; rewardEl.hidden = false;
       if (rewardTimer) clearTimeout(rewardTimer);

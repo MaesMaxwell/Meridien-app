@@ -225,5 +225,12 @@
   },
   "badges": {
     "enabled": false
+  },
+  "routes": {
+    "enabled": true,
+    "sampleM": 50,
+    "toleranceM": 45,
+    "portionDoneRatio": 0.6,
+    "routeDoneRatio": 1
   }
 }

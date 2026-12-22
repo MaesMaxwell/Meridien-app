@@ -15,7 +15,7 @@ import { showToast, reducedMotion } from './toast.js';
 const LIVE_MAX_AGE_MS = 5 * 60 * 1000;
 const DURATION_MS = 600;
 /** Éléments du bas d'écran qui peuvent se poser sur la carte : le bouton se place au-dessus du plus haut. */
-const BOTTOM_IDS = ['compass-card', 'welcome', 'regions-invite', 'live-reward', 'pin-bar', 'update-bar'];
+const BOTTOM_IDS = ['compass-card', 'welcome', 'regions-invite', 'maj-rappel', 'live-reward', 'pin-bar', 'update-bar'];
 
 /**
  * @param {{map:any, getLivePos?:()=>({lat:number, lon:number, at:number}|null)}} ctx

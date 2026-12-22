@@ -78,6 +78,10 @@
  *              'ski' pour l'instant). HORS configGridKey ; la section entre dans la clé de cache de domains-service.js.
  *  badges    : moteur de badges et d'XP de domaine (docs/SPEC_DOMAINE_SKI.md §13). enabled (booléen) : DOIT rester false tant que D9b
  *              n'existe pas (true est refusé par la validation) : aucune XP ni badge de domaine.
+ *  routes    : itinéraires GPX (GR, EuroVelo) validés par portions (docs/CONCEPTION_ITINERAIRES_GPX.md §4) : enabled (booléen : arrêt
+ *              complet), sampleM (m : un repère tous les sampleM le long d'une portion), toleranceM (m : écart GPS admis),
+ *              portionDoneRatio (part des repères couverts qui valide une portion), routeDoneRatio (part des km validés qui termine
+ *              l'itinéraire). HORS configGridKey et clé de cache de progression.
  *  explorerView : « vue d'explorateur » (§C.2 B2), AFFICHAGE SEUL : `tiers` (liste {level, pct} : à partir du niveau `level`, le
  *              rayon affiché est agrandi de `pct` %), haloAlpha (0..1 : opacité du brouillard léger de la bande en plus, entre
  *              l'exploré 0 et l'aperçu). Plafond global D11 : streak.maxBonusPct + plus grand `pct` <= BONUS_CAP_PCT (25), vérifié ici.
@@ -114,6 +118,7 @@ import { makeBandGrid } from './grid-bands.js';
  * @property {{haloAlpha:number,tiers:{level:number,pct:number}[],hintTiers:{level:number,hintM:number}[],flairLevel:number,flairM:number,hintMaxShown:number}} explorerView
  * @property {{maxKmh:number,liftMinKmh:number,liftMaxKmh:number,liftMinS:number,liftStraightM:number,liftMaxCv:number,smoothWindowS:number}} ski
  * @property {DomainsConfig} domains
+ * @property {{enabled:boolean, sampleM:number, toleranceM:number, portionDoneRatio:number, routeDoneRatio:number}} routes
  * @property {{enabled:boolean}} badges
  */
 
@@ -374,6 +379,12 @@ const SCHEMA = {
     habitualPct: [1, 99, 50, false],         // état « habitué » à partir de ce pourcentage
     liaisonMaxM: [0, 5000, 300, false],      // CONSTRUCTION seulement (tools/build-domains.mjs) : sans nom et plus court = liaison, hors %
   },
+  routes: {
+    sampleM: [10, 200, 50, false],           // itinéraires : un repère tous les sampleM mètres le long d'une portion
+    toleranceM: [10, 200, 45, false],        // écart GPS admis entre un repère et la trace (comme le ski)
+    portionDoneRatio: [0.1, 1, 0.6, false],  // portion validée à cette part des repères couverts (cumul des sorties)
+    routeDoneRatio: [0.1, 1, 1, false],      // itinéraire terminé à cette part des km validés
+  },
 };
 
 /**
@@ -385,6 +396,7 @@ const BOOLS = {
   atlas: { enabled: true, names: true },  // enabled : encre d'atlas ; names : noms de mers / pays / régions (DZ3)
   contours: { enabled: true },            // P2-3a : limites de groupes en tirets sur le brouillard
   badges: { enabled: false },
+  routes: { enabled: true },
 };
 
 /** Familles d'activité acceptées dans `domains.families` (V1 / N1 ajouteront 'vtt' et le fond le moment venu). */

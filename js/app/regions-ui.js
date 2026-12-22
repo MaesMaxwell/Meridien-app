@@ -11,7 +11,7 @@
  * (2) `setupRegionsUi`, qui branche le DOM de index.html (#regions-panel). Contrat : aucune exception ne sort, erreurs loguées.
  */
 import { createPackStore } from './pack-store.js';
-import { regionsByGroup, regionState } from '../core/catalog.js';
+import { regionsByGroup, regionState, pendingFiles } from '../core/catalog.js';
 
 /** Au-delà de ce poids, une feuille de confirmation précède le téléchargement (§3.2). */
 export const CONFIRM_BYTES = 50_000_000;
@@ -71,11 +71,30 @@ export function etaSeconds(samples, total) {
  * @property {number} toFetch          octets restant à télécharger
  * @property {'install'|'resume'|'update'|'restore'|'done'|null} action  bouton unique à droite (null : aucun)
  * @property {string[]} toInstall      morceaux à (re)télécharger, dans l'ordre du catalogue
+ * @property {boolean} [partiel]       reprise hors ligne d'une partie seulement des morceaux (posé au toucher)
+ * @property {string[]} local          morceaux dont la reprise est une recopie sur l'appareil (aucun réseau, lot B6)
  * @property {string[]} removable      morceaux présents dans le registre (Supprimer)
  * @property {string[]} lightenable    morceaux complets ayant une carte de fond (Alléger)
  * @property {number} lightenBytes     octets libérés par « Alléger »
  * @property {PieceView[]} pieces
  */
+
+/**
+ * Octets d'un morceau incomplet déjà présents et réutilisables par l'installateur : mêmes version, empreinte et taille que le
+ * catalogue. Sans liste de fichiers au registre, le compteur d'octets fait foi. PUR.
+ * @param {any} p morceau du catalogue @param {any} e entrée d'installed.json
+ * @returns {number}
+ */
+function octetsPresents(p, e) {
+  if (e.version !== p.version) return 0; // autre version : tout repart
+  const n = e.files && typeof e.files === 'object'
+    ? Object.entries(e.files).reduce((s, [name, f]) => {
+      const spec = p.files?.[name];
+      return spec && spec.sha256 === /** @type {any} */ (f)?.sha256 && spec.bytes === /** @type {any} */ (f).bytes ? s + spec.bytes : s;
+    }, 0)
+    : Number(e.bytes) || 0;
+  return Math.min(p.totalBytes, Math.max(0, n));
+}
 
 /**
  * Décrit une région à partir du catalogue et du registre des morceaux installés. PUR : ni DOM ni réseau.
@@ -89,9 +108,13 @@ export function describeRegion(cat, region, registry) {
     if (!cat || !Array.isArray(cat.pieces) || !region) return { ok: false, error: 'describeRegion : catalogue ou région invalide', data: null };
     const reg = registry?.pieces ?? {};
     /** @type {PieceView[]} */ const pieces = [];
-    /** @type {string[]} */ const toInstall = [], removable = [], lightenable = [], pendingNames = [];
+    /** @type {string[]} */ const toInstall = [], removable = [], lightenable = [], pendingNames = [], local = [], restore = [];
     let bytes = 0, toFetch = 0, lightenBytes = 0, hasBase = false;
     let anyIncomplete = false, anyUpdate = false, anyNone = false, anyLight = false;
+    let updBytes = 0, updKeepsMap = true, updHasMap = false; // lot B6 : mise à jour par fichiers ; « carte conservée » seulement s'il y en a une
+    let restoreBytes = 0, anyMaj = false; // cartes des morceaux allégés ; mise à jour interrompue (recopie, ou changement de dossier)
+    /** @type {string[]} */ const absent = []; // morceaux jamais installés
+    let absentBytes = 0;
     for (const id of region.pieces) {
       const p = cat.pieces.find((/** @type {any} */ x) => x.id === id);
       if (!p) return { ok: false, error: `describeRegion : morceau « ${id} » inconnu`, data: null };
@@ -104,21 +127,32 @@ export function describeRegion(cat, region, registry) {
       bytes += p.totalBytes;
       const e = reg[id];
       const size = fmtSize(p.totalBytes);
-      if (!e) { anyNone = true; toInstall.push(id); toFetch += p.totalBytes; pieces.push({ id, name: p.name, line: `${p.name} · ${size} · non installé`, state: 'none' }); continue; }
+      if (!e) { anyNone = true; absent.push(id); absentBytes += p.totalBytes; toInstall.push(id); toFetch += p.totalBytes; pieces.push({ id, name: p.name, line: `${p.name} · ${size} · non installé`, state: 'none' }); continue; }
       removable.push(id);
+      const pf = pendingFiles(p, e);
+      if (!pf.ok) return { ok: false, error: pf.error, data: null };
       if (e.state === 'incomplet') {
         anyIncomplete = true; toInstall.push(id);
-        const have = Math.min(p.totalBytes, Math.max(0, Number(e.bytes) || 0));
-        toFetch += p.totalBytes - have;
+        if (e.maj || e.prev) anyMaj = true;
+        if (e.maj && pf.data.names.length) local.push(id); // fichiers déjà vérifiés et en attente
+        // `enAttente` : octets de mise à jour déjà téléchargés et vérifiés (posé par l'écran, jamais écrit au registre).
+        toFetch += e.maj && pf.data.names.length ? Math.max(0, pf.data.bytes - (Number(e.enAttente) || 0)) : p.totalBytes - octetsPresents(p, e);
         pieces.push({ id, name: p.name, line: `${p.name} · ${size} · incomplet`, state: 'incomplete' });
       } else if (e.version !== p.version) {
-        anyUpdate = true; toInstall.push(id); toFetch += p.totalBytes;
+        anyUpdate = true; updKeepsMap = false; toInstall.push(id); toFetch += p.totalBytes;
         pieces.push({ id, name: p.name, line: `${p.name} · ${size} · mise à jour disponible`, state: 'update' });
+      } else if (pf.data.names.length) {
+        const reste = Math.max(0, pf.data.bytes - (Number(e.enAttente) || 0));
+        anyUpdate = true; toInstall.push(id); toFetch += reste; updBytes += pf.data.bytes;
+        if (!pf.data.keepsMap) updKeepsMap = false;
+        const garde = pf.data.keepsMap && e.state !== 'allégé';
+        if (e.state !== 'allégé') updHasMap = true;
+        pieces.push({ id, name: p.name, line: `${p.name} · ${size} · mise à jour disponible (${fmtSize(reste)}${garde ? ', carte conservée' : ''})`, state: 'update' });
       } else if (e.state === 'allégé') {
         anyLight = true;
         // Remettre la carte = retélécharger seulement les fichiers de fond manquants.
         const mapBytes = (p.tiers?.map ?? []).reduce((/** @type {number} */ s, /** @type {string} */ n) => s + (p.files[n]?.bytes ?? 0), 0);
-        toInstall.push(id); toFetch += mapBytes;
+        restore.push(id); restoreBytes += mapBytes; toInstall.push(id); toFetch += mapBytes;
         pieces.push({ id, name: p.name, line: `${p.name} · ${fmtSize(p.totalBytes - mapBytes)} · allégé (sans carte de fond)`, state: 'light' });
       } else {
         const mapBytes = (p.tiers?.map ?? []).reduce((/** @type {number} */ s, /** @type {string} */ n) => s + (p.files[n]?.bytes ?? 0), 0);
@@ -135,11 +169,30 @@ export function describeRegion(cat, region, registry) {
     if (rs.data.state === 'planned') { state = 'planned'; action = null; label = 'À venir'; }
     else if (!bytes && hasBase) { state = 'base'; action = null; label = 'Incluse avec l\'appli'; }
     else if (anyIncomplete) { state = 'incomplete'; action = 'resume'; label = 'Incomplète' + pend; }
-    else if (anyUpdate) { state = 'update'; action = 'update'; label = 'Mise à jour disponible' + pend; }
+    else if (anyUpdate) { state = 'update'; action = 'update'; label = 'Mise à jour disponible'; }
     else if (anyNone) { state = 'none'; action = 'install'; label = (pend ? 'Partielle' : 'Non installée') + pend; }
     else if (anyLight) { state = 'light'; action = 'restore'; label = 'Allégée, sans carte de fond' + pend; }
     else { state = 'complete'; action = 'done'; label = (pend ? 'Partielle' : 'Installée') + pend; }
-    return { ok: true, error: null, data: { id: region.id, name: region.name, state, label, bytes, toFetch, action, toInstall, removable, lightenable, lightenBytes, pieces } };
+    // Une mise à jour (ou la reprise d'une mise à jour) ne remet jamais la carte d'un morceau allégé.
+    if (action === 'update' || anyMaj) {
+      for (const id of restore) toInstall.splice(toInstall.indexOf(id), 1);
+      toFetch -= restoreBytes;
+    }
+    // Un morceau jamais installé ne part jamais avec « Mettre à jour » (D-B6-3), ni avec « Reprendre » après une mise à jour coupée :
+    // il reste proposé ensuite par « Télécharger ». « Reprendre » après une PREMIÈRE installation coupée le garde (il a été demandé).
+    if (action === 'update' || anyMaj) {
+      for (const id of absent) toInstall.splice(toInstall.indexOf(id), 1);
+      toFetch -= absentBytes;
+    }
+    // Le poids annoncé est celui qui sera réellement téléchargé (le poids total de la région est affiché à part).
+    if (action === 'update') {
+      if (updBytes || toFetch !== bytes) label += ` : ${fmtSize(toFetch)}${updBytes && updKeepsMap && updHasMap ? ', carte conservée' : ''}`;
+      label += pend;
+    } else if (action && action !== 'done' && toFetch !== bytes) {
+      const carte = action !== 'restore' && restore.some((id) => toInstall.includes(id));
+      label += ` · ${fmtSize(toFetch)} à télécharger${carte ? ', carte de fond comprise' : ''}`;
+    }
+    return { ok: true, error: null, data: { id: region.id, name: region.name, state, label, bytes, toFetch, action, local, toInstall, removable, lightenable, lightenBytes, pieces } };
   } catch (e) {
     console.error('regions-ui | describeRegion | region=%s reason=%s', region?.id, e instanceof Error ? e.message : String(e), e);
     return { ok: false, error: 'describeRegion : ' + (e instanceof Error ? e.message : String(e)), data: null };
@@ -171,7 +224,8 @@ export const PRIVACY_TEXT = 'Méridien télécharge des cartes, pas tes données
 export function installedSignature(registry) {
   try {
     const pcs = registry && registry.pieces ? registry.pieces : {};
-    return Object.entries(pcs).filter(([, e]) => e && (e.state === 'complet' || e.state === 'allégé')).map(([id, e]) => `${id}:${e.state}:${e.version ?? ''}`).sort().join('|');
+    // `revision` (lot B6) : une mise à jour à version égale doit elle aussi proposer de recharger.
+    return Object.entries(pcs).filter(([, e]) => e && (e.state === 'complet' || e.state === 'allégé')).map(([id, e]) => `${id}:${e.state}:${e.version ?? ''}${e.revision ? ':r' + e.revision : ''}`).sort().join('|');
   } catch (e) {
     console.error('regions-ui | signature des morceaux installés impossible', e);
     return '?';
@@ -262,12 +316,13 @@ export function setupRegionsUi(ctx) {
       b.type = 'button';
       if (v.action === 'done') { b.disabled = true; b.setAttribute('aria-label', `${v.name} : installée`); }
       else {
-        const off = !online() || downloading;
+        const horsLigne = !online() && !v.local.length; // une recopie locale reste possible sans réseau
+        const off = horsLigne || downloading;
         b.disabled = off;
         b.setAttribute('aria-label', `${ACTION_TEXT[v.action]} ${v.name}, ${fmtSize(v.toFetch)}`);
         // Le toucher est le seul déclencheur d'un téléchargement.
         b.addEventListener('click', () => askDownload(v));
-        if (!online()) { b.textContent = 'Hors ligne'; }
+        if (horsLigne) { b.textContent = 'Hors ligne'; }
       }
       head.appendChild(b);
     }
@@ -334,7 +389,12 @@ export function setupRegionsUi(ctx) {
    * @param {RegionView} v
    */
   function askDownload(v) {
-    if (downloading || !online()) return;
+    if (downloading) return;
+    // Hors ligne : seuls les morceaux à recopier sur l'appareil sont repris, sans feuille de confirmation (rien à télécharger).
+    if (!online()) {
+      if (!v.local.length) return;
+      v = { ...v, partiel: v.local.length < v.toInstall.length, toInstall: v.local, toFetch: 0 };
+    }
     if (v.toFetch > CONFIRM_BYTES) {
       askConfirm(`${fmtSize(v.toFetch)}. En 4G : 1 à 5 min, l'écran doit rester allumé. Continuer ?`, 'Télécharger', () => void runDownload(v));
     } else void runDownload(v);
@@ -356,7 +416,13 @@ export function setupRegionsUi(ctx) {
     try {
       for (const id of v.toInstall) {
         const piece = cat.pieces.find((/** @type {any} */ p) => p.id === id);
-        const have = (() => { const e = registry?.pieces?.[id]; return e && e.version === piece.version ? Math.min(piece.totalBytes, Number(e.bytes) || 0) : 0; })();
+        // Octets déjà sur l'appareil ; mise à jour par fichiers (lot B6) : tout sauf les fichiers changés.
+        const have = (() => {
+          const e = registry?.pieces?.[id];
+          const pf = pendingFiles(piece, e);
+          if (pf.ok && pf.data.names.length) return Math.max(0, piece.totalBytes - pf.data.bytes + (Number(e?.enAttente) || 0));
+          return e ? octetsPresents(piece, e) : 0;
+        })();
         const r = await store.installPiece(cat, id, {
           fromUserGesture: true, // gestionnaire de toucher : seul chemin vers un téléchargement
           signal: abort.signal,
@@ -365,7 +431,7 @@ export function setupRegionsUi(ctx) {
             const now = Date.now(); samples.push({ t: now, loaded }); while (samples.length > 2 && now - samples[0].t > 12_000) samples.shift();
             bar.max = Math.max(1, total); bar.value = Math.min(total, loaded);
             const eta = fmtEta(etaSeconds(samples, total));
-            progLine.textContent = `${v.name} · ${fmtSize(loaded)} / ${fmtSize(total)}${eta ? ' · ' + eta : ''}`;
+            if (total > 0) progLine.textContent = `${v.name} · ${fmtSize(loaded)} / ${fmtSize(total)}${eta ? ' · ' + eta : ''}`;
           },
         });
         if (!r.ok) { failure = r.error; break; }
@@ -374,10 +440,20 @@ export function setupRegionsUi(ctx) {
       }
     } catch (e) { console.error('regions-ui | téléchargement : erreur inattendue', e); failure = e instanceof Error ? e.message : String(e); }
     downloading = false; abort = null; progBox.hidden = true;
-    if (failure === 'annulé') say('Téléchargement annulé. Ce qui est déjà vérifié est gardé : touche « Reprendre ».');
-    else if (failure) { console.error('regions-ui | téléchargement échoué | region=%s reason=%s', v.id, failure); say('Téléchargement interrompu : ' + failure + ' Touche « Reprendre » pour continuer.', true); }
-    else say(`${v.name} : installée.`);
     await refresh();
+    // Lot B6 : une mise à jour par fichiers interrompue laisse la région en place et utilisable : le dire, avec le bon bouton.
+    const intacte = v.state === 'update' && v.toInstall.every((id) => ['complet', 'allégé'].includes(registry?.pieces?.[id]?.state));
+    const suite = intacte ? 'La région actuelle reste utilisable : touche « Mettre à jour » pour continuer.' : 'Touche « Reprendre » pour continuer.';
+    if (failure === 'annulé') say('Téléchargement annulé. Ce qui est déjà vérifié est gardé. ' + suite);
+    else if (failure) { console.error('regions-ui | téléchargement échoué | region=%s reason=%s', v.id, failure); say('Téléchargement interrompu : ' + failure + ' ' + suite, true); }
+    else if (v.partiel) say(`${v.name} : reprise terminée. Le reste demande une connexion.`);
+    else {
+      // Morceaux jamais installés et laissés de côté (« Mettre à jour », reprise d'une mise à jour coupée) : la région n'est
+      // pas « installée » tant qu'ils manquent. Une première installation les a dans `toInstall` : ils ne comptent pas ici.
+      const manquants = v.pieces.filter((p) => p.state === 'none' && !v.toInstall.includes(p.id)).length;
+      if (manquants) say(`${v.name} : mise à jour terminée. ${manquants === 1 ? 'Un morceau reste' : `${manquants} morceaux restent`} à télécharger.`);
+      else say(v.state === 'update' ? `${v.name} : mise à jour installée.` : `${v.name} : installée.`);
+    }
   }
 
   function cancel() {
@@ -415,6 +491,7 @@ export function setupRegionsUi(ctx) {
       if (li.ok) registry = li.data;
       else { registry = null; console.error('regions-ui | registre illisible | %s', li.error); say('Registre des régions illisible : ' + li.error, true); }
     } catch (e) { registry = null; console.error('regions-ui | lecture du registre impossible', e); }
+    await noterAttente();
     try {
       // Le premier relevé fixe la référence ; les suivants affichent le bandeau si le jeu de morceaux utilisables a changé.
       const sig = installedSignature(registry);
@@ -423,6 +500,20 @@ export function setupRegionsUi(ctx) {
     } catch (e) { console.error('regions-ui | bandeau de rechargement impossible', e); }
     renderList();
     await renderGauge();
+  }
+
+  /** Pose `enAttente` sur les entrées du registre en mémoire (lecture du cache seulement). Ne lève jamais. */
+  async function noterAttente() {
+    try {
+      const cat = ctx.getCatalog();
+      if (!cat || !store.stagedBytes) return;
+      for (const [id, e] of Object.entries(registry?.pieces ?? {})) {
+        const r = await store.stagedBytes(cat, id);
+        // Échec : non fatal, le poids annoncé ne déduit simplement pas l'attente de ce morceau.
+        if (!r.ok) console.error('regions-ui | attente de mise à jour illisible | piece=%s reason=%s', id, r.error);
+        else if (r.data.bytes) /** @type {any} */ (e).enAttente = r.data.bytes;
+      }
+    } catch (e) { console.error('regions-ui | attente de mise à jour illisible', e); }
   }
 
   function setGroup(/** @type {string} */ g) {

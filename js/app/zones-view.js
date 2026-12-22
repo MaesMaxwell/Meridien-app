@@ -37,14 +37,18 @@
  * domains-view.js (liste, fiche) ; ici on ne fait qu'échanger les deux affichages (CSS : data-mode du panneau) et suspendre le rendu des
  * communes pendant que les domaines sont affichés. Le mode Communes est strictement celui d'avant.
  *
+ * Troisième choix « Itinéraires » : visible dès qu'un itinéraire est publié ; géré par routes-view.js, même principe que les domaines.
+ *
  * Aucune exception ne sort de ce module : erreurs loguées, message affiché dans le panneau.
  */
 import { zoneVeilIds, zoneSelIds, levelLayerIds, DEPT_LABEL_SOURCE, setCommuneDetail, setZonesLook, setCommuneState, setCommuneLabelState, setNameGate, PCT_TINT_MIN } from './map-style.js';
-import { fmtPct, fmtInt, fmtKm2, fmtKm, fmtDay, DEPT_NAMES, CAT_LABELS } from './format.js';
+import { fmtPct, fmtInt, fmtKm2, fmtKm, fmtDay, DEPT_NAMES, CAT_LABELS, poiDesc } from './format.js';
+import { replierDescription } from './desc-clamp.js';
 import { filterMastery, sortByPoiRemaining } from '../core/mastery.js';
 import { childrenOf, sortNodes, rankNearNodes, isSoleDept, landingNode, isOverseasRegion } from '../core/areas.js';
 import { setupSnapSheet } from './sheet-snap.js';
 import { setupDomainsView } from './domains-view.js';
+import { setupRoutesView } from './routes-view.js';
 
 /**
  * @typedef {import('./zones-data.js').ZonesModel} ZonesModel
@@ -62,6 +66,9 @@ import { setupDomainsView } from './domains-view.js';
  * @property {()=>any} [getSouvenirs]        état des souvenirs (souvenir-state.js) : % souvenir par zone / nœud, mode libre (null si absent)
  * @property {()=>any} [getDomains]          contrôleur des domaines skiables (domains-state.js) : état, hasSki, getData ; null si absent (pas de bascule)
  * @property {(f:{domainId:string|null, sectorId:string|null, off?:boolean})=>void} [onDomainsFocus]  domaine / secteur ouvert en fiche (carte, D8) ; `off` : bascule fermée
+ * @property {()=>any} [getRoutes]           contrôleur des itinéraires (routes-state.js) ; null si absent
+ * @property {number} [portionDoneRatio]       part d'une portion à parcourir (config routes.portionDoneRatio)
+ * @property {(f:{routeId:string|null, off?:boolean})=>void} [onRoutesFocus]  itinéraire ouvert en fiche (carte) ; `off` : bascule fermée
  */
 
 /** Lignes par page de la liste (la hauteur de défilement reste bornée : voir l'en-tête du fichier). */
@@ -84,7 +91,7 @@ function pctText(p) { return p === null ? '—' : fmtPct(p); }
 /**
  * Branche la vue « Zones » sur le DOM de index.html.
  * @param {ZonesCtx} ctx
- * @returns {{open:()=>void, close:()=>void, isOpen:()=>boolean, refresh:()=>void, select:(zone:number, fit?:boolean)=>void, notifyChanged:()=>void, restyle:()=>void, domainsChanged:(s:any)=>void, syncMapStates:()=>void, mode:()=>'communes'|'domains'}}
+ * @returns {{open:()=>void, close:()=>void, isOpen:()=>boolean, refresh:()=>void, select:(zone:number, fit?:boolean)=>void, notifyChanged:()=>void, restyle:()=>void, domainsChanged:(s:any)=>void, routesChanged:(s:any)=>void, syncMapStates:()=>void, mode:()=>'communes'|'domains'|'routes'}}
  */
 export function setupZonesView(ctx) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -147,7 +154,7 @@ export function setupZonesView(ctx) {
 
   let opened = false;
   /** Affichage de la feuille : communes (défaut) ou domaines skiables (bascule D7). */
-  /** @type {'communes'|'domains'} */
+  /** @type {'communes'|'domains'|'routes'} */
   let mode = 'communes';
   /** @type {number} zone sélectionnée (-1 : aucune) */
   let selected = -1;
@@ -596,7 +603,15 @@ export function setupZonesView(ctx) {
         b.addEventListener('click', () => {
           try { const a = p.pts[0]; map.flyTo({ center: [a[1], a[0]], zoom: Math.max(map.getZoom(), 16), duration: 600 }); } catch (e) { warnOnce('lieu', e); }
         });
-        li.appendChild(b); ul.appendChild(li);
+        li.appendChild(b);
+        // Description : seulement ici, dans la liste des lieux DÉCOUVERTS, en texte brut.
+        const desc = poiDesc(p);
+        if (desc) {
+          const d = document.createElement('p'); d.className = 'poi-desc'; d.textContent = desc; li.appendChild(d);
+          const more = document.createElement('button'); more.type = 'button'; more.className = 'desc-more'; li.appendChild(more);
+          replierDescription(d, more);
+        }
+        ul.appendChild(li);
       }
       box.appendChild(ul);
       if (found.length > 40) { const m = document.createElement('div'); m.className = 'note'; m.textContent = `… et ${found.length - 40} autres lieux découverts.`; box.appendChild(m); }
@@ -744,7 +759,7 @@ export function setupZonesView(ctx) {
   /** Recalcule (si besoin) et redessine la liste, le fil d'Ariane et le résumé. */
   async function render() {
     const token = ++renderToken;
-    if (mode === 'domains') return; // bascule « Domaines skiables » affichée : le rendu des communes est suspendu (reprend au retour)
+    if (mode !== 'communes') return; // bascule « Domaines skiables » ou « Itinéraires » affichée : le rendu des communes est suspendu (reprend au retour)
     try {
       const model = ctx.getModel();
       if (!model) {
@@ -1032,6 +1047,7 @@ export function setupZonesView(ctx) {
       } catch (e) { warnOnce('ouverture sur la sélection', e); }
       setLayers(true);
       if (mode === 'domains' && dv) dv.show(); // la carte reprend les tracés du domaine ouvert
+      if (mode === 'routes' && rv) rv.show();
       renderSheet(); // masque la feuille du bas : la fiche complète est dans le panneau
       try { const mv = ctx.getMastery ? ctx.getMastery() : null; if (mv) mv.sync(); } catch (e) { warnOnce('maîtrise', e); }
       const fog = ctx.getFog();
@@ -1046,6 +1062,7 @@ export function setupZonesView(ctx) {
       closePop(); setSearch(false);
       panel.hidden = true;
       if (mode === 'domains' && dv) dv.hide(); // les tracés de domaine quittent la carte (le mode est retenu pour la prochaine ouverture)
+      if (mode === 'routes' && rv) rv.hide();
       setLayers(false);
       const fog = ctx.getFog();
       if (fog) fog.setVisible(true);
@@ -1108,7 +1125,7 @@ export function setupZonesView(ctx) {
   map.on('click', (/** @type {any} */ ev) => {
     try {
       if (!opened && document.body.classList.contains('panel-open')) return;
-      if (opened && mode === 'domains') return; // domaines affichés : un toucher de carte ne choisit pas de commune
+      if (opened && mode !== 'communes') return; // domaines ou itinéraires affichés : un toucher de carte ne choisit pas de commune
       if (!opened && ctx.poiHit && ctx.poiHit(ev.point)) return; // carte d'accueil : toucher d'un repère de lieu => sa feuille s'ouvre (poi-ui.js), pas de zone choisie
       const model = ctx.getModel();
       if (!model) return;
@@ -1129,7 +1146,7 @@ export function setupZonesView(ctx) {
 
   // --- Bascule « Communes · Domaines skiables » (D7).
   const modeBar = $('zones-mode');
-  const modeBtns = { communes: $('zones-mode-communes'), domains: $('zones-mode-domains') };
+  const modeBtns = { communes: $('zones-mode-communes'), domains: $('zones-mode-domains'), routes: $('zones-mode-routes') };
   /** Vue des domaines (liste, fiche) : créée seulement si le contrôleur existe ; une panne de création laisse les communes intactes. */
   /** @type {ReturnType<typeof setupDomainsView>|null} */
   let dv = null;
@@ -1146,27 +1163,55 @@ export function setupZonesView(ctx) {
     }
   } catch (e) { console.error('zones-view | vue des domaines indisponible', e); dv = null; }
 
+  // --- Troisième choix « Itinéraires » (conception §6.3) : vue créée seulement si le contrôleur existe ; une panne laisse le reste intact.
+  /** @type {ReturnType<typeof setupRoutesView>|null} */
+  let rv = null;
+  try {
+    if (ctx.getRoutes) {
+      const routes = () => (ctx.getRoutes ? ctx.getRoutes() : null);
+      rv = setupRoutesView({
+        getSnapshot: () => { const r = routes(); return r ? r.get() : null; },
+        getData: () => { const r = routes(); return r ? r.getData() : Promise.resolve({ ok: false, error: 'itinéraires indisponibles', data: null }); },
+        download: () => { const r = routes(); if (r) void r.download(); },
+        retry: () => { const r = routes(); if (r) r.schedule(0); },
+        doneRatio: ctx.portionDoneRatio ?? 0.6,
+        fitBBox,
+        ensureHalf: () => { if (window.innerWidth < 700 && snapSheet.get() !== 'half') snapSheet.set('half'); },
+        onFocus: (f) => { try { if (ctx.onRoutesFocus) ctx.onRoutesFocus(f); } catch (e) { warnOnce('carte des itinéraires', e); } },
+      });
+    }
+  } catch (e) { console.error('zones-view | vue des itinéraires indisponible', e); rv = null; }
+
+  /** La barre n'apparaît que s'il y a un choix à faire (domaines ou itinéraires) ; chaque bouton suit sa propre condition. */
+  function updateModeBar() {
+    const d = ctx.getDomains ? ctx.getDomains() : null, r = ctx.getRoutes ? ctx.getRoutes() : null;
+    const hasDomains = !!dv && !!d && d.hasSki(), hasRoutes = !!rv && !!r && r.visible();
+    modeBar.hidden = !hasDomains && !hasRoutes;
+    modeBtns.domains.hidden = !hasDomains;
+    modeBtns.routes.hidden = !hasRoutes;
+    if ((mode === 'domains' && !hasDomains) || (mode === 'routes' && !hasRoutes)) setMode('communes');
+  }
+
   /**
-   * Change d'affichage : « Communes » (défaut) ou « Domaines skiables ». Les menus de tri / filtre / recherche des communes sont fermés ;
-   * au retour, la liste des communes est redessinée.
-   * @param {'communes'|'domains'} m
+   * Change d'affichage : « Communes » (défaut), « Domaines skiables » ou « Itinéraires ». Les menus de tri / filtre / recherche des communes
+   * sont fermés ; au retour, la liste des communes est redessinée.
+   * @param {'communes'|'domains'|'routes'} m
    */
   function setMode(m) {
     try {
-      if (m === 'domains' && !dv) return;
+      if ((m === 'domains' && !dv) || (m === 'routes' && !rv)) return;
       if (m === mode) return;
       closePop(); setSearch(false);
+      const was = mode;
       mode = m;
       panel.dataset.mode = m;
-      modeBtns.communes.setAttribute('aria-pressed', String(m === 'communes'));
-      modeBtns.domains.setAttribute('aria-pressed', String(m === 'domains'));
-      if (m === 'domains') {
-        if (selected >= 0) clearSelection();
-        if (dv && opened) dv.show();
-      } else {
-        if (dv) dv.hide();
-        if (opened) { void render(); scrollEl.scrollTop = 0; }
-      }
+      for (const k of /** @type {('communes'|'domains'|'routes')[]} */ (['communes', 'domains', 'routes'])) if (modeBtns[k]) modeBtns[k].setAttribute('aria-pressed', String(m === k));
+      if (was === 'domains' && dv) dv.hide();
+      if (was === 'routes' && rv) rv.hide();
+      if (m === 'communes') { if (opened) { void render(); scrollEl.scrollTop = 0; } return; }
+      if (selected >= 0) clearSelection();
+      const v = m === 'domains' ? dv : rv;
+      if (v && opened) { v.show(); scrollEl.scrollTop = 0; }
     } catch (e) { console.error('zones-view | changement d\'affichage impossible', e); }
   }
 
@@ -1177,19 +1222,25 @@ export function setupZonesView(ctx) {
    */
   function domainsChanged(s) {
     try {
-      const d = ctx.getDomains ? ctx.getDomains() : null;
-      const has = !!dv && !!d && d.hasSki();
-      modeBar.hidden = !has;
-      if (!has && mode === 'domains') setMode('communes');
+      updateModeBar();
       if (dv && mode === 'domains') dv.update();
     } catch (e) { warnOnce('bascule des domaines', e); }
+  }
+
+  /** Nouvel état des itinéraires (même principe que les domaines). Ne lève jamais. @param {any} s */
+  function routesChanged(s) {
+    try {
+      updateModeBar();
+      if (rv && mode === 'routes') rv.update();
+    } catch (e) { warnOnce('bascule des itinéraires', e); }
   }
   try {
     modeBtns.communes.addEventListener('click', () => setMode('communes'));
     modeBtns.domains.addEventListener('click', () => setMode('domains'));
   } catch (e) { console.error('zones-view | bascule des domaines indisponible (éléments absents)', e); dv = null; } // les communes restent entièrement fonctionnelles
+  try { modeBtns.routes.addEventListener('click', () => setMode('routes')); } catch (e) { console.error('zones-view | bascule des itinéraires indisponible (élément absent)', e); rv = null; }
   panel.dataset.mode = 'communes';
 
-  return { open, close, isOpen: () => opened, refresh: () => void render(), select, notifyChanged, restyle, domainsChanged, syncMapStates: () => { if (mapSyncTimer) { clearTimeout(mapSyncTimer); mapSyncTimer = null; } scheduleMapSync(50); }, // syncMapStates : demande explicite (démarrage), sans attendre le délai de limitation
+  return { open, close, isOpen: () => opened, refresh: () => void render(), select, notifyChanged, restyle, domainsChanged, routesChanged, syncMapStates: () => { if (mapSyncTimer) { clearTimeout(mapSyncTimer); mapSyncTimer = null; } scheduleMapSync(50); }, // syncMapStates : demande explicite (démarrage), sans attendre le délai de limitation
      mode: () => mode };
 }

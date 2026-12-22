@@ -22,6 +22,9 @@
  *   `domains` {key, savedAt, result} (cache DÉRIVÉ de la maîtrise des domaines skiables, core/domains.js : perdable, jamais exporté, SCHEMA_VERSION
  *   inchangée ; clé = SHA-256 de domaines.json, des sections `domains` et `ski` de la config et de la liste triée id:modeOverride:activityTypeRaw des sorties de ski).
  *
+ *   `routesData` {sha256, text} (copie locale du fichier des itinéraires, téléchargée sur demande ; jamais exportée) et `routes` {cle, parSortie}
+ *   (cache DÉRIVÉ : repères d'itinéraires couverts par chaque sortie, perdable, jamais exporté ; SCHEMA_VERSION inchangée).
+ *
  * Toutes les méthodes sont asynchrones et NE LÈVENT JAMAIS : {ok, error, data}. Une écriture est TOUJOURS une seule
  * transaction (tout ou rien) : un lot d'import n'est jamais à moitié enregistré.
  * Si la `gridKey` enregistrée diffère de celle de la config, la base n'est pas modifiée : `info().needsRecompute` est vrai
@@ -586,6 +589,44 @@ export class Store {
     const g = this._guard(); if (g) return g;
     if (!value || typeof value.key !== 'string' || !value.key || !value.result || typeof value.result !== 'object') return bad('setDomains: valeur invalide');
     return run(this.db, ['meta'], 'readwrite', (tx) => { tx.objectStore('meta').put({ name: 'domains', value: { key: value.key, savedAt: value.savedAt ?? new Date().toISOString(), result: value.result } }); });
+  }
+
+  /**
+   * Copie locale du fichier des itinéraires (clé `routesData` de `meta`), téléchargée sur demande. Jamais exportée.
+   * @returns {Promise<Result>} data : {sha256, text} ou null si absente
+   */
+  async getRoutesData() {
+    const g = this._guard(); if (g) return g;
+    return run(this.db, ['meta'], 'readonly', (tx, set) => {
+      const rq = tx.objectStore('meta').get('routesData');
+      rq.onsuccess = () => set(rq.result ? rq.result.value : null);
+    });
+  }
+
+  /** Remplace la copie locale en une seule transaction (l'ancienne reste si l'écriture échoue). @param {{sha256:string, text:string}} value @returns {Promise<Result>} */
+  async setRoutesData(value) {
+    const g = this._guard(); if (g) return g;
+    if (!value || typeof value.sha256 !== 'string' || !value.sha256 || typeof value.text !== 'string' || !value.text) return bad('setRoutesData: valeur invalide');
+    return run(this.db, ['meta'], 'readwrite', (tx) => { tx.objectStore('meta').put({ name: 'routesData', value: { sha256: value.sha256, text: value.text } }); });
+  }
+
+  /**
+   * Cache des comparaisons sorties / itinéraires (clé `routes` de `meta`) : donnée DÉRIVÉE, la perdre ne coûte qu'un recalcul.
+   * @returns {Promise<Result>} data : {cle, parSortie} ou null si absent
+   */
+  async getRoutes() {
+    const g = this._guard(); if (g) return g;
+    return run(this.db, ['meta'], 'readonly', (tx, set) => {
+      const rq = tx.objectStore('meta').get('routes');
+      rq.onsuccess = () => set(rq.result ? rq.result.value : null);
+    });
+  }
+
+  /** @param {{cle:string, parSortie:Record<string,any>}} value @returns {Promise<Result>} */
+  async setRoutes(value) {
+    const g = this._guard(); if (g) return g;
+    if (!value || typeof value.cle !== 'string' || !value.cle || !value.parSortie || typeof value.parSortie !== 'object') return bad('setRoutes: valeur invalide');
+    return run(this.db, ['meta'], 'readwrite', (tx) => { tx.objectStore('meta').put({ name: 'routes', value: { cle: value.cle, parSortie: value.parSortie } }); });
   }
 
   /**

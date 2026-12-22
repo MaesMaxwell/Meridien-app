@@ -53,7 +53,17 @@ export function fmtKm2(cells, cellM) {
 export const DEPT_NAMES = Object.freeze({ '75': 'Paris', '77': 'Seine-et-Marne', '78': 'Yvelines', '91': 'Essonne', '92': 'Hauts-de-Seine', '93': 'Seine-Saint-Denis', '94': 'Val-de-Marne', '95': 'Val-d\'Oise' });
 
 /** Libellés français des catégories de lieux (poi.json `cat`). */
-export const CAT_LABELS = Object.freeze({ religion: 'lieu de culte', castle: 'château', culture: 'lieu culturel', park: 'parc', attraction: 'site touristique', monument: 'monument', forest: 'forêt', museum: 'musée', memorial: 'mémorial', square: 'place', water: "plan d'eau", station: 'gare', viewpoint: 'point de vue' });
+export const CAT_LABELS = Object.freeze({ religion: 'lieu de culte', castle: 'château', culture: 'lieu culturel', park: 'parc', attraction: 'site touristique', monument: 'monument', forest: 'forêt', museum: 'musée', memorial: 'mémorial', square: 'place', water: "plan d'eau", station: 'gare', viewpoint: 'point de vue', peak: 'sommet', refuge: 'refuge' });
+
+/**
+ * Description facultative d'un lieu (lot B7), prête à poser en `textContent`. Chaîne vide si absente (anciens paquets) ou illisible.
+ * À n'appeler que pour un lieu DÉCOUVERT : rien ne doit entrer dans la page avant.
+ * @param {any} poi entrée de poi.json
+ * @returns {string}
+ */
+export function poiDesc(poi) {
+  return typeof poi?.desc === 'string' ? poi.desc.trim() : '';
+}
 
 /**
  * Distance en km avec virgule (« 3,42 km »).

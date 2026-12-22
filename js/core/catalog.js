@@ -174,6 +174,40 @@ export function validateCatalog(raw) {
 }
 
 /**
+ * Lot B6 : fichiers d'un morceau INSTALLÉ dont le catalogue annonce un autre contenu à VERSION ÉGALE (retouches des lieux publiées).
+ * Comparaison par empreinte avec installed.json. Morceau allégé : la carte retirée volontairement ne compte pas. Version différente,
+ * morceau incomplet ou entrée sans fichiers : rien (cas traités par ailleurs). `entry.maj` = mise à jour interrompue pendant la
+ * recopie : les fichiers qu'il reste à ranger sont ceux absents de l'entrée.
+ * @param {any} piece morceau construit du catalogue
+ * @param {any} entry entrée de ce morceau dans installed.json (ou absente)
+ * @returns {{ok:true,error:null,data:{names:string[],bytes:number,keepsMap:boolean}}|{ok:false,error:string,data:null}}
+ */
+export function pendingFiles(piece, entry) {
+  try {
+    if (!piece || !isObj(piece.files)) return bad('pendingFiles : morceau invalide');
+    /** @type {string[]} */ const names = [];
+    let bytes = 0, keepsMap = true;
+    const state = entry?.maj?.state ?? entry?.state;
+    const have = entry?.files;
+    if (entry && entry.version === piece.version && (state === 'complet' || state === 'allégé') && isObj(have) && (entry.maj || Object.keys(have).length)) {
+      const map = piece.tiers?.map ?? [];
+      for (const [name, spec] of /** @type {[string,any][]} */ (Object.entries(piece.files))) {
+        const h = have[name];
+        if (!h && state === 'allégé' && map.includes(name)) continue;
+        if (!spec.sha256 || (h && (!h.sha256 || h.sha256 === spec.sha256))) continue;
+        names.push(name);
+        bytes += spec.bytes;
+        if (map.includes(name)) keepsMap = false;
+      }
+    }
+    return good({ names, bytes, keepsMap });
+  } catch (e) {
+    console.error('catalog | pendingFiles | piece=%s', piece?.id, e);
+    return bad('pendingFiles : ' + (e instanceof Error ? e.message : String(e)));
+  }
+}
+
+/**
  * Régions rangées par groupe, dans l'ordre du catalogue.
  * @param {any} cat catalogue VALIDÉ
  * @returns {{ok:true,error:null,data:{metropole:any[],'outre-mer':any[]}}|{ok:false,error:string,data:null}}

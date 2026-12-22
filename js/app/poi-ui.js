@@ -11,7 +11,8 @@
  * Tout texte passe par `textContent`. Aucune exception ne sort : erreurs loguées.
  */
 import { POI_CATS, HINT_CAT, HINT_LABEL, poiCatLabel, makePoiCanvas, drawPoiIcon } from './poi-icons.js';
-import { fmtDay, fmtKm } from './format.js';
+import { fmtDay, fmtKm, poiDesc } from './format.js';
+import { replierDescription } from './desc-clamp.js';
 
 /**
  * @typedef {import('./poi-layer.js').PoiItem} PoiItem
@@ -95,7 +96,16 @@ export function setupPoiUi(ctx) {
   }
 
   function hide() {
-    try { open = false; token++; if (sheet) sheet.hidden = true; } catch (e) { console.error('poi-ui | fermeture impossible', e); }
+    try { open = false; token++; if (sheet) sheet.hidden = true; setDesc(''); } catch (e) { console.error('poi-ui | fermeture impossible', e); }
+  }
+
+  /** Pose (ou vide et masque) la description de la feuille, en texte brut. @param {string} t */
+  function setDesc(t) {
+    const d = $('ps-desc');
+    if (!d) return;
+    d.textContent = t; d.hidden = !t; d.scrollTop = 0;
+    const more = $('ps-desc-more');
+    if (more) replierDescription(d, more); // 3 lignes au plus tant que « Lire la suite » n'est pas touché
   }
 
   /**
@@ -112,6 +122,7 @@ export function setupPoiUi(ctx) {
       const name = $('ps-name'), sub = $('ps-sub'), state = $('ps-state');
       if (!name || !sub || !state) return;
       setLegend(false);
+      setDesc(''); // jamais le texte du lieu précédent sous un repère « ? »
       if (it.kind === 'h') {
         // Repère « ? » : aucun nom, aucune catégorie, aucune commune (indice volontairement vague).
         name.textContent = 'Lieu à découvrir';
@@ -121,6 +132,7 @@ export function setupPoiUi(ctx) {
         const model = ctx.getModel();
         const zone = model && model.zones[it.zone] ? model.zones[it.zone].name : '';
         name.textContent = it.name;
+        setDesc(poiDesc(model?.pois?.find((p) => p.id === it.id)));
         sub.textContent = poiCatLabel(it.cat) + (zone ? ' · ' + zone : '');
         state.textContent = 'Découvert. Recherche de la date…';
         // Date de première découverte : rejeu de la progression (hors fil principal) ; « inconnue » sinon.

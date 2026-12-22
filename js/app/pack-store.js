@@ -14,14 +14,21 @@
  * à la fois ; chaque fichier est vérifié (taille puis SHA-256) AVANT d'être rangé ; installed.json n'est réécrit qu'après
  * vérification. Contrat : fonctions publiques async, ne lèvent jamais, renvoient {ok, error, data}.
  *
+ * Lot B6 : à version égale, seuls les fichiers dont l'empreinte a changé sont retéléchargés. Ils sont d'abord mis en ATTENTE dans un
+ * cache à part (STAGE_CACHE) et ne remplacent les anciens qu'une fois tous vérifiés : la région reste utilisable hors ligne tant que
+ * la mise à jour n'est pas complète. Champs additifs d'installed.json : `revision` (nombre de mises à jour) et `maj` (recopie en cours).
+ *
  * Lot R1e : `installed.json` porte aussi un champ `migration` de HAUT NIVEAU (« faite », « rien », « partielle », « abandonnée »),
  * écrit par sw.js (migration des Alpes depuis l'ancien précache) ; il est conservé tel quel par toutes les écritures ci-dessous.
  * `abandonMigration` (sortie de secours, sur choix de l'utilisateur) est la seule écriture de ce champ côté page.
  */
 import { resolveLocal as defaultResolve, streamLocal as defaultStream } from './origin-files.js';
+import { pendingFiles } from '../core/catalog.js';
 
 /** Nom du cache des morceaux (ne doit pas commencer par « meridien- », cf. sw.js). */
 export const PACK_CACHE = 'mregion-v1';
+/** Cache d'attente des mises à jour (lot B6) : jamais lu par le Service Worker, ni préfixé « meridien- ». */
+export const STAGE_CACHE = 'mregion-maj-v1';
 /** Clé (relative à la page) du registre des morceaux installés, rangé dans le cache lui-même. */
 export const INSTALLED_PATH = 'mregion/installed.json';
 const INSTALLED_FORMAT = 1;
@@ -261,9 +268,16 @@ export function createPackStore(deps = {}) {
       const cache = await openCache();
       const reg = await readRegistry(cache);
       const wasEmpty = Object.keys(reg.pieces).length === 0;
+      const old = reg.pieces[pieceId];
+
+      // Lot B6 : même version, même dossier, contenu différent sur un morceau utilisable => seuls les fichiers changés.
+      const pending = pendingFiles(piece, old);
+      if (pending.ok && pending.data.names.length && old.base === base) {
+        try { lock = await wakeApi()?.request?.('screen'); } catch (e) { console.error('pack-store | wake lock indisponible (ignoré) | reason=%s', msg(e)); }
+        return await updateFiles(cache, reg, catalog, piece, base, pending.data, opts);
+      }
 
       // Fichiers déjà vérifiés (même empreinte que le catalogue ET présents) : conservés, non retéléchargés.
-      const old = reg.pieces[pieceId];
       /** @type {Record<string, any>} */ const kept = {};
       let doneBytes = 0;
       if (old && old.version === piece.version && old.files) {
@@ -347,6 +361,103 @@ export function createPackStore(deps = {}) {
   }
 
   /**
+   * Lot B6 : mise à jour d'un morceau installé à version égale. 1) chaque fichier changé est téléchargé, vérifié et mis en attente
+   * (une coupure laisse la région telle quelle ; ce qui est en attente n'est pas retéléchargé) ; 2) tous vérifiés, ils remplacent les
+   * anciens. Pendant cette recopie locale l'entrée est « incomplet » avec `maj` : une coupure là se reprend par le même chemin, sans
+   * réseau. Un morceau allégé reste allégé.
+   * @param {any} cache @param {any} reg @param {any} catalog @param {any} piece @param {string} base
+   * @param {{names:string[],bytes:number}} pending @param {{signal?:AbortSignal, onProgress?:(p:any)=>void}} opts
+   * @returns {Promise<Result>} data = {state, bytes, persisted:null} ; peut lever (rattrapé par installPiece)
+   */
+  async function updateFiles(cache, reg, catalog, piece, base, pending, opts) {
+    const entry = reg.pieces[piece.id];
+    const stage = await cachesApi().open(STAGE_CACHE);
+    const units = (/** @type {string} */ name) => {
+      const spec = piece.files[name];
+      return Array.isArray(spec.parts) ? spec.parts : [{ name, bytes: spec.bytes, sha256: spec.sha256 }];
+    };
+    // La progression part des octets déjà à jour sur l'appareil (même échelle qu'une installation).
+    let loaded = piece.totalBytes - pending.bytes;
+    let idx = 0;
+    const progress = (/** @type {string} */ file, /** @type {number} */ n) => {
+      loaded += n;
+      if (!opts.onProgress) return;
+      try { opts.onProgress({ pieceId: piece.id, file, loaded, total: piece.totalBytes, fileIndex: idx, fileCount: pending.names.length }); }
+      catch (e) { console.error('pack-store | rappel de progression en échec (ignoré) | reason=%s', msg(e)); }
+    };
+    for (const name of pending.names) {
+      idx++;
+      for (const u of units(name)) {
+        if (opts.signal?.aborted) return bad('annulé');
+        if (!safeName(u.name)) return bad(`nom de fichier refusé : ${u.name}`);
+        const waiting = await stage.match(keyOf(base + u.name));
+        if (waiting && (await sha256(await waiting.blob())) === u.sha256) { progress(name, u.bytes); continue; }
+        const before = loaded;
+        try { await fetchOne(stage, base, u.name, { bytes: u.bytes, sha256: u.sha256 }, opts.signal, (n) => progress(name, n)); }
+        catch (e) {
+          loaded = before;
+          const m = msg(e);
+          if (m !== 'annulé') console.error('pack-store | updateFiles | piece=%s file=%s reason=%s', piece.id, u.name, m, e);
+          return bad(m);
+        }
+      }
+    }
+
+    // Tout est vérifié : remplacement. L'état d'avant est retenu pour le rendre à la fin.
+    const state = entry.maj?.state ?? entry.state;
+    const sum = () => Object.values(entry.files).reduce((s, /** @type {any} */ f) => s + f.bytes, 0);
+    for (const name of pending.names) delete entry.files[name];
+    entry.maj = { state }; entry.state = 'incomplet'; entry.bytes = sum();
+    await writeRegistry(cache, reg);
+    /** @type {string[]} */ const rels = [];
+    for (const name of pending.names) {
+      for (const u of units(name)) {
+        const r = await stage.match(keyOf(base + u.name));
+        if (!r) return bad(`${u.name} : fichier en attente disparu, touche « Reprendre »`);
+        await cache.put(keyOf(base + u.name), r);
+        rels.push(base + u.name);
+      }
+      const spec = piece.files[name];
+      entry.files[name] = Array.isArray(spec.parts) ? { bytes: spec.bytes, sha256: spec.sha256, parts: spec.parts } : { bytes: spec.bytes, sha256: spec.sha256 };
+    }
+    delete entry.maj;
+    Object.assign(entry, { state, bytes: sum(), total: piece.totalBytes, registry: catalog.registry, date: now(), revision: (entry.revision ?? 0) + 1 });
+    await writeRegistry(cache, reg);
+    await deleteKeys(stage, rels); // échec logué : au pire des copies en attente inutiles
+    return good({ state, bytes: entry.bytes, persisted: null });
+  }
+
+  /**
+   * Octets d'une mise à jour déjà en attente et conformes au catalogue : ils ne seront pas retéléchargés. Cache local seulement.
+   * @param {any} catalog catalogue validé @param {string} pieceId
+   * @returns {Promise<Result>} data = {bytes:number}
+   */
+  async function stagedBytes(catalog, pieceId) {
+    try {
+      const piece = catalog?.pieces?.find((/** @type {any} */ p) => p.id === pieceId);
+      const entry = (await readRegistry(await openCache())).pieces[pieceId];
+      const pf = piece && entry ? pendingFiles(piece, entry) : null;
+      if (!pf?.ok || !pf.data.names.length) return good({ bytes: 0 });
+      const b = pieceBase(catalog, piece);
+      // D-B6-4 : un dossier de morceau refusé doit laisser une trace (l'écran se contente de ne pas déduire l'attente).
+      if (!b.ok) { console.error('pack-store | stagedBytes | piece=%s reason=%s', pieceId, b.error); return b; }
+      const stage = await cachesApi().open(STAGE_CACHE);
+      let bytes = 0;
+      for (const name of pf.data.names) {
+        const spec = piece.files[name];
+        for (const u of Array.isArray(spec.parts) ? spec.parts : [{ name, bytes: spec.bytes, sha256: spec.sha256 }]) {
+          const w = safeName(u.name) ? await stage.match(keyOf(b.data + u.name)) : null;
+          if (w && (await sha256(await w.blob())) === u.sha256) bytes += u.bytes;
+        }
+      }
+      return good({ bytes });
+    } catch (e) {
+      console.error('pack-store | stagedBytes | piece=%s reason=%s', pieceId, msg(e), e);
+      return bad('attente illisible : ' + msg(e));
+    }
+  }
+
+  /**
    * Purge de l'ancienne version d'un morceau fraîchement mis à jour (L3c). Ne touche QUE aux clés `entry.prev.base + fichier` de CE morceau
    * (jamais aux autres morceaux, jamais au dossier de la nouvelle version). Ne lève jamais ; si tout est parti, retire `prev` du registre.
    * @param {any} cache @param {any} reg @param {any} entry entrée du morceau, déjà « complet » dans le registre écrit
@@ -407,11 +518,21 @@ export function createPackStore(deps = {}) {
       let freed = 0;
       for (const [name, f] of Object.entries(e.files || {})) { rels.push(...relKeys(e.base, name, f)); freed += /** @type {any} */ (f).bytes; }
       const clean = await deleteKeys(cache, rels);
+      await dropStaged(e.base);
       return clean ? good({ freed }) : bad('suppression partielle : certains fichiers n\'ont pas pu être retirés du cache');
     } catch (e) {
       console.error('pack-store | removePiece | piece=%s reason=%s', pieceId, msg(e), e);
       return bad('suppression impossible : ' + msg(e));
     }
+  }
+
+  /** Retire les fichiers en attente d'un morceau supprimé (lot B6). Ne lève jamais. @param {string} base dossier du morceau */
+  async function dropStaged(base) {
+    try {
+      const stage = await cachesApi().open(STAGE_CACHE);
+      const prefix = keyOf(base);
+      for (const rq of (await stage.keys?.()) ?? []) if (String(rq.url ?? rq).startsWith(prefix)) await stage.delete(rq);
+    } catch (e) { console.error('pack-store | dropStaged | base=%s reason=%s', base, msg(e), e); }
   }
 
   /**
@@ -485,5 +606,5 @@ export function createPackStore(deps = {}) {
     }
   }
 
-  return { listInstalled, verifyInstalled, readFile, installPiece, removePiece, lightenPiece, storageInfo, abandonMigration };
+  return { listInstalled, verifyInstalled, readFile, installPiece, removePiece, lightenPiece, storageInfo, abandonMigration, stagedBytes };
 }

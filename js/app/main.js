@@ -46,6 +46,9 @@ import { createProgressService } from './progress-service.js';
 import { createDomainsService } from './domains-service.js';
 import { createDomainsState } from './domains-state.js';
 import { setupDomainsLayer } from './domains-layer.js';
+import { createRoutesService } from './routes-service.js';
+import { createRoutesState } from './routes-state.js';
+import { setupRoutesLayer } from './routes-layer.js';
 import { setupProgressUi } from './progress-ui.js';
 import { setupNav } from './nav-ui.js';
 import { setupRecenter } from './recenter-ui.js';
@@ -53,6 +56,7 @@ import { setupWelcome } from './welcome-ui.js';
 import { setupAttribution } from './attribution-ui.js';
 import { setupPhotoCheckUi } from './photo-check-ui.js';
 import { setupRegionsUi } from './regions-ui.js';
+import { setupMajRappel } from './maj-rappel.js';
 import { buildTerritories, driftTarget } from '../core/territories.js';
 import { setupTerritories } from './territory-ui.js';
 import { createPackStore } from './pack-store.js';
@@ -480,6 +484,23 @@ async function start() {
     app.domainsLayer = setupDomainsLayer({ map, getSnapshot: () => (app.domains ? app.domains.get() : null), getData: () => (app.domains ? app.domains.getData() : Promise.resolve({ ok: false, error: 'domaines indisponibles', data: null })) });
   } catch (e) { console.error('main | domaines skiables indisponibles', e); }
 
+  // 5d. Itinéraires GPX (docs/CONCEPTION_ITINERAIRES_GPX.md §6) : service et contrôleur. Index vide : statut « off », rien ne change à l'écran.
+  //     Le fichier des itinéraires n'est demandé que par un bouton. Un échec ici n'empêche jamais d'utiliser le reste de l'appli.
+  try {
+    app.routesService = createRoutesService({ getStore: () => app.store || null, cfg });
+    app.routes = createRoutesState({
+      service: app.routesService, cfg, busyReason: progressBusyReason, off: () => !!app.demo || !app.store,
+      onChange: (s) => {
+        try { if (app.zonesView && app.zonesView.routesChanged) app.zonesView.routesChanged(s); } catch (e) { console.error('main | vue des itinéraires non mise à jour', e); }
+        try { if (app.routesLayer) app.routesLayer.refresh(); } catch (e) { console.error('main | carte des itinéraires non mise à jour', e); }
+      },
+    });
+  } catch (e) { console.error('main | itinéraires indisponibles', e); }
+  // Carte « Itinéraires » (T10) : tracés SEULEMENT quand la vue est ouverte ; son échec n'affecte ni la liste ni les autres couches.
+  try {
+    app.routesLayer = setupRoutesLayer({ map, getSnapshot: () => (app.routes ? app.routes.get() : null), getData: () => (app.routes ? app.routes.getData() : Promise.resolve({ ok: false, error: 'itinéraires indisponibles', data: null })) });
+  } catch (e) { console.error('main | carte des itinéraires indisponible', e); }
+
   // 6. Vue « Zones » : le panneau existe tout de suite ; ses données (zones, raster, accessibles) se chargent en arrière-plan.
   try {
     app.zonesView = setupZonesView({
@@ -492,6 +513,9 @@ async function start() {
       getSouvenirs: () => app.souvenirState || null,
       getDomains: () => app.domains || null, // bascule « Domaines skiables » (D7) ; absente si le contrôleur n'a pas démarré
       onDomainsFocus: (f) => { try { if (app.domainsLayer) { if (f.off) app.domainsLayer.hide(); else app.domainsLayer.show(f); } } catch (e) { console.error('main | carte des domaines indisponible', e); } },
+      getRoutes: () => app.routes || null, // bascule « Itinéraires » ; absente tant qu'aucun itinéraire n'est publié
+      portionDoneRatio: cfg.routes.portionDoneRatio,
+      onRoutesFocus: (f) => { try { if (app.routesLayer) { if (f.off) app.routesLayer.hide(); else app.routesLayer.show(f); } } catch (e) { console.error('main | carte des itinéraires indisponible', e); } },
       getMasteryInfo: (z) => (app.progress ? app.progress.masteryInfo(z) : null),
       poiHit: (pt) => { try { return !!(app.poiLayer && app.poiLayer.hitTest(pt)); } catch (e) { console.error('main | toucher de lieu impossible', e); return false; } },
     });
@@ -606,6 +630,18 @@ async function start() {
     app.regionsUi = setupRegionsUi({ getCatalog: () => app.catalog || null, onOpen: () => closePanels('regions'), onViewOnMap: (id) => viewRegionOnMap(id) });
   } catch (e) { console.error('main | écran régions indisponible', e); try { $('btn-regions').hidden = true; } catch (e2) { console.warn('main | masquage bouton régions impossible (absent) | ' + (e2 instanceof Error ? e2.message : String(e2))); } }
 
+  // 8e. Rappel discret « une région a une mise à jour » (lot B6) : en ligne seulement, une fois par mise à jour ; mène à Profil > Régions.
+  try {
+    if (app.regionsUi) {
+      const rap = setupMajRappel({
+        catalog: app.catalog || null,
+        registry: { pieces: installedPieces },
+        onOpen: (group) => { $('btn-regions').click(); if (group === 'outre-mer') $('reg-tab-outre-mer').click(); },
+      });
+      if (!rap.ok && app.catalog) console.error('main | rappel de mise à jour indisponible | %s', rap.error);
+    }
+  } catch (e) { console.error('main | rappel de mise à jour indisponible', e); }
+
   // 9. Configuration de grille modifiée depuis le dernier lancement : recalcul complet à partir des traces conservées.
   //    Les trois remises en phase (grille, règle ski, photos) sont ENCHAÎNÉES (un seul écran d'attente à la fois) : la dernière, « photos »,
   //    lit l'état des plans enregistré par les précédentes (tout recalcul complet y inscrit l'état photo qu'il a utilisé).
@@ -617,6 +653,9 @@ async function start() {
 
   // 10. Domaines skiables : premier passage différé (après l'affichage de la carte, le brouillard et les vues de base).
   try { if (app.domains) app.domains.schedule(3000); } catch (e) { console.error('main | premier calcul des domaines non planifié', e); }
+
+  // 11. Itinéraires : premier passage différé, après celui des domaines.
+  try { if (app.routes) app.routes.schedule(3500); } catch (e) { console.error('main | premier calcul des itinéraires non planifié', e); }
 
   if (DEBUG) setupDebug();
 }
@@ -856,6 +895,8 @@ function planesChanged() {
   try { if (app.progress) app.progress.schedule(true); } catch (e) { console.error('main | rejeu non planifié', e); }
   // Domaines skiables : import, direct, correction de mode, suppression ou restauration peuvent changer les sorties de ski (clé de cache identique => aucun rejeu).
   try { if (app.domains) app.domains.schedule(1500); } catch (e) { console.error('main | recalcul des domaines non planifié', e); }
+  // Itinéraires : une sortie ajoutée coûte une seule comparaison, une sortie supprimée quitte le cache.
+  try { if (app.routes) app.routes.schedule(1500); } catch (e) { console.error('main | recalcul des itinéraires non planifié', e); }
   // Les % souvenirs sont le complément de l'exploré : ils suivent chaque changement des plans (calcul léger, aucun effet sur l'XP).
   try { if (app.souvenirState) app.souvenirState.refreshStats(); } catch (e) { console.error('main | % souvenirs non mis à jour', e); }
 }
