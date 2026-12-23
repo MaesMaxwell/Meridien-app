@@ -1,6 +1,6 @@
 {
- "version": "1c3726970c6bbf4f",
- "totalBytes": 34331446,
+ "version": "718b8982458d5fa2",
+ "totalBytes": 34331447,
  "files": [
   {
    "url": "config.json",
@@ -114,8 +114,8 @@
   },
   {
    "url": "itineraires.json",
-   "size": 174,
-   "sha256": "4af785c2c2474c27920a2933c6bdb04f02a198242e7c6a9defa00def64c4c815"
+   "size": 175,
+   "sha256": "cbbd5eb6925362ba038fd18766cc9532383f533e075d80b63440ded59c6e2ee0"
   },
   {
    "url": "js/app/atlas-ink.js",
