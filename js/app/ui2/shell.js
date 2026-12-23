@@ -46,6 +46,21 @@ function openAbout() {
 }
 
 /**
+ * Ajoute sous la ligne de la boussole la légende de ses ronds (visible sans déplier). La feuille de style ne l'affiche que si une zone
+ * est proposée. Facultative : la carte de la boussole absente est journalisée, sans effet sur le reste. Ne lève jamais.
+ */
+function addCompassLegend() {
+  try {
+    const head = $('compass-head');
+    if (!head?.parentNode) { console.error('ui2/shell | légende de la boussole : carte absente'); return; }
+    const p = document.createElement('p');
+    p.id = 'n2-compass-legend';
+    p.textContent = 'Rond jaune : zone proposée. Pointillés : les autres.';
+    head.parentNode.insertBefore(p, head.nextSibling);
+  } catch (e) { console.error('ui2/shell | légende de la boussole impossible', e); }
+}
+
+/**
  * @typedef {{id:string, label:string, run:()=>void, keep?:boolean}} Entry  keep : ne ferme pas les panneaux (sous-menu, bascule)
  * @typedef {{title:string, entries:Entry[]}} Menu
  */
@@ -221,6 +236,7 @@ export function setupShell(ctx) {
 
     dock.appendChild(bar);
     document.body.appendChild(menu);
+    addCompassLegend();
     document.documentElement.classList.add('n2-pret'); // les anciens boutons ne sont masqués qu'à partir d'ici
     // Les trois entrées gardent la même taille, réduite d'un cran si l'une d'elles serait coupée (police condensée absente, petit écran).
     // Écran très étroit, au plus petit cran : les colonnes s'ajustent au mot, et les mentions de la carte (licence) passent sur deux lignes.

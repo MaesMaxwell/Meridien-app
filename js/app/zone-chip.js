@@ -150,7 +150,8 @@ export function computeChipData(p) {
 
 /**
  * Branche la puce `#zone-chip` (index.html) sur la carte. Ne lève jamais.
- * @param {{map:any, cfg:ChipCfg, getModel:()=>any, getMastery?:()=>any, getSouvenirs?:()=>any, isLive?:()=>boolean, getFollow?:()=>({lat:number,lon:number,kmh:number,vehicle:boolean}|null), openZone:(z:number)=>void}} ctx
+ * @param {{map:any, cfg:ChipCfg, getModel:()=>any, getMastery?:()=>any, getSouvenirs?:()=>any, isLive?:()=>boolean, getFollow?:()=>({lat:number,lon:number,kmh:number,vehicle:boolean}|null), getAnchor?:()=>({lat:number,lon:number}|null), openZone:(z:number)=>void}} ctx
+ *   getAnchor : hors sortie, point à nommer à la place du centre de l'écran (null ou absent : centre de l'écran)
  * @returns {{ok:true,error:null,data:{refresh:()=>void, flush:()=>void, destroy:()=>void, stats:()=>{updates:number, lastMs:number, maxMs:number, shown:boolean}}}|{ok:false,error:string,data:null}}
  */
 export function createZoneChip(ctx) {
@@ -188,6 +189,14 @@ export function createZoneChip(ctx) {
       } catch (e) { console.error('zone-chip | position de sortie illisible', e); return null; }
     }
 
+    /** Point fourni par `ctx.getAnchor`, validé ; null si absent ou invalide. Ne lève jamais. @returns {{lat:number, lng:number}|null} */
+    function readAnchor() {
+      try {
+        const a = ctx.getAnchor ? ctx.getAnchor() : null;
+        return a && Number.isFinite(a.lat) && Number.isFinite(a.lon) ? { lat: a.lat, lng: a.lon } : null;
+      } catch (e) { console.error('zone-chip | point de référence illisible', e); return null; }
+    }
+
     /** Recalcule et met à jour la puce (appelé après l'apaisement de la carte). Ne lève jamais. */
     function update() {
       timer = null;
@@ -203,7 +212,7 @@ export function createZoneChip(ctx) {
         const liveActive = live && !f;
         // Conditions simples d'abord : rien à calculer si la puce ne peut pas s'afficher (dont : on roule vite, ou en véhicule).
         if (!model || panelOpen || !chipVisible({ hasZone: true, liveActive, kmh: f ? f.kmh : null, vehicle: f ? f.vehicle : false, zoom, cfg })) { setShown(false); return; }
-        const c = f ? { lat: f.lat, lng: f.lon } : map.getCenter();
+        const c = f ? { lat: f.lat, lng: f.lon } : readAnchor() ?? map.getCenter();
         const r = computeChipData({ model, mastery: ctx.getMastery ? ctx.getMastery() : null, souvenirs: ctx.getSouvenirs ? ctx.getSouvenirs() : null, lat: c.lat, lon: c.lng, level: chipLevel(zoom, cfg) });
         if (!r.ok) { console.error('zone-chip | %s', r.error); setShown(false); return; }
         if (r.pending) { setShown(false); planPending(model); return; }

@@ -1,6 +1,6 @@
 {
- "version": "150f9f7a577db8f9",
- "totalBytes": 34379014,
+ "version": "fc17f7eedb09733d",
+ "totalBytes": 34437243,
  "files": [
   {
    "url": "config.json",
@@ -19,8 +19,8 @@
   },
   {
    "url": "css/ui2.css",
-   "size": 7475,
-   "sha256": "2002842a06dc4eaecc315fb8e9011b4df5cc5edd4ceb12d243cd02fff8a58b77"
+   "size": 12757,
+   "sha256": "0887961c1249794d947e804f7c69b4b84a81656dc78946ee00dc634cd3173e72"
   },
   {
    "url": "data/SOURCES.md",
@@ -119,8 +119,8 @@
   },
   {
    "url": "index.html",
-   "size": 49193,
-   "sha256": "a997687d5a8dc9e0384bd69b44b0b2a2914e5a31eaf710734f2163798a97ff2a"
+   "size": 49524,
+   "sha256": "733e2a4050edf4198cb6fdee15f944a6d56bea4d3f42a0c32cbc40da62720f94"
   },
   {
    "url": "itineraires.json",
@@ -149,8 +149,8 @@
   },
   {
    "url": "js/app/compass-ui.js",
-   "size": 27723,
-   "sha256": "a5e4c641db593c77f5b6039a82597f88af406fa344199ba52a6ea9aef1da2215"
+   "size": 28034,
+   "sha256": "64896529101c77324cd4b87c387b8439702878c4e50e64b71ece1f3806cbb11c"
   },
   {
    "url": "js/app/data-ui.js",
@@ -254,18 +254,18 @@
   },
   {
    "url": "js/app/main.js",
-   "size": 72358,
-   "sha256": "bfb23e2975faf23f50548382e4edcb62cbda2e9dc15e3fcafcd04e48c1978caf"
+   "size": 74129,
+   "sha256": "3f8e26aed393645fe5b08b396ba732c0f49c9aaee6065cb1abbd56a3cfad3dc5"
   },
   {
    "url": "js/app/maj-rappel.js",
-   "size": 5314,
-   "sha256": "d06ee07fa3bf0c70413224057048a18ef1f3ae065ff630aa641d69f6842675de"
+   "size": 5495,
+   "sha256": "abea2009daf1a6a98f4ead68188d4f3dd87291cb1b172fd6060766d4f38e2071"
   },
   {
    "url": "js/app/map-style.js",
-   "size": 44435,
-   "sha256": "6e5b867f317e0b23c95cc1ea06f18b352f68a3f55f672b2cdc75590e3a63135d"
+   "size": 47027,
+   "sha256": "95119e4b43568f49bf52b08578fb23a61e476f05bb4d43606b3400066624a77d"
   },
   {
    "url": "js/app/mastery-view.js",
@@ -364,8 +364,8 @@
   },
   {
    "url": "js/app/recenter-ui.js",
-   "size": 6114,
-   "sha256": "9d9326d61c7baad42eed1eaba37ccdcc130e8d25759269cf1798c16952c26b2c"
+   "size": 6256,
+   "sha256": "2bffcc5d6b35cfa4fcee0097a011f2cb68e87c045e14c8f1813e2924fd57d7c4"
   },
   {
    "url": "js/app/recompute-flow.js",
@@ -384,8 +384,8 @@
   },
   {
    "url": "js/app/regions-ui.js",
-   "size": 34345,
-   "sha256": "90fa7ee1c05091d00959c7d87fd41d8bea68967f873055a07c7fb6e0dd19e0f3"
+   "size": 36922,
+   "sha256": "d5e66f01657c31119548d2ae5b0ce328b10844b35f1195276caeab9895b5368b"
   },
   {
    "url": "js/app/routes-layer.js",
@@ -483,14 +483,29 @@
    "sha256": "1b3471d546e57f1050e407a081dbcbbbde06f203c167ff5ee6336238cf9fe8c5"
   },
   {
+   "url": "js/app/ui2/home-marks.js",
+   "size": 4592,
+   "sha256": "452064912753cfb54de844dd1acc754f572ee9427209cd3f255d9173ff352753"
+  },
+  {
+   "url": "js/app/ui2/home-streets.js",
+   "size": 15659,
+   "sha256": "c87ddfbe0cdbd1f11cab78ac5ceabcdd28d089640af0c219d499af5e509ab250"
+  },
+  {
    "url": "js/app/ui2/home.js",
-   "size": 10206,
-   "sha256": "5c7b979726504ae247b364a80e19520ff3202afc4a15c7fce59b884161f2458d"
+   "size": 22577,
+   "sha256": "e57052e58aeee380e77e8118c7d1052179e166e638547e58cd6d5a1deef718f1"
+  },
+  {
+   "url": "js/app/ui2/poi-types.js",
+   "size": 2802,
+   "sha256": "aac0c11bd005d62f1e4fe719e629ebbeadf8375a7519c1be49e13d8a0b9b630f"
   },
   {
    "url": "js/app/ui2/shell.js",
-   "size": 12059,
-   "sha256": "ff4bf01e2e4fdaaff5595931c85df6a65213c744f9485c726f7d2845af6be2aa"
+   "size": 12833,
+   "sha256": "9e5807b27d6f8f6209cc8eae1c400b6f022e22c9ed30bbe4a34f5ad43a032588"
   },
   {
    "url": "js/app/welcome-ui.js",
@@ -499,8 +514,8 @@
   },
   {
    "url": "js/app/zone-chip.js",
-   "size": 16080,
-   "sha256": "bfddc7b0a96ce8acb13a7bec82a1ed837663d0a3cad6247c6b779b29f18a0bcc"
+   "size": 16712,
+   "sha256": "c3408ec6cf158b120f449d340b94c14c49110706020456b0ed0f6bac9e5cb535"
   },
   {
    "url": "js/app/zone-contours.js",
@@ -509,8 +524,8 @@
   },
   {
    "url": "js/app/zones-data.js",
-   "size": 38775,
-   "sha256": "0a48524ba2046cfeb7ba0db4ee848400adf8128c66cf26fa9aff5cc5f0bab80e"
+   "size": 40513,
+   "sha256": "b182e5c5e243a51f99bb0d7e06f2a190316b33d4dcd79ca9ee816ca55ba33fe0"
   },
   {
    "url": "js/app/zones-mosaic.js",
@@ -519,8 +534,8 @@
   },
   {
    "url": "js/app/zones-view.js",
-   "size": 73878,
-   "sha256": "1e90e0909ab3048e7fbe8d91e5faa201ab252b0cb4b136f445fd0c8ddc707d3a"
+   "size": 74125,
+   "sha256": "fcb175bbd5868dee54ef093faad67955b01dde3d2babf4e1ef12c56eb9cee49b"
   },
   {
    "url": "js/core/areas.js",
@@ -539,8 +554,8 @@
   },
   {
    "url": "js/core/catalog.js",
-   "size": 15559,
-   "sha256": "76ea3990e83e4e99895fabe78b0469c3e3b93307fd405333fa014330654840ba"
+   "size": 21113,
+   "sha256": "aabcc02026aba5a20a1e84577200ebad8cf6a3f92d2887ab6e424510d7512e68"
   },
   {
    "url": "js/core/compass.js",
@@ -699,8 +714,8 @@
   },
   {
    "url": "js/core/recenter.js",
-   "size": 1442,
-   "sha256": "97ff09a1b76eb5eaf8bfe4b3c3cda44cf40957addb5467a49bacc3416a7e8154"
+   "size": 2115,
+   "sha256": "b06428b6a8fb703bf0fad76447d2dc8daf408cdbd240ad76089f4a1cbcdaa89b"
   },
   {
    "url": "js/core/route-follow.js",

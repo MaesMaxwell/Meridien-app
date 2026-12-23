@@ -15,7 +15,7 @@ import { loadConfig, configGridKey } from '../core/config.js';
 import { gridForConfig, isBandGrid } from '../core/grid-bands.js';
 import { loadJson } from './origin-files.js';
 import { registerPmtiles } from './pmtiles-source.js';
-import { buildStyle, PALETTE, setPieceDepts, resetPieceDepts, setMapPieces } from './map-style.js';
+import { buildStyle, PALETTE, setPieceDepts, resetPieceDepts, setMapPieces, setMapFonds } from './map-style.js';
 import { newPlanes } from '../core/world.js';
 import { createFogLayer } from './fog-layer.js';
 import { createAtlasInk } from './atlas-ink.js';
@@ -23,7 +23,7 @@ import { createZoneContours } from './zone-contours.js';
 import { openStore } from './store-idb.js';
 import { fmtBytes } from './format.js';
 import { setupImportUi } from './import-ui.js';
-import { loadZonesData, packsFromCatalog, pieceMapEntries } from './zones-data.js';
+import { loadZonesData, packsFromCatalog, pieceMapEntries, fondsInstalles } from './zones-data.js';
 import { validateCatalog } from '../core/catalog.js';
 import { setupZonesView } from './zones-view.js';
 import { createZoneChip } from './zone-chip.js';
@@ -53,6 +53,7 @@ import { setupRoutesLayer } from './routes-layer.js';
 import { setupProgressUi } from './progress-ui.js';
 import { setupNav } from './nav-ui.js';
 import { setupRecenter } from './recenter-ui.js';
+import { OVERVIEW_ZOOM } from '../core/recenter.js';
 import { setupWelcome } from './welcome-ui.js';
 import { setupAttribution } from './attribution-ui.js';
 import { setupRegionsUi } from './regions-ui.js';
@@ -243,6 +244,8 @@ async function start() {
   /** @type {any} */ let packStore = null;
   /** @type {Record<string, any>} registre des morceaux installés (fichiers présents par morceau) : décide quelles CARTES existent */
   let installedPieces = {};
+  /** @type {{key:string, path:string, label:string, read:()=>Promise<any>}[]} cartes des fonds frontaliers installés */
+  let fondMaps = [];
   try {
     packStore = createPackStore();
     const vi = await packStore.verifyInstalled();
@@ -258,6 +261,11 @@ async function start() {
     if (!vc.ok) console.error('main | catalogue des régions indisponible, Île-de-France seule | %s', vc.error);
     else {
       app.catalog = vc.data; // catalogue validé : lu par l'écran Régions (R1d)
+      // Les fonds frontaliers sortent de la liste AVANT les paquets : ni zones, ni lieux, ni territoires, ni comptage.
+      const fd = fondsInstalles(vc.data, installedIds, installedPieces, packStore);
+      fondMaps = fd.maps;
+      for (const e of fd.errors) console.error('main | fond frontalier écarté | id=%s error=%s', e.id, e.error);
+      installedIds = fd.others;
       const pl = packsFromCatalog(vc.data, installedIds, installedPieces);
       if (!pl.ok) console.error('main | liste des paquets illisible, Île-de-France seule | %s', pl.error);
       else {
@@ -291,12 +299,15 @@ async function start() {
   const pieceKeys = new Set(app.mapPieces);
   /** @type {Record<string, [number, number]>} */
   const prog = { pc: [0, 1], idf: [0, 1] };
+  // Les fonds frontaliers comptent dans les cartes NON indispensables (et dans la progression), jamais dans app.mapPieces.
+  for (const e of fondMaps) pieceKeys.add(e.key);
   for (const k of pieceKeys) prog[k] = [0, 1];
   const mb = (/** @type {number} */ o) => (o / 1048576).toFixed(1);
   const reg = await registerPmtiles(maplibregl, [
     { key: 'idf', path: 'data/idf.pmtiles', label: 'IDF' },
     { key: 'pc', path: 'data/pc.pmtiles', label: 'Petite Couronne' },
     ...pieceMaps,
+    ...fondMaps,
   ], (key, loaded, total) => {
     prog[key] = [loaded, total];
     let l = 0, t = 0;
@@ -315,11 +326,14 @@ async function start() {
   app.mapLoaded = mapLoaded;
   app.alpesTiles = mapLoaded.includes('alpes');
   setMapPieces(mapLoaded);
+  // Fonds frontaliers réellement lisibles : un fond défaillant est simplement absent de la carte (erreur loguée par registerPmtiles).
+  const fondsLoaded = fondMaps.map((e) => e.key).filter((k) => !reg.data.failed.some((f) => f.key === k));
+  setMapFonds(fondsLoaded);
 
   // 3. Carte.
   setLoading('map', 0);
   const base = new URL('.', document.baseURI).href;
-  const style = buildStyle({ glyphsUrl: base + 'fonts/{fontstack}/{range}.pbf', zoomGroupMin: cfg.areas.zoomGroupMin, zoomCommuneMin: cfg.areas.zoomCommuneMin, installed: mapLoaded,
+  const style = buildStyle({ glyphsUrl: base + 'fonts/{fontstack}/{range}.pbf', zoomGroupMin: cfg.areas.zoomGroupMin, zoomCommuneMin: cfg.areas.zoomCommuneMin, installed: mapLoaded, fonds: fondsLoaded,
     deptLabel: { minZoom: cfg.areas.deptLabelMinZoom, fadeEndZoom: cfg.areas.deptLabelFadeEndZoom, px: cfg.areas.deptLabelPx, pxHi: cfg.areas.deptLabelPxHi } });
   const map = new maplibregl.Map({
     container: 'map',
@@ -549,6 +563,7 @@ async function start() {
       map, cfg, getModel: () => app.zones || null, getMastery: () => app.mastery || null, getSouvenirs: () => app.souvenirState || null,
       isLive: () => !!(app.liveUi && app.liveUi.state() !== 'idle'),
       getFollow: () => (app.liveUi ? app.liveUi.getFollow() : null), // P2-2 : en sortie, la puce suit la position (masquée si on roule vite ou en véhicule)
+      getAnchor: () => app.n2Home?.anchor?.() ?? null, // nouvelle interface : la position cadrée par l'accueil, hors du centre de l'écran
       openZone: (z) => { if (app.zonesView) { app.zonesView.open(); app.zonesView.select(z, false); } }, // ouvre Zones sur la zone, sans bouger la carte
     });
     if (zc.ok) app.zoneChip = zc.data; else console.error('main | puce de zone indisponible | %s', zc.error);
@@ -568,7 +583,7 @@ async function start() {
 
   // 6b. Boussole d'exploration (Lot 3 C, G0) : zone non explorée la plus proche, calculée sur l'appareil (aucun réseau, rien d'enregistré).
   try {
-    app.compass = setupCompassUi({ cfg, map, getStore: () => app.store || null, getModel: () => app.zones || null, getFlairM: () => flairRangeM(app.playerLevel || 0, cfg) });
+    app.compass = setupCompassUi({ cfg, map, getStore: () => app.store || null, getModel: () => app.zones || null, getFlairM: () => flairRangeM(app.playerLevel || 0, cfg), get overviewZoom() { return overviewZoom(); } });
   } catch (e) { console.error('main | boussole d\'exploration indisponible', e); }
 
   // 7. Sortie en direct (GPS) ; une éventuelle sortie interrompue est proposée à la reprise.
@@ -594,7 +609,7 @@ async function start() {
     void app.liveUi.checkInterrupted();
   } catch (e) { console.error('main | sortie en direct indisponible', e); }
   // 7b. Bouton « Me recentrer sur ma position » : toujours visible ; position = celle du direct, sinon fix ponctuel si l'autorisation est déjà accordée.
-  try { const rc = setupRecenter({ map, getLivePos: () => (app.liveUi ? app.liveUi.getLastPos() : null) }); if (!rc.ok) console.error('main | recentrage indisponible | %s', rc.error); } catch (e) { console.error('main | recentrage indisponible', e); }
+  try { const rc = setupRecenter({ map, getLivePos: () => (app.liveUi ? app.liveUi.getLastPos() : null), get overviewZoom() { return overviewZoom(); } }); if (!rc.ok) console.error('main | recentrage indisponible | %s', rc.error); } catch (e) { console.error('main | recentrage indisponible', e); }
 
   // 7c. Bouton de territoire (R10b) : seulement si une région d'outre-mer est installée ; vole vers la métropole ou un DOM.
   try {
@@ -659,7 +674,7 @@ async function start() {
       const rap = setupMajRappel({
         catalog: app.catalog || null,
         registry: { pieces: installedPieces },
-        onOpen: (group) => { $('btn-regions').click(); if (group === 'outre-mer') $('reg-tab-outre-mer').click(); },
+        onOpen: (group) => { $('btn-regions').click(); if (group === 'outre-mer' || group === 'frontieres') $('reg-tab-' + group).click(); },
       });
       if (!rap.ok && app.catalog) console.error('main | rappel de mise à jour indisponible | %s', rap.error);
     }
@@ -688,6 +703,15 @@ async function start() {
   void startNewUi();
 
   if (DEBUG) setupDebug();
+}
+
+/**
+ * Zoom de vue d'ensemble pour la boussole et le recentrage : seulement dans la nouvelle interface. Relu à chaque usage, car un échec de
+ * la coquille (startNewUi) ramène à l'ancienne APRÈS le branchement de ces modules.
+ * @returns {number|undefined} undefined : zooms habituels
+ */
+function overviewZoom() {
+  return document.documentElement.getAttribute('data-ui') === 'nouvelle' ? OVERVIEW_ZOOM : undefined;
 }
 
 /**

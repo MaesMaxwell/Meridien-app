@@ -41,7 +41,7 @@
  *
  * Aucune exception ne sort de ce module : erreurs loguées, message affiché dans le panneau.
  */
-import { zoneVeilIds, zoneSelIds, levelLayerIds, DEPT_LABEL_SOURCE, setCommuneDetail, setZonesLook, setCommuneState, setCommuneLabelState, setNameGate, PCT_TINT_MIN } from './map-style.js';
+import { zoneVeilIds, zoneSelIds, levelLayerIds, DEPT_LABEL_SOURCE, setCommuneDetail, setZonesLook, setCommuneState, setCommuneLabelState, setNameGate, setFondsVisible, PCT_TINT_MIN } from './map-style.js';
 import { fmtPct, fmtInt, fmtKm2, fmtKm, fmtDay, DEPT_NAMES, CAT_LABELS, poiDesc } from './format.js';
 import { replierDescription } from './desc-clamp.js';
 import { filterMastery, sortByPoiRemaining } from '../core/mastery.js';
@@ -280,6 +280,9 @@ export function setupZonesView(ctx) {
     // DZ7 : vue « Zones » = noms de zones lisibles (porte levée) ; carte d'accueil = noms seulement dans les communes découvertes.
     const gateFailed = setNameGate(map, !on);
     if (gateFailed.length) warnOnce('porte des noms ' + gateFailed.join(','), null);
+    // Fonds frontaliers : sans communes ni voile, masqués tant que la vue est ouverte.
+    const fondsFailed = setFondsVisible(map, !on);
+    if (fondsFailed.length) warnOnce('fonds frontaliers ' + fondsFailed.join(','), null);
   }
 
   /**

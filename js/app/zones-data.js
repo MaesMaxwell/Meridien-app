@@ -11,6 +11,7 @@
  * mis en cache et n'est refait qu'après `invalidate()`.
  */
 import { loadJson, loadFile } from './origin-files.js';
+import { catalogueDesFonds } from '../core/catalog.js';
 import { loadZoneRaster, mergeZoneRasters, zoneOf, computeStats, aggregateByDept, rankNear, sortStats } from '../core/zones.js';
 import { discoveredPois, countByZone, hintPois } from '../core/poi.js';
 import { fromRowMajor } from '../core/bitplane.js';
@@ -137,6 +138,33 @@ export function pieceMapEntries(cat, packList, installedPieces, store) {
     }
   } catch (e) { console.error('zones-data | fonds de cartes illisibles', e); }
   return out;
+}
+
+/**
+ * Sépare les fonds frontaliers des morceaux installés et prépare leurs cartes. Un fond n'a ni zones ni lieux : il ne doit jamais
+ * entrer dans la liste des paquets. Catalogue sans `fonds` (ou illisible) : `others` = la liste reçue, aucune carte. Ne lève jamais.
+ * @param {any} cat catalogue validé
+ * @param {string[]} installed identifiants installés utilisables
+ * @param {Record<string, any>} installedPieces `pieces` d'installed.json
+ * @param {{readFile:(id:string, name:string)=>Promise<any>}|null} store magasin de morceaux
+ * @returns {{others:string[], maps:{key:string, path:string, label:string, read:()=>Promise<any>}[], errors:{id:string,error:string}[]}}
+ */
+export function fondsInstalles(cat, installed, installedPieces, store) {
+  // Entrée validée : `others` est toujours un tableau, même si la liste reçue est invalide.
+  if (!Array.isArray(installed)) {
+    console.error('zones-data | liste des morceaux installés invalide | type=%s', installed === null ? 'null' : typeof installed);
+    installed = [];
+  }
+  try {
+    const view = catalogueDesFonds(cat);
+    if (!view.ok) return { others: installed, maps: [], errors: [{ id: '?', error: view.error }] };
+    const known = new Set(view.data.catalog.pieces.map((p) => p.id));
+    const mine = installed.filter((id) => known.has(id)).map((id) => ({ id }));
+    return { others: installed.filter((id) => !known.has(id)), maps: pieceMapEntries(view.data.catalog, mine, installedPieces, store), errors: view.data.errors };
+  } catch (e) {
+    console.error('zones-data | fonds frontaliers illisibles', e);
+    return { others: installed, maps: [], errors: [{ id: '?', error: msg(e) }] };
+  }
 }
 
 /**

@@ -11,7 +11,7 @@
  * (2) `setupRegionsUi`, qui branche le DOM de index.html (#regions-panel). Contrat : aucune exception ne sort, erreurs loguées.
  */
 import { createPackStore } from './pack-store.js';
-import { regionsByGroup, regionState, pendingFiles } from '../core/catalog.js';
+import { regionsByGroup, regionState, pendingFiles, catalogueDesFonds } from '../core/catalog.js';
 
 /** Au-delà de ce poids, une feuille de confirmation précède le téléchargement (§3.2). */
 export const CONFIRM_BYTES = 50_000_000;
@@ -96,6 +96,35 @@ function octetsPresents(p, e) {
   return Math.min(p.totalBytes, Math.max(0, n));
 }
 
+/** @type {WeakMap<object, any>} catalogue reçu -> catalogue avec ses fonds (calculé, et journalisé, une seule fois) */
+const avecFonds = new WeakMap();
+
+/**
+ * Catalogue de l'écran : le catalogue des régions, complété des fonds frontaliers (groupe « frontieres », un fond = une région à un
+ * morceau) pour que le magasin de morceaux et `describeRegion` les traitent comme le reste. Sans fond, ou si les fonds sont
+ * illisibles : le catalogue reçu, tel quel. Ne lève jamais.
+ * @param {any} cat catalogue validé (ou null)
+ * @returns {any}
+ */
+export function catalogueAvecFonds(cat) {
+  try {
+    if (!cat || !Array.isArray(cat.fonds) || !cat.fonds.length) return cat;
+    if (avecFonds.has(cat)) return avecFonds.get(cat);
+    let out = cat;
+    const view = catalogueDesFonds(cat);
+    if (!view.ok) console.error('regions-ui | fonds frontaliers illisibles | reason=%s', view.error);
+    else {
+      for (const e of view.data.errors) console.error('regions-ui | fond frontalier écarté | id=%s reason=%s', e.id, e.error);
+      if (view.data.catalog.regions.length) out = { ...cat, regions: [...cat.regions, ...view.data.catalog.regions], pieces: [...cat.pieces, ...view.data.catalog.pieces] };
+    }
+    avecFonds.set(cat, out);
+    return out;
+  } catch (e) {
+    console.error('regions-ui | fonds frontaliers non ajoutés | reason=%s', e instanceof Error ? e.message : String(e), e);
+    return cat;
+  }
+}
+
 /**
  * Décrit une région à partir du catalogue et du registre des morceaux installés. PUR : ni DOM ni réseau.
  * @param {any} cat catalogue validé
@@ -156,7 +185,8 @@ export function describeRegion(cat, region, registry) {
         pieces.push({ id, name: p.name, line: `${p.name} · ${fmtSize(p.totalBytes - mapBytes)} · allégé (sans carte de fond)`, state: 'light' });
       } else {
         const mapBytes = (p.tiers?.map ?? []).reduce((/** @type {number} */ s, /** @type {string} */ n) => s + (p.files[n]?.bytes ?? 0), 0);
-        if (mapBytes > 0) { lightenable.push(id); lightenBytes += mapBytes; }
+        // Un fond frontalier n'est QUE sa carte : « Alléger » ne laisserait rien, jamais proposé.
+        if (mapBytes > 0 && p.kind !== 'fond') { lightenable.push(id); lightenBytes += mapBytes; }
         pieces.push({ id, name: p.name, line: `${p.name} · ${size} · installé`, state: 'complete' });
       }
     }
@@ -244,7 +274,12 @@ export function setupRegionsUi(ctx) {
   const bar = /** @type {HTMLProgressElement} */ ($('reg-bar'));
   const sheet = $('reg-sheet'), sheetText = $('reg-sheet-text');
   const sheetOk = /** @type {HTMLButtonElement} */ ($('reg-sheet-ok')), sheetNo = /** @type {HTMLButtonElement} */ ($('reg-sheet-no'));
-  const tabs = /** @type {Record<string,HTMLButtonElement>} */ ({ metropole: /** @type {any} */ ($('reg-tab-metropole')), 'outre-mer': /** @type {any} */ ($('reg-tab-outre-mer')) });
+  const tabs = /** @type {Record<string,HTMLButtonElement>} */ ({ metropole: /** @type {any} */ ($('reg-tab-metropole')), 'outre-mer': /** @type {any} */ ($('reg-tab-outre-mer')), frontieres: /** @type {any} */ ($('reg-tab-frontieres')) });
+  const frontNote = $('reg-front-note');
+  /** Catalogue de l'écran, fonds frontaliers compris. */
+  const catalogue = () => catalogueAvecFonds(ctx.getCatalog());
+  /** Régions de l'onglet « Frontières » (vide : onglet caché). */
+  const fondRegions = (/** @type {any} */ cat) => (cat && Array.isArray(cat.regions) ? cat.regions.filter((/** @type {any} */ r) => r && r.group === 'frontieres') : []);
   const store = ctx.store ?? createPackStore();
   // Bandeau « Recharger » : visible quand le jeu de morceaux utilisables a changé depuis le démarrage (voir installedSignature).
   const reloadBox = document.getElementById('reg-reload'), reloadGo = document.getElementById('reg-reload-go');
@@ -269,7 +304,7 @@ export function setupRegionsUi(ctx) {
   // ---- jauge d'espace --------------------------------------------------------------------------------------------------
   async function renderGauge() {
     try {
-      const cat = ctx.getCatalog();
+      const cat = catalogue();
       const si = await store.storageInfo();
       const base = (cat?.pieces ?? []).filter((/** @type {any} */ p) => p.base === true).reduce((/** @type {number} */ s, /** @type {any} */ p) => s + (p.totalBytes || 0), 0);
       const inst = Object.values(registry?.pieces ?? {}).reduce((/** @type {number} */ s, /** @type {any} */ e) => s + (Number(e.bytes) || 0), 0);
@@ -287,11 +322,11 @@ export function setupRegionsUi(ctx) {
   function renderList() {
     try {
       listEl.replaceChildren();
-      const cat = ctx.getCatalog();
+      const cat = catalogue();
       if (!cat) { listEl.appendChild(el('li', 'reg-empty', 'Catalogue des régions indisponible. L\'Île-de-France reste utilisable.')); return; }
       const g = regionsByGroup(cat);
       if (!g.ok) { listEl.appendChild(el('li', 'reg-empty', 'Catalogue illisible.')); return; }
-      const regs = /** @type {any[]} */ (g.data[/** @type {'metropole'|'outre-mer'} */ (group)]);
+      const regs = /** @type {any[]} */ (group === 'frontieres' ? fondRegions(cat) : g.data[/** @type {'metropole'|'outre-mer'} */ (group)]);
       // Île-de-France d'abord (incluse), puis les régions téléchargeables, puis celles « à venir ».
       const views = regs.map((r) => ({ r, v: describeRegion(cat, r, registry) })).filter((x) => x.v.ok).map((x) => ({ r: x.r, v: /** @type {RegionView} */ (x.v.data) }));
       const rank = (/** @type {RegionView} */ v) => (v.state === 'base' ? 0 : v.state === 'planned' ? 2 : 1);
@@ -330,7 +365,7 @@ export function setupRegionsUi(ctx) {
 
     // « Voir sur la carte » : seulement pour une région UTILISABLE (installée ou incluse) dont le catalogue donne l'emprise (R10b).
     const rg = cat && Array.isArray(cat.regions) ? cat.regions.find((/** @type {any} */ r) => r.id === v.id) : null;
-    if (ctx.onViewOnMap && rg && Array.isArray(rg.bbox) && ['complete', 'light', 'base', 'update'].includes(v.state)) {
+    if (ctx.onViewOnMap && rg && rg.group !== 'frontieres' && Array.isArray(rg.bbox) && ['complete', 'light', 'base', 'update'].includes(v.state)) {
       const vb = /** @type {HTMLButtonElement} */ (el('button', 'btn reg-view', 'Voir sur la carte'));
       vb.type = 'button'; vb.setAttribute('aria-label', `Voir ${v.name} sur la carte`);
       vb.addEventListener('click', () => {
@@ -359,7 +394,8 @@ export function setupRegionsUi(ctx) {
         if (v.removable.length) {
           const d = /** @type {HTMLButtonElement} */ (el('button', 'btn danger', 'Supprimer'));
           d.type = 'button'; d.disabled = downloading;
-          d.addEventListener('click', () => askConfirm(`Supprimer ${v.name} ? Les cartes et les lieux de cette région sont retirés de l'appareil. Tes traces sont gardées.`, 'Supprimer', () => void doRemove(v)));
+          const retire = rg && rg.group === 'frontieres' ? 'La carte de fond est retirée de l\'appareil.' : 'Les cartes et les lieux de cette région sont retirés de l\'appareil.';
+          d.addEventListener('click', () => askConfirm(`Supprimer ${v.name} ? ${retire} Tes traces sont gardées.`, 'Supprimer', () => void doRemove(v)));
           row.appendChild(d);
         }
         det.appendChild(row);
@@ -404,7 +440,7 @@ export function setupRegionsUi(ctx) {
   /** @param {RegionView} v */
   async function runDownload(v) {
     if (downloading) return;
-    const cat = ctx.getCatalog();
+    const cat = catalogue();
     if (!cat) return;
     downloading = true; abort = new AbortController(); say('');
     progBox.hidden = false; bar.value = 0; progLine.textContent = `${v.name} · préparation…`;
@@ -505,7 +541,7 @@ export function setupRegionsUi(ctx) {
   /** Pose `enAttente` sur les entrées du registre en mémoire (lecture du cache seulement). Ne lève jamais. */
   async function noterAttente() {
     try {
-      const cat = ctx.getCatalog();
+      const cat = catalogue();
       if (!cat || !store.stagedBytes) return;
       for (const [id, e] of Object.entries(registry?.pieces ?? {})) {
         const r = await store.stagedBytes(cat, id);
@@ -518,11 +554,13 @@ export function setupRegionsUi(ctx) {
 
   function setGroup(/** @type {string} */ g) {
     group = g; say('');
+    frontNote.hidden = g !== 'frontieres';
     for (const [k, b] of Object.entries(tabs)) { b.setAttribute('aria-selected', k === g ? 'true' : 'false'); b.classList.toggle('on', k === g); }
     renderList();
   }
   tabs.metropole.addEventListener('click', () => setGroup('metropole'));
   tabs['outre-mer'].addEventListener('click', () => setGroup('outre-mer'));
+  tabs.frontieres.addEventListener('click', () => setGroup('frontieres'));
   for (const ev of ['online', 'offline']) window.addEventListener(ev, () => { if (!panel.hidden) renderList(); });
 
   async function open() {
@@ -531,6 +569,9 @@ export function setupRegionsUi(ctx) {
     // Rappel « écran d'accueil » : seulement hors mode appli installée.
     const standalone = (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) || /** @type {any} */ (navigator).standalone === true;
     homeEl.hidden = standalone;
+    // Sans fond publié, l'onglet « Frontières » n'existe pas : l'écran reste celui d'avant.
+    tabs.frontieres.hidden = fondRegions(catalogue()).length === 0;
+    if (group === 'frontieres' && tabs.frontieres.hidden) group = 'metropole';
     setGroup(group);
     await refresh();
   }

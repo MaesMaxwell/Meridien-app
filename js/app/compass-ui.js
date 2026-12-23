@@ -36,6 +36,7 @@ import { nearestUnknownPoi } from '../core/poi.js';
  * @property {()=>any} getStore
  * @property {()=>(import('./zones-data.js').ZonesModel|null)} getModel
  * @property {()=>number} [getFlairM] portée (m) du flair au niveau actuel (0 ou absent : pas de flair)
+ * @property {number} [overviewZoom] zoom le plus serré du cadrage d'une zone proposée, relu à chaque cadrage (absent : 15,5)
  */
 
 /** Rayons proposés (m) : 2, 5 et 10 km. */
@@ -44,6 +45,8 @@ const RADII = [2000, 5000, 10000];
 const LAST_POS_MAX_AGE_MS = 30 * 60 * 1000;
 /** Rayon (m) des cercles dessinés autour des zones proposées. */
 const CIRCLE_R_M = 200;
+/** Zoom le plus serré du cadrage d'une zone proposée, sans l'option overviewZoom. */
+const FOCUS_MAX_ZOOM = 15.5;
 
 /**
  * Branche la boussole sur le DOM de index.html.
@@ -296,7 +299,7 @@ export function setupCompassUi(ctx) {
         const cardTop = card.hidden ? H : Math.floor(card.getBoundingClientRect().top);
         // cardTop vaut 0 hors navigateur réel (mesure impossible) : repli sur une réserve fixe. Le cadrage ne doit jamais écraser la zone visible.
         const bottom = cardTop > 0 && cardTop <= H ? Math.min(H - cardTop + 16, Math.round(H * 0.55)) : 150;
-        map.fitBounds([[w, south], [e, north]], { padding: { top: 120, bottom, left: 50, right: 50 }, maxZoom: 15.5, duration: 600 });
+        map.fitBounds([[w, south], [e, north]], { padding: { top: 120, bottom, left: 50, right: 50 }, maxZoom: Number.isFinite(ctx.overviewZoom) ? ctx.overviewZoom : FOCUS_MAX_ZOOM, duration: 600 });
       } catch (e) { console.error('compass-ui | orientation de la carte', e); }
     }
 

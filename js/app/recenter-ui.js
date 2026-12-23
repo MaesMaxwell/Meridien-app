@@ -18,7 +18,8 @@ const DURATION_MS = 600;
 const BOTTOM_IDS = ['compass-card', 'welcome', 'regions-invite', 'maj-rappel', 'live-reward', 'pin-bar', 'update-bar'];
 
 /**
- * @param {{map:any, getLivePos?:()=>({lat:number, lon:number, at:number}|null)}} ctx
+ * @param {{map:any, getLivePos?:()=>({lat:number, lon:number, at:number}|null), overviewZoom?:number}} ctx
+ *   overviewZoom : zoom de vue d'ensemble facultatif, relu à chaque appui (absent : règle 14 / 15)
  * @returns {{ok:boolean, error:string|null, data:{recenter:()=>Promise<void>}|null}}
  */
 export function setupRecenter(ctx) {
@@ -60,7 +61,7 @@ export function setupRecenter(ctx) {
         const live = ctx.getLivePos ? ctx.getLivePos() : null;
         if (live && Date.now() - live.at <= LIVE_MAX_AGE_MS) pos = live;
         if (!pos) pos = await deviceFix();
-        const t = recenterTarget(pos, map.getZoom());
+        const t = recenterTarget(pos, map.getZoom(), ctx.overviewZoom);
         if (!t.ok || !t.data) { showToast('Position inconnue pour l\'instant', { ms: 3000 }); release(); return; }
         const d = reducedMotion() ? 0 : DURATION_MS;
         timer = setTimeout(release, d + 300); // garde-fou si « moveend » ne vient pas

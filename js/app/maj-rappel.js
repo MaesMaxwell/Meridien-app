@@ -6,7 +6,7 @@
  * Une même mise à jour n'est rappelée qu'une fois (mémorisée dans localStorage dès qu'elle est visible, fermée ou touchée).
  * Contrat : fonctions publiques {ok, error, data}, aucune exception ne sort, erreurs loguées.
  */
-import { describeRegion } from './regions-ui.js';
+import { describeRegion, catalogueAvecFonds } from './regions-ui.js';
 import { pendingFiles } from '../core/catalog.js';
 
 /** Clé localStorage : liste des mises à jour déjà rappelées. */
@@ -25,6 +25,7 @@ const msg = (e) => (e instanceof Error ? e.message : String(e));
 export function majEnAttente(cat, registry) {
   try {
     if (!cat || !Array.isArray(cat.regions) || !Array.isArray(cat.pieces)) return { ok: false, error: 'majEnAttente : catalogue invalide', data: null };
+    cat = catalogueAvecFonds(cat); // les fonds frontaliers installés sont rappelés comme les régions
     /** @type {string[]} */ const jetons = [], groups = [];
     for (const region of cat.regions) {
       const d = describeRegion(cat, region, registry);
@@ -40,8 +41,9 @@ export function majEnAttente(cat, registry) {
         groups.push(region.group);
       }
     }
-    // Onglet à ouvrir : outre-mer seulement si toutes les mises à jour y sont.
-    const group = groups.length ? (groups.every((g) => g === 'outre-mer') ? 'outre-mer' : 'metropole') : null;
+    // Onglet à ouvrir : outre-mer (ou frontières) seulement si toutes les mises à jour y sont.
+    const only = ['outre-mer', 'frontieres'].find((o) => groups.every((g) => g === o));
+    const group = groups.length ? only ?? 'metropole' : null;
     return { ok: true, error: null, data: { jetons, group } };
   } catch (e) {
     console.error('maj-rappel | majEnAttente | reason=%s', msg(e), e);

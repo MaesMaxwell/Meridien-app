@@ -61,6 +61,31 @@ function pathProblem(p, dir) {
 }
 
 /**
+ * Vérifie la table `files` d'un morceau ou d'un fond (noms, tailles, empreintes, parties). Interne.
+ * @param {Record<string,any>} files @param {string} tag préfixe des messages @param {string[]} errs complété
+ * @returns {number} somme des tailles des entrées lisibles
+ */
+function checkFiles(files, tag, errs) {
+  let sum = 0;
+  for (const [name, f] of Object.entries(files)) {
+    const fp = pathProblem(name, false);
+    if (fp) errs.push(`${tag} : fichier « ${name} » refusé (${fp})`);
+    if (!isObj(f) || !isInt(f.bytes) || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) { errs.push(`${tag} : fichier « ${name} » : bytes / sha256 invalides`); continue; }
+    sum += f.bytes;
+    if (f.parts !== undefined) {
+      if (!Array.isArray(f.parts) || !f.parts.length) { errs.push(`${tag} : parts de « ${name} » invalides`); continue; }
+      let ps = 0;
+      for (const part of f.parts) {
+        if (!isObj(part) || typeof part.name !== 'string' || forbiddenNameReason(part.name) || !isInt(part.bytes) || !SHA_RE.test(String(part.sha256))) errs.push(`${tag} : partie invalide dans « ${name} »`);
+        else ps += part.bytes;
+      }
+      if (ps !== f.bytes) errs.push(`${tag} : somme des parties de « ${name} » != bytes`);
+    }
+  }
+  return sum;
+}
+
+/**
  * Valide un catalogue complet (format 2). Collecte TOUS les problèmes (pas seulement le premier).
  * @param {any} raw objet JSON déjà parsé
  * @returns {{ok:true,error:null,data:any}|{ok:false,error:string,data:null}} data = le catalogue (même objet) si valide
@@ -113,22 +138,7 @@ export function validateCatalog(raw) {
       if (!isInt(p.zoneCount)) errs.push(`${tag} : zoneCount entier >= 0 attendu`);
       if (!isInt(p.zoneReserve) || (isInt(p.zoneCount) && p.zoneReserve < p.zoneCount)) errs.push(`${tag} : zoneReserve >= zoneCount attendu`);
       if (!isObj(p.files) || !Object.keys(p.files).length) { errs.push(`${tag} : files non vide attendu`); continue; }
-      let sum = 0;
-      for (const [name, f] of Object.entries(p.files)) {
-        const fp = pathProblem(name, false);
-        if (fp) errs.push(`${tag} : fichier « ${name} » refusé (${fp})`);
-        if (!isObj(f) || !isInt(f.bytes) || typeof f.sha256 !== 'string' || !SHA_RE.test(f.sha256)) { errs.push(`${tag} : fichier « ${name} » : bytes / sha256 invalides`); continue; }
-        sum += f.bytes;
-        if (f.parts !== undefined) {
-          if (!Array.isArray(f.parts) || !f.parts.length) { errs.push(`${tag} : parts de « ${name} » invalides`); continue; }
-          let ps = 0;
-          for (const part of f.parts) {
-            if (!isObj(part) || typeof part.name !== 'string' || forbiddenNameReason(part.name) || !isInt(part.bytes) || !SHA_RE.test(String(part.sha256))) errs.push(`${tag} : partie invalide dans « ${name} »`);
-            else ps += part.bytes;
-          }
-          if (ps !== f.bytes) errs.push(`${tag} : somme des parties de « ${name} » != bytes`);
-        }
-      }
+      const sum = checkFiles(p.files, tag, errs);
       if (p.totalBytes !== sum) errs.push(`${tag} : totalBytes ${p.totalBytes} != somme des fichiers ${sum}`);
       if (p.tiers !== undefined) {
         if (!isObj(p.tiers)) errs.push(`${tag} : tiers invalide`);
@@ -260,5 +270,83 @@ export function regionState(cat, regionId, installed) {
     return good({ state, built, installed: have, missing, pendingPieces: pending });
   } catch (e) {
     return bad('regionState : ' + (e instanceof Error ? e.message : String(e)));
+  }
+}
+
+/** Identifiant d'un fond frontalier : préfixe imposé, donc jamais en collision avec un morceau ni avec une source de la carte. */
+const FOND_ID_RE = /^fond-[a-z0-9][a-z0-9-]*$/;
+/** Les deux seuls fichiers d'un fond (docs/CONCEPTION_FRONTIERES.md §3.1), triés. */
+const FOND_FILES = ['fond.pmtiles', 'manifest.json'];
+
+/**
+ * Problèmes d'UNE entrée de `fonds` (liste vide : entrée acceptée). Interne ; l'appelant contient les exceptions.
+ * @param {any} f @param {any} hosts @returns {string[]}
+ */
+function fondProblems(f, hosts) {
+  /** @type {string[]} */ const errs = [];
+  if (!isObj(f)) return ['fond : objet attendu'];
+  const tag = `fond ${JSON.stringify(f.id)}`;
+  if (typeof f.id !== 'string' || !FOND_ID_RE.test(f.id)) return [`${tag} : identifiant invalide (« fond-… » attendu)`];
+  const why = forbiddenNameReason(f.id);
+  if (why) errs.push(`${tag} : nom refusé (${why})`);
+  if (typeof f.name !== 'string' || !f.name) errs.push(`${tag} : name manquant`);
+  if (!STATUSES.includes(f.status)) errs.push(`${tag} : status « ${f.status} » inconnu`);
+  if (f.status !== 'built') return errs;
+  if (!(f.host in hosts)) errs.push(`${tag} : host « ${f.host} » absent de hosts`);
+  if (!Number.isInteger(f.version) || f.version < 1) errs.push(`${tag} : version entière >= 1 attendue`);
+  // Seule forme lue par le chargeur et le magasin de morceaux : packs/<id>/v<N>/.
+  if (f.path !== `packs/${f.id}/v${f.version}/`) errs.push(`${tag} : path « ${f.path} » invalide (packs/${f.id}/v${f.version}/ attendu)`);
+  if (!Array.isArray(f.bbox) || f.bbox.length !== 4 || f.bbox.some((/** @type {any} */ n) => !Number.isFinite(n))) errs.push(`${tag} : bbox invalide`);
+  if (!isObj(f.files) || Object.keys(f.files).sort().join() !== FOND_FILES.join()) return [...errs, `${tag} : files : ${FOND_FILES.join(' et ')} attendus`];
+  const sum = checkFiles(f.files, tag, errs);
+  if (f.totalBytes !== sum) errs.push(`${tag} : totalBytes ${f.totalBytes} != somme des fichiers ${sum}`);
+  if (f.tiers !== undefined) {
+    if (!isObj(f.tiers)) errs.push(`${tag} : tiers invalide`);
+    else for (const [t, list] of Object.entries(f.tiers)) {
+      if (!Array.isArray(list) || list.some((/** @type {any} */ n) => !(n in f.files))) errs.push(`${tag} : tiers.${t} cite un fichier absent de files`);
+    }
+  }
+  return errs;
+}
+
+/**
+ * Fonds frontaliers (clé `fonds` du catalogue, hors de `validateCatalog`) présentés comme un catalogue ordinaire : un fond = une
+ * région à un seul morceau, pour que le magasin de morceaux s'en serve tel quel. Chaque fond est validé seul : une entrée invalide
+ * est écartée et signalée dans `errors`, jamais de refus du catalogue. Catalogue sans `fonds` : listes vides.
+ * @param {any} cat catalogue VALIDÉ
+ * @returns {{ok:true,error:null,data:{catalog:{format:number,registry:string,hosts:any,regions:any[],pieces:any[]},errors:{id:string,error:string}[]}}|{ok:false,error:string,data:null}}
+ */
+export function catalogueDesFonds(cat) {
+  try {
+    if (!cat || !isObj(cat.hosts) || !Array.isArray(cat.pieces)) return bad('catalogueDesFonds : catalogue invalide');
+    /** @type {any[]} */ const regions = [], pieces = [];
+    /** @type {{id:string,error:string}[]} */ const errors = [];
+    if (cat.fonds !== undefined && !Array.isArray(cat.fonds)) errors.push({ id: '?', error: 'fonds : liste attendue' });
+    const ids = new Set(cat.pieces.map((/** @type {any} */ p) => p.id));
+    const tiles = new Set(); // empreintes des cartes déjà acceptées : deux fonds identiques = erreur de fabrication
+    for (const f of Array.isArray(cat.fonds) ? cat.fonds : []) {
+      const id = isObj(f) && typeof f.id === 'string' ? f.id : '?';
+      try {
+        const errs = fondProblems(f, cat.hosts);
+        const sha = !errs.length && f.status === 'built' ? f.files['fond.pmtiles'].sha256 : null;
+        if (!errs.length && ids.has(f.id)) errs.push(`fond « ${f.id} » : identifiant en double`);
+        if (!errs.length && sha && tiles.has(sha)) errs.push(`fond « ${f.id} » : empreinte de carte en double`);
+        if (errs.length) { errors.push({ id, error: errs.join(' ; ') }); continue; }
+        ids.add(f.id);
+        if (sha) tiles.add(sha);
+        const piece = f.status === 'built'
+          ? { id: f.id, name: f.name, region: f.id, kind: 'fond', status: 'built', host: f.host, path: f.path, version: f.version, bbox: f.bbox, files: f.files, totalBytes: f.totalBytes, tiers: f.tiers ?? { game: ['manifest.json'], map: ['fond.pmtiles'] } }
+          : { id: f.id, name: f.name, region: f.id, kind: 'fond', status: 'planned' };
+        pieces.push(piece);
+        regions.push({ id: f.id, name: f.name, group: 'frontieres', pieces: [f.id], ...(piece.bbox ? { bbox: piece.bbox } : {}) });
+      } catch (e) {
+        console.error('catalog | catalogueDesFonds | id=%s', id, e);
+        errors.push({ id, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    return good({ catalog: { format: 2, registry: cat.registry, hosts: cat.hosts, regions, pieces }, errors });
+  } catch (e) {
+    console.error('catalog | catalogueDesFonds | catalogue illisible', e);
+    return bad('catalogueDesFonds : ' + (e instanceof Error ? e.message : String(e)));
   }
 }

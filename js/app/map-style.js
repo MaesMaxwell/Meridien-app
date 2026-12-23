@@ -32,6 +32,9 @@
  * « aucun nom avant découverte » ne concerne que les lieux. Tant que le feature-state n'est pas posé, la zone reste voilée (défaut sûr).
  * DZ7 : sur la carte d'accueil, un nom de commune n'est lisible que si sa commune est découverte (porte `setNameGate`, feature-state `pct`
  * sur `commune_label`) et les noms de sommets sont masqués ; en vue « Zones » la porte est levée. Le brouillard (0,94) reste inchangé.
+ * FONDS FRONTALIERS (docs/CONCEPTION_FRONTIERES.md F3) : un fond installé (`pmtiles://fond-…`) a sa source et les seules couches de
+ * surfaces, voies, pistes et remontées, dessinées juste au-dessus du fond « terre », donc SOUS toute la France. Ni commune, ni nom,
+ * ni voile ; masqué en vue « Zones » (`setFondsVisible`). Sans fond, le style est inchangé.
  * Le brouillard n'est PAS dans ce style : c'est un canvas superposé (fog-layer.js).
  */
 
@@ -284,6 +287,45 @@ export function setMapPieces(ids) {
   if (!Array.isArray(ids)) { console.error('map-style | setMapPieces | liste invalide'); MAP_PIECES = []; return false; }
   MAP_PIECES = ids.filter(validPieceId);
   return true;
+}
+
+/** Fonds frontaliers dont la carte est chargée (enregistrés par main.js via `setMapFonds`). @type {string[]} */
+let MAP_FONDS = [];
+
+/**
+ * Enregistre les fonds chargés (ceux de `buildStyle({fonds})`). Liste invalide : vide + log (jamais de levée).
+ * @param {unknown} ids @returns {boolean} true si la liste a été prise en compte
+ */
+export function setMapFonds(ids) {
+  if (!Array.isArray(ids)) { console.error('map-style | setMapFonds | liste invalide'); MAP_FONDS = []; return false; }
+  MAP_FONDS = ids.filter(validPieceId);
+  return true;
+}
+
+/**
+ * Couches d'un fond frontalier : mêmes dessins qu'un morceau, sans les noms de sommets.
+ * @param {string} id @returns {any[]}
+ */
+function fondLayers(id) { return pieceLayers(id).filter((l) => l.type !== 'symbol'); }
+
+/** Identifiants des couches de tous les fonds chargés. @returns {string[]} */
+export function fondLayerIds() { return MAP_FONDS.flatMap((id) => fondLayers(id).map((l) => l.id)); }
+
+/**
+ * Affiche ou masque les fonds (masqués en vue « Zones » : sans communes, ils y paraîtraient entièrement découverts).
+ * Ne lève jamais.
+ * @param {any} map carte MapLibre @param {boolean} visible
+ * @returns {string[]} couches en échec (vide si tout va bien)
+ */
+export function setFondsVisible(map, visible) {
+  /** @type {string[]} */
+  const failed = [];
+  for (const id of fondLayerIds()) {
+    try {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
+    } catch (e) { console.error('map-style | visibilité d\'un fond impossible | couche=%s', id, e); failed.push(id); }
+  }
+  return failed;
 }
 
 /** Voile des zones à 0 % : visible seulement dans la vue « Zones ». */
@@ -603,11 +645,12 @@ function pieceLabelLayers(S, zGroup, zCommune, labelPaint) {
 
 /**
  * Construit le style complet.
- * @param {{glyphsUrl:string, zoomGroupMin?:number, zoomCommuneMin?:number, installed?:string[], deptLabel?:{minZoom?:number,fadeEndZoom?:number,px?:number,pxHi?:number}}} opts deptLabel : noms de départements (lot B) ; glyphsUrl : URL ABSOLUE de la même origine, avec {fontstack} et {range} ;
+ * @param {{glyphsUrl:string, zoomGroupMin?:number, zoomCommuneMin?:number, installed?:string[], fonds?:string[], deptLabel?:{minZoom?:number,fadeEndZoom?:number,px?:number,pxHi?:number}}} opts deptLabel : noms de départements (lot B) ; glyphsUrl : URL ABSOLUE de la même origine, avec {fontstack} et {range} ;
  *   zoomGroupMin / zoomCommuneMin : seuils de zoom des niveaux (config `areas`), défauts 9 et 10,5 ;
  *   installed : identifiants des morceaux régionaux dont la CARTE est chargée (un morceau « allégé » n'en fait pas partie). Chacun a sa source
  *   `pmtiles://<id>` et ses couches ; un morceau absent de la liste n'a ni source ni couche (MapLibre chercherait sinon une archive jamais
  *   enregistrée). Liste absente / invalide : comportement historique (Alpes émises).
+ *   fonds : identifiants des fonds frontaliers dont la carte est chargée (absent : aucun).
  * @returns {any} objet style MapLibre (spécification v8)
  */
 export function buildStyle(opts) {
@@ -628,6 +671,8 @@ export function buildStyle(opts) {
   if (!(dept.minZoom < dept.fadeEndZoom && dept.fadeEndZoom < zGroup)) { dept.minZoom = 6.5; dept.fadeEndZoom = 7.5; }
   /** @type {string[]} */
   const pieces = Array.isArray(opts.installed) ? [...new Set(opts.installed.filter(validPieceId))] : ['alpes'];
+  // Un identifiant déjà pris par un morceau est ignoré (jamais deux sources ou deux couches de même nom).
+  const fonds = Array.isArray(opts.fonds) ? [...new Set(opts.fonds.filter(validPieceId))].filter((id) => !pieces.includes(id)) : [];
   /** @type {any} */
   const style = {
     version: 8,
@@ -639,10 +684,13 @@ export function buildStyle(opts) {
       idf: { type: 'vector', url: 'pmtiles://idf', promoteId: { ...PROMOTE_ID } },
       pc: { type: 'vector', url: 'pmtiles://pc', promoteId: { ...PROMOTE_ID } },
       ...Object.fromEntries(pieces.map((id) => [id, { type: 'vector', url: `pmtiles://${id}`, promoteId: { ...PROMOTE_ID } }])),
+      ...Object.fromEntries(fonds.map((id) => [id, { type: 'vector', url: `pmtiles://${id}` }])),
       [DEPT_LABEL_SOURCE]: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': PALETTE.land } },
+      // Fonds frontaliers sous toutes les couches françaises : à la frontière, la France passe au-dessus.
+      ...fonds.flatMap(fondLayers),
       ...areaLayers('idf', 6),
       ...roadLayers('idf', 6),
       // Recouvre l'IDF allégé là où la Petite Couronne est détaillée (zoom >= 11) pour ne pas doubler les tracés.
