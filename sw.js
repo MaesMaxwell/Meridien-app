@@ -15,7 +15,7 @@
 //   migrateAlpes) ; ce fichier ne télécharge JAMAIS un fichier de morceau de lui-même ;
 // Aucune télémétrie, aucun accès hors origine. Les erreurs sont loguées et n'arrêtent jamais le navigateur.
 
-const BUILD = 'fa25ccae8bf0f3bf';
+const BUILD = '1c3726970c6bbf4f';
 const CACHE_PREFIX = 'meridien-';
 const CACHE = CACHE_PREFIX + BUILD;
 // Cache des morceaux de région : ne commence JAMAIS par CACHE_PREFIX (la boucle de nettoyage d'activate le supprimerait).

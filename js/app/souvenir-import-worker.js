@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * souvenir-import-worker.js — Web Worker (module ES) de l'IMPORT des souvenirs depuis des photos (docs/SPEC_SOUVENIRS.md §1a, §8 ;
- * étape S9). Distinct de photo-worker.js (écran « Vérifier mes photos », lecture seule, qui ne rend que des compteurs) : celui-ci
+ * étape S9). Celui-ci
  * rend aussi, pour chaque photo localisée, position + date + qualité de date, rien d'autre.
  *
  * Aucune image décodée, aucune vignette lue (File.slice, 2 lectures max de `readBytes` octets par fichier), AUCUN nom de fichier

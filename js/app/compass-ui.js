@@ -77,7 +77,7 @@ export function setupCompassUi(ctx) {
     const cost = { n: 0, totalMs: 0, maxMs: 0 };
 
     /** @typedef {import('../core/compass.js').Patch & {zone:number, name:string|null, pct:number|null}} Item */
-    /** @typedef {{ok:true, error:null, data:{items:Item[], accessibleSeen:number}}|{ok:false, error:string, data:null}} SearchResult */
+    /** @typedef {{ok:true, error:null, data:{items:Item[], accessibleSeen:number}}|{ok:false, pending?:boolean, error:string, data:null}} SearchResult */
 
     // ------------------------------------------------------------------ préférences
     async function loadPrefs() {
@@ -165,6 +165,14 @@ export function setupCompassUi(ctx) {
 
     // ------------------------------------------------------------------ recherche
     /**
+     * Journalise un refus de recherche : le chargement en cours est un état normal (info), le reste une erreur.
+     * @param {string} where @param {{error:any, pending?:boolean}} r
+     */
+    function logSearchRefusal(where, r) {
+      (r.pending ? console.info : console.error)('compass-ui | %s | %s', where, r.error);
+    }
+
+    /**
      * Cherche les zones non explorées autour d'une position et ajoute commune et % exploré (zones.json).
      * @param {{lat:number,lon:number}} pos @param {any|null} extra plan supplémentaire (superposition de la sortie en direct)
      * @param {number} radiusM @param {boolean} allowStats autoriser le calcul des % (coûteux la première fois) ; sinon seulement s'ils sont déjà prêts
@@ -173,7 +181,7 @@ export function setupCompassUi(ctx) {
     function search(pos, extra, radiusM, allowStats) {
       try {
         const model = ctx.getModel();
-        if (!model) return { ok: false, error: 'Les données de zones se chargent encore : réessaie dans un instant.', data: null };
+        if (!model) return { ok: false, pending: true, error: 'Les données de zones se chargent encore : réessaie dans un instant.', data: null };
         const t0 = performance.now();
         const explored = extra ? [model.planes.explored, extra] : [model.planes.explored];
         const r = unexploredPatches(model.grid, model.accessible, explored, pos, radiusM, { minCells: C.minCells, maxPatches: C.maxPatches });
@@ -329,7 +337,7 @@ export function setupCompassUi(ctx) {
      */
     function run(src, kind, focus = true) {
       const res = search(src, null, prefs.radiusM, true);
-      if (!res.ok) console.error('compass-ui | recherche | %s', res.error);
+      if (!res.ok) logSearchRefusal('recherche', res);
       // Zone la plus proche d'abord (le résultat est trié par distance au point de départ).
       if (res.ok) res.data.items.sort((a, b) => toward(src, a.lat, a.lon).distM - toward(src, b.lat, b.lon).distM);
       session = { src: { lat: src.lat, lon: src.lon, kind }, res, idx: 0 };

@@ -114,3 +114,40 @@ export function driftTarget(c, list) {
     return { ok: false, error: 'driftTarget : ' + (e instanceof Error ? e.message : String(e)), data: null };
   }
 }
+
+/**
+ * Boîtes de recentrage temporaires autour des itinéraires AFFICHÉS : la carte peut alors aller sur un tracé hors de tout territoire
+ * installé. Marge : au moins celle d'un DOM, et la demi-étendue du tracé (le centre de la carte est décalé sous la feuille du bas).
+ * @param {number[][]} exts emprises [ouest, sud, est, nord] ; une emprise invalide est ignorée
+ * @returns {Territory[]}
+ */
+export function routeBoxes(exts) {
+  try {
+    return (Array.isArray(exts) ? exts : []).filter((x) => {
+      const ok = validBox(x);
+      if (!ok) console.error('territories | emprise d\'itinéraire invalide ignorée | ext=%s', JSON.stringify(x));
+      return ok;
+    }).map(([w, s, e, n]) => {
+      const m = Math.max(DOM_MARGIN_DEG, Math.max(e - w, n - s) / 2);
+      return { id: 'itineraire', name: 'Itinéraire', group: /** @type {'outre-mer'} */ ('outre-mer'), bbox: null,
+        box: /** @type {[number, number, number, number]} */ ([w - m, Math.max(-90, s - m), e + m, Math.min(90, n + m)]) };
+    });
+  } catch (e) { console.error('territories | routeBoxes impossible', e); return []; }
+}
+
+/**
+ * Région d'outre-mer NON installée où tombe le milieu d'une emprise (donc sans fond de carte), sinon null.
+ * @param {any} cat catalogue validé (ou null) @param {Territory[]|null|undefined} installed territoires utilisables
+ * @param {number[]} ext emprise [ouest, sud, est, nord]
+ * @returns {string|null} nom de la région
+ */
+export function missingRegionName(cat, installed, ext) {
+  try {
+    if (!cat || !Array.isArray(cat.regions)) return null;
+    if (!validBox(ext)) { console.error('territories | emprise d\'itinéraire invalide, région non cherchée | ext=%s', JSON.stringify(ext)); return null; }
+    const lng = (ext[0] + ext[2]) / 2, lat = (ext[1] + ext[3]) / 2, m = DOM_MARGIN_DEG;
+    const r = cat.regions.find((/** @type {any} */ x) => x && x.group === 'outre-mer' && validBox(x.bbox)
+      && lng >= x.bbox[0] - m && lng <= x.bbox[2] + m && lat >= x.bbox[1] - m && lat <= x.bbox[3] + m);
+    return r && !(installed || []).some((t) => t.id === r.id) ? String(r.name) : null;
+  } catch (e) { console.error('territories | missingRegionName impossible', e); return null; }
+}

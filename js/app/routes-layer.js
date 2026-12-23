@@ -37,12 +37,14 @@ export function buildRouteFeatures(data, result, routeId) {
 
 /**
  * @param {{map:any, getSnapshot:()=>any, getData:()=>Promise<any>}} ctx
- * @returns {{show:(f:{routeId:string|null})=>void, hide:()=>void, refresh:()=>void, stats:()=>{n:number, shown:boolean}}}
+ * @returns {{show:(f:{routeId:string|null})=>void, extents:()=>number[][], hide:()=>void, refresh:()=>void, stats:()=>{n:number, shown:boolean}}}
  */
 export function setupRoutesLayer(ctx) {
   const map = ctx.map;
   let ready = false, failed = false, shown = false, seq = 0, n = 0;
   /** @type {string|null} */ let routeId = null;
+  /** dernières données peintes, pour connaître l'emprise des tracés affichés */
+  /** @type {any} */ let last = null;
 
   /** Crée source et couches à la première demande. Une panne désactive la couche seule. */
   function ensure() {
@@ -84,6 +86,7 @@ export function setupRoutesLayer(ctx) {
       if (my !== seq || !shown) return; // une demande plus récente a pris le relais
       if (!r.ok) { console.error('routes-layer | données indisponibles | %s', r.error); return; }
       if (!ensure()) return;
+      last = r.data;
       setData(buildRouteFeatures(r.data, snap.result, routeId));
       setVisible(true);
     } catch (e) { console.error('routes-layer | tracé des itinéraires impossible', e); }
@@ -92,6 +95,13 @@ export function setupRoutesLayer(ctx) {
   return {
     /** Affiche tous les itinéraires, ou le seul ouvert en fiche. @param {{routeId:string|null}} f */
     show(f) { shown = true; routeId = f.routeId; void paint(); },
+    /** Emprises des tracés affichés (vide si la couche est masquée ou pas encore peinte). */
+    extents() {
+      try {
+        if (!shown || !last) return [];
+        return last.routes.filter((/** @type {any} */ r) => routeId === null || r.id === routeId).map((/** @type {any} */ r) => r.ext);
+      } catch (e) { console.error('routes-layer | emprises indisponibles', e); return []; }
+    },
     /** Retire les tracés. */
     hide() {
       shown = false; seq++;

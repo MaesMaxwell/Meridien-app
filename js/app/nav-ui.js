@@ -17,7 +17,6 @@ const PANEL_TAB = /** @type {const} */ ([
   ['import-panel', 'btn-sorties'],
   ['profile-panel', 'btn-profile'],
   ['data-panel', 'btn-profile'],
-  ['photos-panel', 'btn-profile'],
   ['regions-panel', 'btn-profile'],
   ['live-panel', 'btn-map'],
 ]);

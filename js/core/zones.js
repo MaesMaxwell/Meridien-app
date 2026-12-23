@@ -279,41 +279,61 @@ export function mergeZoneRasters(rasters) {
     }
     const nx = cx1 - cx0, ny = cy1 - cy0;
     if (!(nx >= 1 && ny >= 1) || ny > 0x3fffffff || cx1 >= 2 ** 32) return fail('mergeZoneRasters: dimensions invalides');
+    // Écriture dans des tableaux typés dimensionnés au pire cas, sans objet ni tri par ligne : ce code tourne sur le fil principal
+    // avec des millions de plages (toutes les régions installées). Chaque plage d'entrée produit au plus 2 plages (trou + zone).
+    let maxRuns = ny;
+    for (const r of rasters) maxRuns += 2 * r.rowOffset[r.ny];
     const rowOffset = new Uint32Array(ny + 1);
-    /** @type {number[]} */ const ends = [];
-    /** @type {number[]} */ const zs = [];
+    const ends = new Uint32Array(maxRuns);
+    const zs = new Uint16Array(maxRuns);
+    let n = 0; // nombre de plages écrites
+    const order = rasters.slice().sort((p, q) => p.cx0 - q.cx0);
+    // Prochaine plage de zone (hors « hors zone ») de chaque raster sur la ligne : indice k, fin de ligne, début a.
+    const at = new Int32Array(order.length), stop = new Int32Array(order.length), from = new Float64Array(order.length), act = new Int32Array(order.length);
+    const top = Int32Array.from(order, (r) => r.cy0), high = Int32Array.from(order, (r) => r.ny);
     for (let y = 0; y < ny; y++) {
-      rowOffset[y] = ends.length;
+      const first = n;
+      rowOffset[y] = first;
       const gy = cy0 + y;
-      /** @type {{a:number,b:number,z:number}[]} */
-      const segs = [];
-      for (const r of rasters) {
-        const ry = gy - r.cy0;
-        if (ry < 0 || ry >= r.ny) continue;
-        let x0 = r.cx0;
-        for (let k = r.rowOffset[ry]; k < r.rowOffset[ry + 1]; k++) {
-          const x1 = r.xEnd[k], z = r.zone[k];
-          if (z !== OUTSIDE) segs.push({ a: x0, b: x1, z });
-          x0 = x1;
-        }
+      let live = 0; // rasters ayant encore une plage de zone sur cette ligne (leurs indices : act[0..live-1])
+      for (let i = 0; i < order.length; i++) {
+        const ry = gy - top[i];
+        if (ry < 0 || ry >= high[i]) continue;
+        const r = order[i];
+        let k = r.rowOffset[ry], x0 = r.cx0;
+        const end = r.rowOffset[ry + 1];
+        while (k < end && r.zone[k] === OUTSIDE) x0 = r.xEnd[k++];
+        at[i] = k; stop[i] = end; from[i] = x0;
+        if (k < end) act[live++] = i;
       }
-      segs.sort((p, q) => p.a - q.a);
       let x = cx0;
       const push = (/** @type {number} */ end, /** @type {number} */ z) => {
         if (end <= x) return;
-        if (ends.length > rowOffset[y] && zs[zs.length - 1] === z) ends[ends.length - 1] = end; // même zone que la plage précédente : on l'étend
-        else { ends.push(end); zs.push(z); }
+        if (n > first && zs[n - 1] === z) ends[n - 1] = end; // même zone que la plage précédente : on l'étend
+        else { ends[n] = end; zs[n] = z; n++; }
         x = end;
       };
-      for (const s of segs) {
-        if (s.a < x) return fail(`mergeZoneRasters: rasters qui se chevauchent à la ligne globale ${gy} (colonne ${s.a})`);
-        push(s.a, OUTSIDE); // trou avant la plage
-        push(s.b, s.z);
+      while (live > 0) {
+        // Fusion des listes déjà triées : la plage qui commence le plus à gauche passe la première.
+        let q = 0;
+        for (let i = 1; i < live; i++) if (from[act[i]] < from[act[q]]) q = i;
+        const j = act[q];
+        const r = order[j];
+        let k = at[j];
+        const a = from[j], b = r.xEnd[k], z = r.zone[k];
+        if (a < x) return fail(`mergeZoneRasters: rasters qui se chevauchent à la ligne globale ${gy} (colonne ${a})`);
+        push(a, OUTSIDE); // trou avant la plage
+        push(b, z);
+        let x0 = b;
+        k++;
+        while (k < stop[j] && r.zone[k] === OUTSIDE) x0 = r.xEnd[k++];
+        at[j] = k; from[j] = x0;
+        if (k >= stop[j]) act[q] = act[--live];
       }
       push(cx1, OUTSIDE);
     }
-    rowOffset[ny] = ends.length;
-    return { ok: true, error: null, data: { nx, ny, cx0, cy0, rowOffset, xEnd: Uint32Array.from(ends), zone: Uint16Array.from(zs) } };
+    rowOffset[ny] = n;
+    return { ok: true, error: null, data: { nx, ny, cx0, cy0, rowOffset, xEnd: ends.slice(0, n), zone: zs.slice(0, n) } };
   } catch (e) {
     return fail('mergeZoneRasters: ' + msg(e));
   }

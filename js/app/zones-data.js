@@ -222,7 +222,7 @@ export async function loadPack(pack, ctx) {
     if (zbb.length < 4 || String.fromCharCode(zbb[0], zbb[1], zbb[2], zbb[3]) !== 'MZR2') return bad(`paquet ${pack.id} : zones.bin au format MZR2 attendu`);
     const rr = loadZoneRaster(zbb);
     if (!rr.ok) return bad(`paquet ${pack.id} : ${rr.error}`);
-    const un = gunzip(/** @type {Uint8Array} */ (ac.data));
+    const un = await inflate(/** @type {Uint8Array} */ (ac.data));
     if (!un.ok) return bad(`paquet ${pack.id} : accessible.bin.gz : ${un.error}`);
     const bl = decodeBlocks(un.data);
     if (!bl.ok) return bad(`paquet ${pack.id} : accessible.bin.gz : ${bl.error}`);
@@ -235,15 +235,64 @@ export async function loadPack(pack, ctx) {
   }
 }
 
+/** Nombre de paquets lus en même temps (au-delà, la mémoire d'un iPhone souffre sans gain). */
+const PACK_PARALLEL = 4;
+
+/**
+ * Décompresse un flux gzip avec le décompresseur natif du navigateur (bien plus rapide que le décompresseur JavaScript du cœur sur les
+ * ~50 Mo de cellules accessibles). Absent ou en échec (données abîmées) : repli sur `gunzip` du cœur, qui donne le message précis.
+ * @param {Uint8Array} bytes
+ * @returns {Promise<ReturnType<typeof gunzip>>}
+ */
+async function inflate(bytes) {
+  try {
+    if (typeof DecompressionStream === 'function') {
+      const stream = new Blob([/** @type {any} */ (bytes)]).stream().pipeThrough(new DecompressionStream('gzip'));
+      return { ok: true, error: null, data: new Uint8Array(await new Response(stream).arrayBuffer()) };
+    }
+  } catch (e) { console.error('zones-data | décompression native en échec, repli | %s', msg(e)); }
+  return gunzip(bytes);
+}
+
+/**
+ * Lit les paquets dont la plage de numéros est connue d'avance (`zoneBase` du catalogue), plusieurs à la fois. Chaque résultat est
+ * celui de `loadPack` (jamais d'exception : un paquet défaillant n'affecte pas les autres). `onDone` est appelé après chaque paquet.
+ * @param {{id:string,dir:string,zoneBase?:number,version?:number}[]} list
+ * @param {import('../core/world.js').AnyGrid} grid
+ * @param {()=>void} onDone
+ * @returns {Promise<Map<any, Awaited<ReturnType<typeof loadPack>>>>}
+ */
+async function prefetchPacks(list, grid, onDone) {
+  /** @type {Map<any, Awaited<ReturnType<typeof loadPack>>>} */
+  const out = new Map();
+  let next = 0;
+  const worker = async () => {
+    while (next < list.length) {
+      const pk = list[next++];
+      if (!Number.isInteger(pk.zoneBase)) continue; // plage inconnue : lu plus tard, à la suite des précédents
+      out.set(pk, await loadPack(pk, { zoneBase: /** @type {number} */ (pk.zoneBase), grid }));
+      onDone();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(PACK_PARALLEL, list.length) }, worker));
+  return out;
+}
+
 /**
  * Charge et valide les données de zones. Un fichier manquant ou incohérent => échec franc (message précis).
  * Les paquets régionaux (PACKS) sont ajoutés ensuite ; leur échec n'est jamais fatal (`model.packErrors`).
- * @param {{grid:import('../core/world.js').AnyGrid, cfg:import('../core/config.js').Config, planes:Planes, packs?:{id:string,dir:string,zoneBase?:number,version?:number}[]}} o
+ * @param {{grid:import('../core/world.js').AnyGrid, cfg:import('../core/config.js').Config, planes:Planes, packs?:{id:string,dir:string,zoneBase?:number,version?:number}[], onProgress?:(done:number,total:number)=>void}} o
+ *   `onProgress` : appelé après chaque paquet lu (IDF comprise : total = paquets + 1) ; ses erreurs sont contenues.
  * @returns {Promise<{ok:true,error:null,data:ZonesModel}|{ok:false,error:string,data:null}>}
  */
 export async function loadZonesData(o) {
   try {
     const { grid, cfg, planes } = o;
+    const T = { base: 0, paquets: 0, fusion: 0, cellules: 0 };
+    let t0 = performance.now();
+    const list = o.packs ?? PACKS;
+    let done = 0;
+    const tick = () => { try { done++; if (o.onProgress) o.onProgress(Math.min(done, list.length + 1), list.length + 1); } catch (e) { console.error('zones-data | progression non signalée', e); } };
     const [zj, zb, ac, pj, aj] = await Promise.all([loadJson('data/zones.json'), loadFile('data/zones.bin'), loadFile('data/accessible.bin.gz'), loadJson('data/poi.json'), loadJson('data/areas.json')]);
     if (!zj.ok) return bad(zj.error);
     if (!pj.ok) return bad(pj.error);
@@ -258,7 +307,7 @@ export async function loadZonesData(o) {
     const rr = loadZoneRaster(/** @type {Uint8Array} */ (zb.data));
     if (!rr.ok) return bad(rr.error);
     let raster = rr.data;
-    const un = gunzip(/** @type {Uint8Array} */ (ac.data));
+    const un = await inflate(/** @type {Uint8Array} */ (ac.data));
     if (!un.ok) return bad('data/accessible.bin.gz : ' + un.error);
     /** @type {{ok:true,error:null,data:Plane}|{ok:false,error:string,data:null}} */
     let pl;
@@ -276,39 +325,72 @@ export async function loadZonesData(o) {
       /** @type {{key:number,bits:Uint8Array}[]} */
       let chunks = bl.data;
       // Paquets régionaux : zones, hiérarchie, lieux, raster et cellules accessibles ajoutés à ceux de l'IDF (échec non fatal).
-      /** @type {{id:string,error:string}[]} */
-      const packErrors = [];
-      /** @type {string[]} */
-      const packIds = [];
-      /** @type {string[]} départements portés par les paquets chargés (manifest.depts) : la carte en déduit la source de tuiles des communes */
-      const packDepts = [];
-      /** @type {Record<string,string[]>} départements de chaque morceau chargé (R4c : la carte attache les communes à la source de SON morceau) */
-      const deptsByPiece = {};
-      let allAreas = Array.isArray(aj.data) ? aj.data : null;
-      let allPois = pj.data;
-      let allZones = zones;
-      /** @type {any[][]} areas.json de chaque morceau chargé, dans l'ordre des plages (racines R fusionnées après la boucle) */
-      const packAreas = [];
-      for (const pk of (o.packs ?? PACKS)) {
-        // Plage du registre : `zoneBase` du catalogue = début de plage du morceau. Les numéros entre la fin des zones déjà chargées et ce début
-        // appartiennent à des morceaux non installés (ou à la réserve inutilisée) : zones fantômes `{i, absent:true, accessible:0}` (R4a), hors
-        // hiérarchie. Elles ne sont ajoutées qu'APRÈS validation du morceau (un morceau refusé ne laisse aucun fantôme de queue : IDF seule = 1286).
-        // Sans `zoneBase` (appel historique) ou plage déjà dépassée : pas de fantôme, loadPack tranche (numérotation incompatible).
-        const start = Number.isInteger(pk.zoneBase) && /** @type {number} */ (pk.zoneBase) > allZones.length ? /** @type {number} */ (pk.zoneBase) : allZones.length;
-        const pr = await loadPack(pk, { zoneBase: start, grid });
-        if (!pr.ok) { console.error('zones-data | paquet ignoré | id=%s error=%s', pk.id, pr.error); packErrors.push({ id: pk.id, error: pr.error }); continue; }
-        const m = mergeZoneRasters([raster, pr.data.raster]);
-        if (!m.ok) { console.error('zones-data | paquet ignoré (fusion des rasters) | id=%s error=%s', pk.id, m.error); packErrors.push({ id: pk.id, error: m.error }); continue; }
-        raster = m.data;
-        const ghosts = ghostZones(allZones.length, start);
-        allZones = allZones.concat(ghosts, pr.data.zones);
-        allPois = allPois.concat(pr.data.pois);
-        chunks = chunks.concat(pr.data.chunks);
-        packAreas.push(pr.data.areas);
-        packIds.push(pk.id);
-        if (Array.isArray(pr.data.manifest.depts)) deptsByPiece[pk.id] = pr.data.manifest.depts.filter((/** @type {unknown} */ d) => typeof d === 'string');
-        if (Array.isArray(pr.data.manifest.depts)) for (const d of pr.data.manifest.depts) if (typeof d === 'string' && !packDepts.includes(d)) packDepts.push(d);
-      }
+      tick();
+      T.base = performance.now() - t0; t0 = performance.now();
+      const read = await prefetchPacks(list, grid, tick);
+      T.paquets = performance.now() - t0;
+      const baseRaster = raster, baseChunks = chunks;
+      /**
+       * Assemble les paquets lus, dans l'ordre des plages. Par défaut les rasters sont fusionnés EN UNE FOIS à la fin (rapide) ; si
+       * cette fusion échoue (rasters qui se chevauchent), on recommence en fusionnant paquet par paquet pour écarter le seul fautif.
+       * @param {boolean} oneByOne
+       */
+      const assemble = async (oneByOne) => {
+        /** @type {{id:string,error:string}[]} */
+        const packErrors = [];
+        /** @type {string[]} */
+        const packIds = [];
+        /** @type {string[]} départements portés par les paquets chargés (manifest.depts) : la carte en déduit la source de tuiles des communes */
+        const packDepts = [];
+        /** @type {Record<string,string[]>} départements de chaque morceau chargé (R4c : la carte attache les communes à la source de SON morceau) */
+        const deptsByPiece = {};
+        /** @type {ZoneRaster[]} */ const rasters = [baseRaster];
+        let merged = baseRaster;
+        let allChunks = baseChunks;
+        let allAreas = Array.isArray(aj.data) ? aj.data : null;
+        let allPois = pj.data;
+        let allZones = zones;
+        /** @type {any[][]} areas.json de chaque morceau chargé, dans l'ordre des plages (racines R fusionnées après la boucle) */
+        const packAreas = [];
+        for (const pk of list) {
+          // Plage du registre : `zoneBase` du catalogue = début de plage du morceau. Les numéros entre la fin des zones déjà chargées et ce début
+          // appartiennent à des morceaux non installés (ou à la réserve inutilisée) : zones fantômes `{i, absent:true, accessible:0}` (R4a), hors
+          // hiérarchie. Elles ne sont ajoutées qu'APRÈS validation du morceau (un morceau refusé ne laisse aucun fantôme de queue : IDF seule = 1286).
+          // Sans `zoneBase` (appel historique) ou plage déjà dépassée : pas de fantôme, loadPack tranche (numérotation incompatible).
+          const start = Number.isInteger(pk.zoneBase) && /** @type {number} */ (pk.zoneBase) > allZones.length ? /** @type {number} */ (pk.zoneBase) : allZones.length;
+          const early = start === pk.zoneBase ? read.get(pk) : undefined;
+          const pr = early ?? await loadPack(pk, { zoneBase: start, grid });
+          if (!early && !read.has(pk)) tick();
+          if (!pr.ok) { console.error('zones-data | paquet ignoré | id=%s error=%s', pk.id, pr.error); packErrors.push({ id: pk.id, error: pr.error }); continue; }
+          if (oneByOne) {
+            const m = mergeZoneRasters([merged, pr.data.raster]);
+            if (!m.ok) { console.error('zones-data | paquet ignoré (fusion des rasters) | id=%s error=%s', pk.id, m.error); packErrors.push({ id: pk.id, error: m.error }); continue; }
+            merged = m.data;
+          } else rasters.push(pr.data.raster);
+          const ghosts = ghostZones(allZones.length, start);
+          allZones = allZones.concat(ghosts, pr.data.zones);
+          allPois = allPois.concat(pr.data.pois);
+          allChunks = allChunks.concat(pr.data.chunks);
+          packAreas.push(pr.data.areas);
+          packIds.push(pk.id);
+          if (Array.isArray(pr.data.manifest.depts)) deptsByPiece[pk.id] = pr.data.manifest.depts.filter((/** @type {unknown} */ d) => typeof d === 'string');
+          if (Array.isArray(pr.data.manifest.depts)) for (const d of pr.data.manifest.depts) if (typeof d === 'string' && !packDepts.includes(d)) packDepts.push(d);
+        }
+        if (!oneByOne) {
+          const t = performance.now();
+          const m = mergeZoneRasters(rasters);
+          T.fusion = performance.now() - t;
+          if (!m.ok) { console.error('zones-data | fusion d\'ensemble refusée, reprise paquet par paquet | %s', m.error); return null; }
+          merged = m.data;
+        }
+        return { packErrors, packIds, packDepts, deptsByPiece, merged, allChunks, allAreas, allPois, allZones, packAreas };
+      };
+      const res = (await assemble(false)) ?? /** @type {NonNullable<Awaited<ReturnType<typeof assemble>>>} */ (await assemble(true));
+      const { packErrors, packIds, packDepts, deptsByPiece, allZones, packAreas } = res;
+      let { allAreas } = res;
+      const allPois = res.allPois;
+      raster = res.merged;
+      chunks = res.allChunks;
       if (allAreas && packAreas.length > 0) {
         // Racine R unique par région (R84 portée par plusieurs morceaux) reconstruite à partir des seuls morceaux présents.
         const ar = assembleAreas(allAreas, packAreas);
@@ -319,7 +401,9 @@ export async function loadZonesData(o) {
       if (allAreas) aj.data = allAreas;
       packInfo = { ids: packIds, errors: packErrors, depts: packDepts };
       pieceDepts = deptsByPiece;
+      t0 = performance.now();
       pl = planeFromChunks(grid, chunks);
+      T.cellules = performance.now() - t0;
     } else {
       // Grille locale (config.grid.kind = 'local') : raster MZR1 aux dimensions de la grille, plan accessible dense en ligne-majeur.
       const lg = /** @type {import('../core/grid.js').Grid} */ (grid);
@@ -336,6 +420,7 @@ export async function loadZonesData(o) {
       const lt = loadAreas(aj.data, zones);
       if (lt.ok) tree = lt.data; else console.error('zones-data | hiérarchie invalide (liste plate) | %s', lt.error);
     }
+    console.info('perf | zones | paquets=%s %s', String(list.length), Object.entries(T).map(([k, v]) => `${k}=${Math.round(v)}ms`).join(' '));
     return { ok: true, error: null, data: new ZonesModel({ grid, cfg, planes, zones, raster, accessible: pl.data, pois: pj.data, tree, packs: packInfo, pieceDepts }) };
   } catch (e) {
     console.error('zones-data | chargement impossible', e);

@@ -30,6 +30,7 @@ import { createZoneChip } from './zone-chip.js';
 import { setupPoiLayer } from './poi-layer.js';
 import { setupPoiUi } from './poi-ui.js';
 import { setupLiveUi } from './live-ui.js';
+import { setupFollowRoute } from './follow-route.js';
 import { setupCompassUi } from './compass-ui.js';
 import { hintRange, flairRangeM } from '../core/halo.js';
 import { getHintSeen, setHintSeen } from './halo-service.js';
@@ -42,7 +43,7 @@ import { runBandsMigration, isBandsMigration } from './migration-flow.js';
 import { setupDataUi, applyStoredVehicleSettings } from './data-ui.js';
 import { setupOffline, applyUpdate } from './offline.js';
 import { setupMasteryView } from './mastery-view.js';
-import { createProgressService } from './progress-service.js';
+import { createProgressService, dataSignatures } from './progress-service.js';
 import { createDomainsService } from './domains-service.js';
 import { createDomainsState } from './domains-state.js';
 import { setupDomainsLayer } from './domains-layer.js';
@@ -54,10 +55,9 @@ import { setupNav } from './nav-ui.js';
 import { setupRecenter } from './recenter-ui.js';
 import { setupWelcome } from './welcome-ui.js';
 import { setupAttribution } from './attribution-ui.js';
-import { setupPhotoCheckUi } from './photo-check-ui.js';
 import { setupRegionsUi } from './regions-ui.js';
 import { setupMajRappel } from './maj-rappel.js';
-import { buildTerritories, driftTarget } from '../core/territories.js';
+import { buildTerritories, driftTarget, missingRegionName, routeBoxes } from '../core/territories.js';
 import { setupTerritories } from './territory-ui.js';
 import { createPackStore } from './pack-store.js';
 import { createSouvenirState } from './souvenir-state.js';
@@ -73,6 +73,8 @@ const START_CENTER = /** @type {[number, number]} */ ([2.3522, 48.8566]);
 const START_ZOOM = 11;
 /** Plafond de sécurité de l'écran de chargement (ms) : au-delà il se ferme et l'appli reste utilisable (plan A1 : 20 s). */
 const LOADING_MAX_MS = 20000;
+/** Au-delà de ce délai depuis l'ouverture, dès que la carte est utilisable, l'écran se ferme ; les zones finissent derrière (indicateur). */
+const LOADING_SOFT_MS = 5000;
 /**
  * Retour terrain (iPhone, 2026-12-14) : l'ancien `maxBounds` (IDF + Alpes) agissait comme un mur dur (le geste se bloquait près des
  * bords) et `minZoom` 8 empêchait de prendre du recul. Il n'y a plus de mur : on peut glisser et dézoomer librement (zoom 4 = toute la
@@ -123,11 +125,26 @@ let loadingUi = null;
  * @param {string} id @param {number} [fraction] avancement de l'étape (0 à 1) @param {string} [detail] phrase complète sous la barre
  */
 function setLoading(id, fraction, detail) {
+  // Durée de chaque étape du démarrage, au journal (mesure sur l'appareil).
+  if (id !== perfStep.id) {
+    const now = performance.now();
+    if (perfStep.id) console.info('perf | étape=%s durée=%sms fin=%sms', perfStep.id, String(Math.round(now - perfStep.t)), String(Math.round(now)));
+    perfStep.id = id; perfStep.t = now;
+  }
   try { if (loadingUi) loadingUi.report(id, fraction, detail); } catch (e) { console.error('main | écran de chargement : étape non signalée', e); }
+}
+
+/** Étape de démarrage en cours (mesure). */
+const perfStep = { id: '', t: 0 };
+
+/** Indicateur discret « zones en cours » (visible une fois l'écran de chargement fermé). @param {string} text vide : masqué */
+function setPending(text) {
+  try { const el = $('zones-pending'); el.textContent = text; el.hidden = !text; } catch (e) { console.error('main | indicateur des zones non mis à jour', e); }
 }
 
 /** Ferme l'écran de chargement (idempotent), ou le masque directement s'il n'a pas pu être créé. @param {string} reason */
 function closeLoading(reason) {
+  console.info('perf | écran fermé à %sms | %s', String(Math.round(performance.now())), reason);
   try { if (loadingUi) loadingUi.finish(reason); else $('loading').hidden = true; } catch (e) { console.error('main | écran de chargement non fermé', e); }
 }
 
@@ -249,6 +266,7 @@ async function start() {
     }
   } catch (e) { console.error('main | catalogue des régions : erreur inattendue, Île-de-France seule', e); packList = []; }
   app.packList = packList;
+  app.installedPieces = installedPieces;
   // Territoires de la carte (R10b) : métropole + régions d'outre-mer INSTALLÉES (emprise lue dans le catalogue). Fixés au démarrage, comme les
   // morceaux : une région installée ensuite apparaît après rechargement. Un catalogue sans emprise ne bloque rien (région non proposée, loguée).
   try {
@@ -338,7 +356,9 @@ async function start() {
   map.on('moveend', () => {
     try {
       const terr = Array.isArray(app.territories) && app.territories.length ? app.territories : (METRO_ONLY.ok ? METRO_ONLY.data.list : []);
-      const r = driftTarget(map.getCenter(), terr);
+      // Itinéraires affichés : leur emprise est permise aussi, même sans la région installée (ex. Soufrière sans Guadeloupe).
+      const shownRoutes = [...(app.routesLayer ? app.routesLayer.extents() : []), ...(app.followRoute ? app.followRoute.extents() : [])];
+      const r = driftTarget(map.getCenter(), shownRoutes.length ? terr.concat(routeBoxes(shownRoutes)) : terr);
       if (!r.ok) { console.error('main | recentrage doux : calcul impossible | %s', r.error); return; }
       if (r.data.moved) map.easeTo({ center: [r.data.lng, r.data.lat], duration: 700 });
     } catch (e) { console.error('main | recentrage doux impossible', e); }
@@ -493,6 +513,7 @@ async function start() {
       onChange: (s) => {
         try { if (app.zonesView && app.zonesView.routesChanged) app.zonesView.routesChanged(s); } catch (e) { console.error('main | vue des itinéraires non mise à jour', e); }
         try { if (app.routesLayer) app.routesLayer.refresh(); } catch (e) { console.error('main | carte des itinéraires non mise à jour', e); }
+        try { if (app.followRoute) void app.followRoute.refresh(); } catch (e) { console.error('main | itinéraire à suivre non mis à jour', e); }
       },
     });
   } catch (e) { console.error('main | itinéraires indisponibles', e); }
@@ -515,6 +536,7 @@ async function start() {
       onDomainsFocus: (f) => { try { if (app.domainsLayer) { if (f.off) app.domainsLayer.hide(); else app.domainsLayer.show(f); } } catch (e) { console.error('main | carte des domaines indisponible', e); } },
       getRoutes: () => app.routes || null, // bascule « Itinéraires » ; absente tant qu'aucun itinéraire n'est publié
       portionDoneRatio: cfg.routes.portionDoneRatio,
+      missingRegion: (ext) => missingRegionName(app.catalog, app.territories, ext),
       onRoutesFocus: (f) => { try { if (app.routesLayer) { if (f.off) app.routesLayer.hide(); else app.routesLayer.show(f); } } catch (e) { console.error('main | carte des itinéraires indisponible', e); } },
       getMasteryInfo: (z) => (app.progress ? app.progress.masteryInfo(z) : null),
       poiHit: (pt) => { try { return !!(app.poiLayer && app.poiLayer.hitTest(pt)); } catch (e) { console.error('main | toucher de lieu impossible', e); return false; } },
@@ -549,6 +571,11 @@ async function start() {
   } catch (e) { console.error('main | boussole d\'exploration indisponible', e); }
 
   // 7. Sortie en direct (GPS) ; une éventuelle sortie interrompue est proposée à la reprise.
+  // Itinéraire à suivre pendant le direct : facultatif, son échec n'empêche jamais de lancer une sortie.
+  try {
+    const fr = setupFollowRoute({ map, cfg, getRoutes: () => app.routes || null });
+    if (fr.ok) app.followRoute = fr.data; else console.error('main | suivi d\'itinéraire indisponible | %s', fr.error);
+  } catch (e) { console.error('main | suivi d\'itinéraire indisponible', e); }
   try {
     app.liveUi = setupLiveUi({
       cfg, grid, map, planes, demo: !!app.demo,
@@ -558,6 +585,7 @@ async function start() {
       getPoiLayer: () => app.poiLayer || null,
       getHintRangeM: () => hintRange(app.playerLevel || 0, cfg).hintM, // bonus de repérage : portée des « ? » et de l'annonce en direct
       getCompass: () => app.compass || null,    // boussole d'exploration en direct (Lot 3 C, G0)
+      getFollowRoute: () => app.followRoute || null,
       onOpen: () => closePanels('live'),
       onFix: () => { try { if (app.zoneChip) app.zoneChip.refresh(); } catch (e) { console.error('main | puce de zone non rafraîchie (position)', e); } }, // une mise à jour par point GPS (apaisée par la puce)
       onSaved: async () => { await refreshStatus(); planesChanged(); },
@@ -618,12 +646,6 @@ async function start() {
     });
   } catch (e) { console.error('main | panneau données indisponible', e); }
 
-  // 8c. « Vérifier mes photos » (souvenirs, étape 0) : lecture seule, n'enregistre rien, ne dépend ni de la base ni des plans.
-  //     Si le module ne démarre pas, le bouton est masqué plutôt que de rester sans effet.
-  try {
-    app.photoCheck = setupPhotoCheckUi({ onOpen: () => closePanels('photos') });
-  } catch (e) { console.error('main | vérification des photos indisponible', e); try { $('btn-photos').hidden = true; } catch (e2) { console.warn('main | masquage bouton photos impossible (absent) | ' + (e2 instanceof Error ? e2.message : String(e2))); } }
-
   // 8d. Écran « Régions » (lot R1d) : lecture du registre local seulement à l'ouverture ; aucun téléchargement sans toucher sur un bouton.
   //     Si le module ne démarre pas, le bouton est masqué plutôt que de rester sans effet.
   try {
@@ -656,6 +678,9 @@ async function start() {
 
   // 11. Itinéraires : premier passage différé, après celui des domaines.
   try { if (app.routes) app.routes.schedule(3500); } catch (e) { console.error('main | premier calcul des itinéraires non planifié', e); }
+
+  // 12. Carte, brouillard et boutons sont en place : l'écran n'attend plus les zones au-delà de LOADING_SOFT_MS.
+  setTimeout(() => closeLoading('carte utilisable'), Math.max(0, LOADING_SOFT_MS - performance.now()));
 
   if (DEBUG) setupDebug();
 }
@@ -826,9 +851,20 @@ async function remindPhotos() {
  * @param {{explored:any, glimpse:any}} planes
  */
 async function loadZones(grid, cfg, planes) {
-  setLoading('zones', 0, `Chargement des zones (${(app.packList || []).length + 1} régions)…`);
+  setLoading('zones', 0);
+  setPending('Zones en cours de chargement…');
   try {
-    const r = await loadZonesData({ grid, cfg, planes, packs: app.packList || [] });
+    const r = await loadZonesData({ grid, cfg, planes, packs: app.packList || [], onProgress: (done, total) => {
+      // La lecture des paquets occupe l'essentiel de l'étape ; le reste est l'assemblage.
+      setLoading('zones', (done / total) * 0.85, done < total ? `Chargement des zones… ${done} / ${total} paquets` : 'Assemblage des zones…');
+      setPending(done < total ? `Zones en cours… ${done} / ${total}` : 'Assemblage des zones…');
+    } });
+    if (r.ok) {
+      // Empreintes pour le cache du niveau : lues des fichiers publiés ; en cas d'échec le service les recalcule.
+      const sg = await dataSignatures(app.catalog, app.installedPieces, r.data.packs.ids);
+      if (sg.ok) /** @type {any} */ (r.data).signatures = sg.data;
+      else console.warn('main | empreintes publiées ignorées, le niveau les recalculera | %s', sg.error);
+    }
     if (r.ok) { app.zones = r.data; try { resetPieceDepts(); const dp = r.data.pieceDepts || {}; for (const id of r.data.packs.ids) if ((app.mapLoaded || []).includes(id) && !setPieceDepts(id, dp[id])) console.error('main | départements du morceau %s non enregistrés', id); } catch (e) { console.error('main | départements des morceaux non enregistrés', e); } try { r.data.setHintRadiusM(hintRange(app.playerLevel || 0, cfg).hintM); } catch (e) { console.error('main | portée des « ? » initiale', e); } } else { app.zonesError = 'Données de zones indisponibles : ' + r.error; console.error('main | %s', app.zonesError); }
   } catch (e) {
     app.zonesError = 'Données de zones indisponibles : ' + (e instanceof Error ? e.message : String(e));
@@ -847,8 +883,9 @@ async function loadZones(grid, cfg, planes) {
   // Niveau : lecture du cache puis rejeu si la clé a changé (réglages XP, grille, poi.json, sorties, modes corrigés).
   // L'écran de chargement se ferme au premier niveau affiché (onResult, voir 5b) ; filet : fin du démarrage de la progression ou erreur.
   try {
-    if (app.progress && app.zones && app.store) { setLoading('level', 0); await app.progress.start(); }
+    if (app.progress && app.zones && app.store) { setLoading('level', 0); setPending('Calcul de ton niveau…'); await app.progress.start(); }
   } catch (e) { console.error('main | progression non démarrée', e); }
+  setPending('');
   closeLoading('démarrage terminé');
 }
 
@@ -911,7 +948,6 @@ function closePanels(except) {
   try { if (except !== 'import' && app.importUi) app.importUi.close(); } catch (e) { console.error('main | fermeture du panneau d import', e); }
   try { if (except !== 'zones' && app.zonesView && app.zonesView.isOpen()) app.zonesView.close(); } catch (e) { console.error('main | fermeture de la vue zones', e); }
   try { if (except !== 'live' && app.liveUi) app.liveUi.close(); } catch (e) { console.error('main | fermeture du panneau direct', e); }
-  try { if (except !== 'photos' && app.photoCheck) app.photoCheck.close(); } catch (e) { console.error('main | fermeture de la vérification des photos', e); }
   try { if (except !== 'regions' && app.regionsUi) app.regionsUi.close(); } catch (e) { console.error('main | fermeture de l\'écran régions', e); }
   try { if (except !== 'data' && app.dataUi) app.dataUi.close(); } catch (e) { console.error('main | fermeture du panneau données', e); }
   try { if (except !== 'profile' && app.progress) { app.progress.close(); app.progress.closeReveal(); } } catch (e) { console.error('main | fermeture du profil', e); }

@@ -23,6 +23,10 @@
  * la déclaration manuelle n'existe qu'après coup, sur une sortie enregistrée) et la logique existante ne distingue que « à pied / vélo »
  * (exploré) de « véhicule » (aperçu seulement) : marche, course et vélo ne sont pas différenciés. Récompense d'un lieu découvert : voir showReward.
  *
+ * Itinéraire à suivre (follow-route.js, facultatif) : à l'arrivée sur le tracé, bannière et bip, quels que soient la vitesse, le mode
+ * véhicule et le réglage des annonces de lieux (on suit un itinéraire aussi à vélo). Pas de notification système : le GPS s'arrête dès que
+ * la page n'est plus affichée.
+ *
  * Aucune exception ne sort de ce module : erreurs loguées, message affiché, l'appli continue.
  */
 import { LiveRecorder } from './live-recorder.js';
@@ -47,6 +51,7 @@ import { poiReason } from './poi-reason.js';
  * @property {()=>({setLiveItems:(l:any)=>void}|null)} [getPoiLayer]  couche de lieux de la carte
  * @property {()=>number} [getHintRangeM]  bonus de repérage : portée (m) des « ? » et de l'approche, selon le niveau (absent : base)
  * @property {()=>void} [onFix]  appelé après chaque position acceptée (P2-2 : la puce de zone relit la position) ; erreurs contenues
+ * @property {()=>({refresh:()=>Promise<void>, selected:()=>boolean, onFix:(lat:number,lon:number,t:number)=>{enter:boolean, name:string}, clear:()=>void}|null)} [getFollowRoute]  itinéraire à suivre ; absent ou null : pas de suivi
  * @property {()=>({liveTick:(pos:{lat:number,lon:number}, o:{overlay?:any, hide?:boolean})=>void, liveStop:()=>void}|null)} [getCompass]  boussole d'exploration (Lot 3 C, G0) ; absente ou null : pas de boussole en direct
  */
 
@@ -103,6 +108,7 @@ export function setupLiveUi(ctx) {
   /** @type {SpeedTracker} */ let speed = new SpeedTracker();
   /** @type {Announcer} */ let announcer = new Announcer(ctx.cfg.live);
   let lastPoiCheck = 0, poiCheckEveryMs = 1000;
+  /** Modèle de zones dont l'indexation a échoué : pas de nouvel essai (ni de log) à chaque position. @type {any} */ let liveModelRefused = null;
   /** Horodatage (s) de la dernière position acceptée : même horloge que SpeedTracker (celle du GPS). */
   let lastFixT = 0;
   /** Mesures de coût du contrôle des lieux (?debug=1) : nombre, total et maximum en ms. */
@@ -295,6 +301,7 @@ export function setupLiveUi(ctx) {
         speed.push(lastFixT, c.latitude, c.longitude, ctx.cfg.live.slowKmh); // vitesse lissée : annonces et pastille
         if (gpsMsgShown) { gpsMsgShown = false; say('Enregistrement en cours. Gardez l\'application ouverte et l\'écran allumé.'); }
         scheduleUpdate();
+        followFix(c.latitude, c.longitude, lastFixT);
         try { if (ctx.onFix) ctx.onFix(); } catch (e) { console.error('live-ui | rappel de position (onFix)', e); }
         if (followEl.checked) {
           try { map.easeTo({ center: [c.longitude, c.latitude], duration: 400, zoom: Math.max(map.getZoom(), 15.5) }); } catch (e) { console.error('live-ui | suivi', e); }
@@ -366,22 +373,33 @@ export function setupLiveUi(ctx) {
   }
 
   // ---------------------------------------------------------------- lieux en direct (Lot 3 B)
-  /** Index des lieux non découverts, au démarrage ; sans modèle de zones, la fonction est simplement absente (log). */
+  /** Remet à zéro l'état des lieux au démarrage ; si les zones se chargent encore, l'index sera construit dès leur arrivée. */
   function initLivePoi() {
-    liveIdx = null; poiMap = null; foundLive.clear(); hintsLive.clear();
+    liveIdx = null; poiMap = null; liveModelRefused = null; foundLive.clear(); hintsLive.clear();
     speed = new SpeedTracker(); announcer = new Announcer(ctx.cfg.live); lastPoiCheck = 0;
     poiCost.n = 0; poiCost.totalMs = 0; poiCost.maxMs = 0;
     poiCheckEveryMs = economyEl.checked ? ctx.cfg.live.economyEveryS * 1000 : 1000;
+    attachLivePoi();
+    if (!liveIdx && !liveModelRefused) console.info('live-ui | lieux en direct en attente (données de zones pas chargées)');
+  }
+
+  /**
+   * Construit l'index des lieux non découverts dès que le modèle de zones existe. Sans effet si l'index est prêt ou le modèle absent.
+   * Seuls les lieux proches de la position COURANTE sont ensuite annoncés : ceux dépassés avant l'arrivée des zones sont jugés à l'arrêt.
+   */
+  function attachLivePoi() {
+    let model = null;
     try {
-      const model = ctx.getModel ? ctx.getModel() : null;
-      if (!model) { console.info('live-ui | lieux en direct indisponibles (données de zones pas chargées)'); return; }
+      if (liveIdx) return;
+      model = ctx.getModel ? ctx.getModel() : null;
+      if (!model || model === liveModelRefused) return;
       const po = model.getPoi();
-      if (!po.ok) { console.error('live-ui | lieux en direct indisponibles | %s', po.error); return; }
+      if (!po.ok) { liveModelRefused = model; console.error('live-ui | lieux en direct indisponibles | %s', po.error); return; }
       const ix = buildLivePoiIndex(model.pois, po.data.discovered);
-      if (!ix.ok) { console.error('live-ui | index des lieux impossible | %s', ix.error); return; }
-      liveIdx = ix.data;
-      poiMap = new Map(); for (const q of model.pois) poiMap.set(q.id, q);
-    } catch (e) { console.error('live-ui | initialisation des lieux en direct', e); liveIdx = null; }
+      if (!ix.ok) { liveModelRefused = model; console.error('live-ui | index des lieux impossible | %s', ix.error); return; }
+      const byId = new Map(); for (const q of model.pois) byId.set(q.id, q);
+      poiMap = byId; liveIdx = ix.data;
+    } catch (e) { liveModelRefused = model; console.error('live-ui | initialisation des lieux en direct', e); liveIdx = null; }
   }
 
   /** Pousse les éléments en direct vers la couche de lieux (null : retrait). */
@@ -396,7 +414,9 @@ export function setupLiveUi(ctx) {
   /** Une vérification des lieux autour de la position courante (coût mesuré ; trop lent => espacement automatique). */
   function runLiveCheck() {
     try {
-      if (!liveIdx || !rec || !lastPos || !rec.overlay) return;
+      if (!rec || !lastPos || !rec.overlay) return;
+      attachLivePoi(); // zones arrivées après le départ
+      if (!liveIdx) return;
       lastPoiCheck = Date.now();
       const t0 = performance.now();
       const vehicle = rec.stats().vehicleNow;
@@ -476,12 +496,45 @@ export function setupLiveUi(ctx) {
       if (!out) return;
       // La récompense part avec la bannière : mêmes conditions (jamais en véhicule, suspendue à grande vitesse), même regroupement.
       if (rewardQ.length) { const items = rewardQ; rewardQ = []; showReward(items); }
-      bannerEl.textContent = out.join(' · ');
-      bannerEl.hidden = false;
-      if (bannerTimer) clearTimeout(bannerTimer);
-      bannerTimer = setTimeout(() => { bannerTimer = null; bannerEl.hidden = true; bannerEl.textContent = ''; }, ctx.cfg.live.bannerS * 1000);
+      showBanner(out.join(' · '), ctx.cfg.live.bannerS);
       alertUser();
     } catch (e) { console.error('live-ui | annonce impossible', e); }
+  }
+  /** Affiche la bannière pendant `seconds` secondes. @param {string} text @param {number} seconds */
+  function showBanner(text, seconds) {
+    bannerEl.textContent = text;
+    bannerEl.hidden = false;
+    if (bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => { bannerTimer = null; bannerEl.hidden = true; bannerEl.textContent = ''; }, seconds * 1000);
+  }
+
+  // ---------------------------------------------------------------- itinéraire à suivre
+  /** @returns {ReturnType<NonNullable<LiveCtx['getFollowRoute']>>} */
+  function follow() {
+    try { return ctx.getFollowRoute ? ctx.getFollowRoute() : null; } catch (e) { console.error('live-ui | suivi d\'itinéraire indisponible', e); return null; }
+  }
+  /** Arrivée sur l'itinéraire choisi : bannière (plus longue qu'une annonce de lieu), double bip, vibration si cochée. */
+  function followFix(/** @type {number} */ lat, /** @type {number} */ lon, /** @type {number} */ t) {
+    try {
+      const f = follow();
+      if (!f) return;
+      const r = f.onFix(lat, lon, t);
+      if (!r.enter) return;
+      showBanner(`Vous êtes sur l'itinéraire : ${r.name}`, Math.max(8, ctx.cfg.live.bannerS));
+      beep([660, 990]);
+      if (vibrateEl.checked && typeof navigator.vibrate === 'function') navigator.vibrate([80, 60, 80]);
+    } catch (e) { console.error('live-ui | arrivée sur l\'itinéraire non signalée', e); }
+  }
+  /** Bips courts générés localement (aucun fichier) ; sans audio débloqué : silence. @param {number[]} freqs */
+  function beep(freqs) {
+    try {
+      if (!audio || audio.state === 'closed') return;
+      freqs.forEach((hz, i) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.frequency.value = hz; g.gain.value = 0.08; o.connect(g); g.connect(audio.destination);
+        o.start(audio.currentTime + i * 0.18); o.stop(audio.currentTime + i * 0.18 + 0.14);
+      });
+    } catch (e) { console.error('live-ui | bip d\'itinéraire', e); }
   }
   /**
    * Récompense courte d'un ou plusieurs lieux découverts : XP gagnée (provisoire jusqu'à l'enregistrement, comme la bannière), nom, UNE ligne
@@ -526,7 +579,7 @@ export function setupLiveUi(ctx) {
   /** Débloque l'audio par le geste « Démarrer » (aucun fichier : bip généré localement). */
   function unlockAudio() {
     try {
-      if (!soundEl.checked || audio) return;
+      if ((!soundEl.checked && !follow()?.selected()) || audio) return;
       const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
       if (AC) { audio = new AC(); if (audio.state === 'suspended') void audio.resume(); }
     } catch (e) { console.error('live-ui | audio indisponible', e); audio = null; }
@@ -607,6 +660,7 @@ export function setupLiveUi(ctx) {
   /** Nettoie l'état après une sortie terminée ou abandonnée. */
   function cleanup() {
     stopTimers(); stopWatch(); void releaseWake();
+    try { follow()?.clear(); } catch (e) { console.error('live-ui | retrait de l\'itinéraire suivi', e); }
     clearLivePoi(); // lieux et « ? » en direct retirés AVANT le recalcul normal (planesChanged)
     const fog = ctx.getFog();
     if (fog) { try { fog.setOverlay(null); fog.invalidate(); } catch (e) { console.error('live-ui | retrait de la superposition', e); } }
@@ -757,6 +811,7 @@ export function setupLiveUi(ctx) {
         rec.markGap(); // le prochain point n'est PAS relié au précédent : pas de dissipation en ligne droite
         say(`Retour dans l'appli après ${away} s : l'enregistrement a pu être interrompu pendant ce temps ; le trou n'est pas dissipé en ligne droite.`, true);
         startWatch(); // iOS peut avoir arrêté le suivi pendant l'absence
+        if (audio && audio.state !== 'running' && audio.state !== 'closed') void audio.resume(); // iOS suspend aussi le son
         void acquireWake(); // le Wake Lock est libéré quand la page est masquée
         renderStats();
       }
@@ -769,6 +824,7 @@ export function setupLiveUi(ctx) {
     try { ctx.onOpen(); } catch (e) { console.error('live-ui | onOpen', e); }
     panel.hidden = false;
     refreshButtons();
+    void follow()?.refresh();
   }
   function close() { panel.hidden = true; }
 
@@ -783,6 +839,10 @@ export function setupLiveUi(ctx) {
   vibrateEl.addEventListener('change', () => void savePrefs());
   soundEl.addEventListener('change', () => { void savePrefs(); if (soundEl.checked && state === 'recording') unlockAudio(); }); // cocher en cours de sortie : geste de l'utilisateur
   economyEl.addEventListener('change', () => { void savePrefs(); poiCheckEveryMs = economyEl.checked ? ctx.cfg.live.economyEveryS * 1000 : 1000; if (economyEl.checked) approachEl.hidden = true; });
+
+  // Choisir un itinéraire est un geste : l'occasion de débloquer le son si la sortie est déjà en cours.
+  const routeSel = $('live-route');
+  if (routeSel) routeSel.addEventListener('change', () => { if (state === 'recording') unlockAudio(); });
 
   void loadPrefs();
   refreshButtons();

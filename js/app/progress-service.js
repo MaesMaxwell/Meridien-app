@@ -71,6 +71,45 @@ export async function zonesSignature(model) {
 }
 
 /**
+ * Empreintes des lieux et des zones SANS relire les données : dérivées des SHA-256 déjà publiés des fichiers réellement chargés
+ * (catalogue pour l'IDF de base, installed.json pour chaque paquet chargé). Évite de sérialiser ~23 Mo de lieux et de recopier
+ * ~60 Mo de raster à chaque lancement. Un seul fichier sans empreinte => échec (le service recalcule alors sur les données).
+ * @param {any} catalog catalogue validé
+ * @param {Record<string, any>} installedPieces `pieces` d'installed.json
+ * @param {string[]} ids paquets réellement chargés, dans l'ordre
+ * @returns {Promise<{ok:true,error:null,data:{poiSig:string, zonesSig:string}}|{ok:false,error:string,data:null}>}
+ */
+export async function dataSignatures(catalog, installedPieces, ids) {
+  try {
+    const base = catalog && Array.isArray(catalog.pieces) ? catalog.pieces.find((/** @type {any} */ p) => p.base === true) : null;
+    if (!base || !Array.isArray(ids)) {
+      console.error('progress-service | empreintes publiées refusées, calcul sur les données | catalogue ou liste des paquets absent');
+      return bad('dataSignatures : catalogue ou liste des paquets absent');
+    }
+    /** @param {any} files @param {string[]} names */
+    const shas = (files, names) => names.map((n) => {
+      const h = files && files[n] && files[n].sha256;
+      if (typeof h !== 'string') throw new Error('empreinte absente : ' + n);
+      return h;
+    });
+    const poi = [shas(base.files, ['poi.json'])], zon = [shas(base.files, ['zones.bin', 'zones.json', 'accessible.bin.gz'])];
+    for (const id of ids) {
+      const f = installedPieces?.[id]?.files;
+      poi.push([id, ...shas(f, ['poi.json'])]);
+      zon.push([id, ...shas(f, ['zones.bin', 'zones.json', 'accessible.bin.gz'])]);
+    }
+    const hash = (/** @type {any} */ v) => contentHash(new TextEncoder().encode(JSON.stringify(v)));
+    const p = await hash(['poi', poi]), z = await hash(['zones', zon]);
+    if (!p.ok || !z.ok) {
+      const error = String(p.ok ? z.error : p.error);
+      console.error('progress-service | empreintes publiées refusées, calcul sur les données | %s', error);
+      return bad(error);
+    }
+    return { ok: true, error: null, data: { poiSig: p.data, zonesSig: z.data } };
+  } catch (e) { console.error('progress-service | empreintes publiées inutilisables, calcul sur les données | %s', msg(e)); return bad('dataSignatures: ' + msg(e)); }
+}
+
+/**
  * Résultat allégé du rejeu, destiné au cache et à l'interface.
  * @param {any} r data de replayProgress
  * @returns {any}
@@ -196,6 +235,8 @@ export function createProgressService(ctx) {
       const l = await st.listSorties({ withTrack: true });
       if (!l.ok) return bad('lecture des sorties impossible : ' + l.error);
       const sorties = /** @type {any[]} */ (l.data);
+      // Empreintes dérivées des fichiers publiés (posées par main.js) ; sans elles, calcul sur les données chargées.
+      if (model.signatures) { poiSigCache = model.signatures.poiSig; zonesSigCache = model.signatures.zonesSig; }
       if (poiSigCache === null) {
         const h = await contentHash(new TextEncoder().encode(JSON.stringify(model.pois)));
         if (!h.ok) return bad(h.error);
@@ -262,6 +303,8 @@ export function createProgressService(ctx) {
       const l = await st.listSorties({ withTrack: true });
       if (!l.ok) return bad('lecture des sorties impossible : ' + l.error);
       const sorties = /** @type {any[]} */ (l.data);
+      // Empreintes dérivées des fichiers publiés (posées par main.js) ; sans elles, calcul sur les données chargées.
+      if (model.signatures) { poiSigCache = model.signatures.poiSig; zonesSigCache = model.signatures.zonesSig; }
       if (poiSigCache === null) {
         const h = await contentHash(new TextEncoder().encode(JSON.stringify(model.pois)));
         if (!h.ok) return bad(h.error);

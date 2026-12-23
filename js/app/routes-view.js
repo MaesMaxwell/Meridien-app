@@ -16,6 +16,7 @@ import { dayKey } from '../core/progress.js';
  * @property {()=>void} retry                    relancer le calcul
  * @property {number} doneRatio                  part d'une portion à parcourir (config routes.portionDoneRatio)
  * @property {(bbox:number[])=>void} fitBBox
+ * @property {(ext:number[])=>string|null} [missingRegion]  nom de la région à installer pour avoir le fond de carte, sinon null
  * @property {()=>void} ensureHalf
  * @property {(f:{routeId:string|null, off?:boolean})=>void} [onFocus]  carte : itinéraire ouvert, null = tous, off = vue fermée
  */
@@ -167,7 +168,16 @@ export function setupRoutesView(ctx) {
     const ratio = res ? res.ratio : 0;
     const lines = el('div', 'lines', `${routeKm(res ? res.doneM : 0)} validés sur ${routeKm(route.lenM)} · ${pct(ratio)} %`);
     cardEl.setAttribute('role', 'region'); cardEl.setAttribute('aria-labelledby', 'route-card-title');
-    cardEl.append(head, el('div', 'sub', `${route.ref} · ${famText(route.families)}`), bar(ratio), lines, el('div', 'lines', portionsText(res ? res.portionsDone : 0, route.portions.length)));
+    cardEl.append(head);
+    const missing = ctx.missingRegion ? ctx.missingRegion(route.ext) : null;
+    if (missing) {
+      // Le tracé s'affiche quand même ; le bouton ouvre l'écran Régions existant.
+      const note = el('p', 'note', `Pas de fond de carte ici : installez la région ${missing}. `);
+      const b = /** @type {HTMLButtonElement} */ (el('button', 'btn small', 'Voir les régions')); b.type = 'button';
+      b.addEventListener('click', () => $('btn-regions').click());
+      note.appendChild(b); cardEl.append(note);
+    }
+    cardEl.append(el('div', 'sub', `${route.ref} · ${famText(route.families)}`), bar(ratio), lines, el('div', 'lines', portionsText(res ? res.portionsDone : 0, route.portions.length)));
     if (res && res.done) cardEl.appendChild(el('div', 'mastery-line mastered', res.doneAt === null ? 'Terminé' : `Terminé le ${day(res.doneAt)}`));
     const ul = el('ul', 'rportions', '');
     route.portions.forEach((/** @type {any} */ p, /** @type {number} */ i) => ul.appendChild(portionRow(p, res ? res.portions[i] : null)));

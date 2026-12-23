@@ -1,6 +1,6 @@
 {
- "version": "fa25ccae8bf0f3bf",
- "totalBytes": 34326179,
+ "version": "1c3726970c6bbf4f",
+ "totalBytes": 34331446,
  "files": [
   {
    "url": "config.json",
@@ -9,8 +9,8 @@
   },
   {
    "url": "css/app.css",
-   "size": 75049,
-   "sha256": "f8037ae9116bebba1f66980bc2e4aa1f2ce49ead8d47793a429ce0d2f61c2db4"
+   "size": 74754,
+   "sha256": "939b16b78923702c58c75a38cbeb761fd78967218dae28f79a8950bed545200b"
   },
   {
    "url": "data/SOURCES.md",
@@ -109,8 +109,8 @@
   },
   {
    "url": "index.html",
-   "size": 51399,
-   "sha256": "108da9f1e9b1374d0c2b3a5f86e0cd1c7746a53548199387e870993288c1fa33"
+   "size": 48512,
+   "sha256": "44f4026316e23a55a99208d9cbab62578a0fb09f1596dc2af7ffdfa3d36c1e26"
   },
   {
    "url": "itineraires.json",
@@ -139,8 +139,8 @@
   },
   {
    "url": "js/app/compass-ui.js",
-   "size": 27372,
-   "sha256": "3e2b6f78fc51d7e4e7c924675bd476ea19b82a216e0a0792fa78e993f97a8172"
+   "size": 27723,
+   "sha256": "a5e4c641db593c77f5b6039a82597f88af406fa344199ba52a6ea9aef1da2215"
   },
   {
    "url": "js/app/data-ui.js",
@@ -198,6 +198,11 @@
    "sha256": "9cde3b25fc9ecec4763415d05ea33fc456a20c8421f533bae91d5862729985b8"
   },
   {
+   "url": "js/app/follow-route.js",
+   "size": 7790,
+   "sha256": "0e7b6d26e8c57d198c99caf83c8afda00bb43a24e33059a38ba5cbbe809e47b5"
+  },
+  {
    "url": "js/app/format.js",
    "size": 6031,
    "sha256": "6b72f7b608619a42a9c21719300c0efa6bb2007947899d6f5a6228da0ee25b56"
@@ -229,18 +234,18 @@
   },
   {
    "url": "js/app/live-ui.js",
-   "size": 48213,
-   "sha256": "b67a8935a65ff28e8f1861f87bacc6e767806f546dd0e0b82430591add9d9188"
+   "size": 51962,
+   "sha256": "c051936374ea1195b9035047bbfecdd8445be19bd6139e7379231408cbef3686"
   },
   {
    "url": "js/app/loading-screen.js",
-   "size": 6380,
-   "sha256": "0c6788baa7d230c4c8e61139eb4747dab8e043b8ccd146c76fdeab13e2011e94"
+   "size": 6368,
+   "sha256": "c1f0dba7057395df8d68efc1e430c81be8d502caf12ca313dd3cdc3abb944efb"
   },
   {
    "url": "js/app/main.js",
-   "size": 68620,
-   "sha256": "0ebcb51305f0c504d6aeada4364df2ff2afe961249253bf4c2c92c5965dfd865"
+   "size": 71051,
+   "sha256": "b85bfdd87a317682c34c2426036994db7d415806502b1be5d62c1fe170d14c55"
   },
   {
    "url": "js/app/maj-rappel.js",
@@ -264,8 +269,8 @@
   },
   {
    "url": "js/app/nav-ui.js",
-   "size": 2683,
-   "sha256": "20d7631629bd46788a11f05849ff4be15e69a69ac528fba11693579ee9609cdf"
+   "size": 2648,
+   "sha256": "5e5752f7ad17afaecff7a54a7481f22a0e8407d365cba64f57cbe8ad955fbd60"
   },
   {
    "url": "js/app/offline.js",
@@ -283,11 +288,6 @@
    "sha256": "b488d3afb7e5147df67c873f994c5d8dc8c955b46a00f45da3ef4cc116180af6"
   },
   {
-   "url": "js/app/photo-check-ui.js",
-   "size": 15585,
-   "sha256": "753fd919c5fa29f5989c57f443dfb0cf88d0cc43670f106ef870366f17cd518a"
-  },
-  {
    "url": "js/app/photo-migration.js",
    "size": 5398,
    "sha256": "1b0c6a6ce57f0fdffe5ca3ea88c2855e08294599dffd9284ccc5b851a997edeb"
@@ -296,11 +296,6 @@
    "url": "js/app/photo-service.js",
    "size": 9358,
    "sha256": "6211d34075eea7ed875a74c0e60ad9a3b5e18ad8aaf9202c382b2d6c8335afb3"
-  },
-  {
-   "url": "js/app/photo-worker.js",
-   "size": 7483,
-   "sha256": "6828aa5086e73924f944c696e640d587d5e6e7c3a8c60208ad81112df1915321"
   },
   {
    "url": "js/app/plane-commit.js",
@@ -344,8 +339,8 @@
   },
   {
    "url": "js/app/progress-service.js",
-   "size": 21221,
-   "sha256": "d9bd800f4846ea5829fe76871c6cee1f2f4fa7d2bd1fd5df708da6c84a97f490"
+   "size": 24123,
+   "sha256": "ec52a3b90b0c3db201d238f2dfc8892a00cd7fd0fc54b53a333bbbe61259b203"
   },
   {
    "url": "js/app/progress-ui.js",
@@ -384,8 +379,8 @@
   },
   {
    "url": "js/app/routes-layer.js",
-   "size": 5894,
-   "sha256": "baabead243b6188ffb86e6c001c8a455b7620a764bed8b47aa8740a12bd9dcaf"
+   "size": 6463,
+   "sha256": "f5f0c1bd1888990ded6882edd2d448b952bbef9ed83b47fc4d3016e638e71226"
   },
   {
    "url": "js/app/routes-service.js",
@@ -399,8 +394,8 @@
   },
   {
    "url": "js/app/routes-view.js",
-   "size": 15439,
-   "sha256": "2a826554fa0326446b72e661b8a6db656b4906e1bf90ed6210dcbfb640e53cf5"
+   "size": 16111,
+   "sha256": "85a633557352015e607c5c557f385030a77b60de88e583df684a34400884650b"
   },
   {
    "url": "js/app/routes-worker.js",
@@ -424,8 +419,8 @@
   },
   {
    "url": "js/app/souvenir-import-worker.js",
-   "size": 3266,
-   "sha256": "df34b23028ac6e444f89823aa5e45d7f11945a682f4af17c782d88de653aa79e"
+   "size": 3154,
+   "sha256": "05e02c7807f15c0783ec8e9102f7ff748c35d57c669f422017a318ece157b9e9"
   },
   {
    "url": "js/app/souvenir-plane-worker.js",
@@ -444,8 +439,8 @@
   },
   {
    "url": "js/app/souvenirs-ui.js",
-   "size": 46269,
-   "sha256": "b7c5e71480465c3a076b6d8d03591ac807eaba43db356fe734db672bf13a6424"
+   "size": 46238,
+   "sha256": "fa471f51e15b8b6f7c461db23d3239eac12bd952afca2bcf389d134cde8cde00"
   },
   {
    "url": "js/app/store-idb.js",
@@ -479,8 +474,8 @@
   },
   {
    "url": "js/app/zones-data.js",
-   "size": 34182,
-   "sha256": "42846a781b1feeaacade40eae066f9e7102ecf92dcbd965891e67a3423ac6e66"
+   "size": 38775,
+   "sha256": "0a48524ba2046cfeb7ba0db4ee848400adf8128c66cf26fa9aff5cc5f0bab80e"
   },
   {
    "url": "js/app/zones-mosaic.js",
@@ -489,8 +484,8 @@
   },
   {
    "url": "js/app/zones-view.js",
-   "size": 73710,
-   "sha256": "f94e2643b6643258322906a0c2713a217a32d9f20bcef33d53d12eb1f51d4fd9"
+   "size": 73878,
+   "sha256": "1e90e0909ab3048e7fbe8d91e5faa201ab252b0cb4b136f445fd0c8ddc707d3a"
   },
   {
    "url": "js/core/areas.js",
@@ -633,6 +628,11 @@
    "sha256": "003a33b505116585e65061bb63d6fd1e987e54e8a87d95f97744b592ca7a0682"
   },
   {
+   "url": "js/core/photo-files.js",
+   "size": 1608,
+   "sha256": "52c12acd8d2efeb2aadd34ef55b5adfe62a8ee8a177e9617b386d828c0633c22"
+  },
+  {
    "url": "js/core/photo-meta.js",
    "size": 16501,
    "sha256": "f69b8d13af61ecfeef02986d41ff4ccc394e656749b943b5f127030e1dc7878d"
@@ -661,6 +661,11 @@
    "url": "js/core/recenter.js",
    "size": 1442,
    "sha256": "97ff09a1b76eb5eaf8bfe4b3c3cda44cf40957addb5467a49bacc3416a7e8154"
+  },
+  {
+   "url": "js/core/route-follow.js",
+   "size": 3306,
+   "sha256": "41564e3967074b277b928b9c1f24f7633411929643b4ebaf5cbbb03fc04a70f2"
   },
   {
    "url": "js/core/routes-data.js",
@@ -719,8 +724,8 @@
   },
   {
    "url": "js/core/territories.js",
-   "size": 7107,
-   "sha256": "37ec96fd20e0074c72c8fa4fa48bacfc2d500449abcb4583dcf75c28c56b7fe7"
+   "size": 9319,
+   "sha256": "37fd389b2b1e42961b51e1900d8ab8d2eb53c7b4f2a0937856fc53333fd68cbb"
   },
   {
    "url": "js/core/titles.js",
@@ -744,8 +749,8 @@
   },
   {
    "url": "js/core/zones.js",
-   "size": 25872,
-   "sha256": "2d5dcc7229a14b5197ed3238de3eab692e98b121f695979f6dd410268ae87ee3"
+   "size": 27228,
+   "sha256": "01e25ecdba26e8b34682264bd12ee6f5bab4b0cf36c297267c2685acd868ea32"
   },
   {
    "url": "manifest.webmanifest",

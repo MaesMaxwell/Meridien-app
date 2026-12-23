@@ -68,6 +68,7 @@ import { setupRoutesView } from './routes-view.js';
  * @property {(f:{domainId:string|null, sectorId:string|null, off?:boolean})=>void} [onDomainsFocus]  domaine / secteur ouvert en fiche (carte, D8) ; `off` : bascule fermée
  * @property {()=>any} [getRoutes]           contrôleur des itinéraires (routes-state.js) ; null si absent
  * @property {number} [portionDoneRatio]       part d'une portion à parcourir (config routes.portionDoneRatio)
+ * @property {(ext:number[])=>string|null} [missingRegion]  région non installée sous un itinéraire (pas de fond de carte)
  * @property {(f:{routeId:string|null, off?:boolean})=>void} [onRoutesFocus]  itinéraire ouvert en fiche (carte) ; `off` : bascule fermée
  */
 
@@ -1175,6 +1176,7 @@ export function setupZonesView(ctx) {
         download: () => { const r = routes(); if (r) void r.download(); },
         retry: () => { const r = routes(); if (r) r.schedule(0); },
         doneRatio: ctx.portionDoneRatio ?? 0.6,
+        missingRegion: ctx.missingRegion,
         fitBBox,
         ensureHalf: () => { if (window.innerWidth < 700 && snapSheet.get() !== 'half') snapSheet.set('half'); },
         onFocus: (f) => { try { if (ctx.onRoutesFocus) ctx.onRoutesFocus(f); } catch (e) { warnOnce('carte des itinéraires', e); } },

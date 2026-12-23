@@ -9,8 +9,8 @@
  * avance de 0 à 1 quand l'étape fournit une vraie progression (octets des cartes, téléchargement hors ligne) ; sinon elle saute à 1
  * à sa fin. Aucune animation factice. La barre ne recule jamais.
  *
- * Étape « zones » : le chargement des 28 morceaux n'expose pas de progression fine ; l'API `report(id, fraction, detail)` permet à
- * un lot ultérieur (A3 : « 12 / 27 régions ») de la fournir sans rien changer ici (callback optionnel, `detail` = phrase complète).
+ * Étape « zones » : avancement réel, paquet par paquet (`loadZonesData` rappelle main.js, qui fournit `fraction` et `detail`).
+ * main.js ferme l'écran avant la fin des zones si la carte est utilisable et que 5 s sont passées (indicateur #zones-pending).
  *
  * Contrat d'erreur : aucune exception ne sort ; erreurs loguées (`loading-screen | …`). Lecture seule de l'état, aucun calcul métier,
  * aucun réseau. Le texte passe toujours par `textContent`.

@@ -12,7 +12,7 @@
  *  - un souvenir n'apporte ni XP, ni lieu, ni maîtrise : ce module n'importe aucun module de progression ;
  *  - tout texte affiché passe par textContent ; aucune exception ne sort : erreurs loguées, message affiché.
  */
-import { splitPhotos } from './photo-check-ui.js';
+import { splitPhotos } from '../core/photo-files.js';
 import {
   startPhotoRead, prepareImport, commitImport, declareSouvenir, deleteSouvenirs, listExclusionZones, removeExclusionZone, timelineOf,
 } from './souvenir-service.js';
@@ -110,7 +110,7 @@ export function setupSouvenirsUi(ctx) {
   /** Choix de la revue par groupe : exclure / mémoriser (décochés par défaut, jamais d'exclusion automatique). @type {Map<string,{exclude:boolean, remember:boolean}>} */
   const picks = new Map();
 
-  // Le choix d'un dossier n'a de sens que sur ordinateur (pointeur précis) ; masqué sur téléphone, comme « Vérifier mes photos ».
+  // Le choix d'un dossier n'a de sens que sur ordinateur (pointeur précis) ; masqué sur téléphone.
   const fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   if (!fine || !('webkitdirectory' in dirInput)) $('souv-pick-dir').hidden = true;
 
