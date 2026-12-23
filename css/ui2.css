@@ -1,0 +1,78 @@
+/*
+ * Nouvelle interface : structure (docs/CONCEPTION_INTERFACE_PLAQUE.md §3).
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"] ; sans cet attribut, rien ne s'applique.
+ */
+
+/* Hauteur du bas d'écran : contour (5) + mentions (22) + barre (66). Les panneaux et cartes existants s'arrêtent au-dessus. */
+html[data-ui="nouvelle"].n2-pret { --dock-h: calc(93px + var(--safe-bottom)); }
+
+/* Anciens boutons : masqués (et toujours déclenchés par les menus), seulement une fois la coquille prête. */
+html[data-ui="nouvelle"].n2-pret #tabbar,
+html[data-ui="nouvelle"].n2-pret #btn-live,
+html[data-ui="nouvelle"].n2-pret #level-badge,
+html[data-ui="nouvelle"].n2-pret #compass-btn,
+html[data-ui="nouvelle"].n2-pret #poi-legend-btn { display: none; }
+html[data-ui="nouvelle"].n2-pret #dock { border: 0; border-radius: 0; box-shadow: none; }
+
+html[data-ui="nouvelle"] #n2-bar { border-top: 5px solid var(--n2-trait); background: var(--n2-fond); color: var(--n2-texte); padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
+html[data-ui="nouvelle"] #n2-mentions { margin: 0; height: 22px; font: var(--n2-t5)/22px var(--n2-corps); text-align: center; white-space: nowrap; overflow: hidden; }
+/* Mentions trop longues pour une ligne : deux lignes entières, jamais coupées (licence), et le bas d'écran grandit d'autant. */
+html[data-ui="nouvelle"].n2-pret.n2-deux-lignes { --dock-h: calc(111px + var(--safe-bottom)); }
+html[data-ui="nouvelle"].n2-deux-lignes #n2-mentions { height: 40px; line-height: 20px; white-space: normal; }
+html[data-ui="nouvelle"] #n2-tabs { display: grid; grid-template-columns: 1fr 1.4fr 1fr; height: 66px; }
+html[data-ui="nouvelle"] #n2-tabs.n2-serre { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.4fr) minmax(max-content, 1fr); }
+html[data-ui="nouvelle"] #n2-tabs button { min-width: 0; padding: 0 4px; border: 0; border-top: 5px solid var(--n2-trait); background: var(--n2-fond); color: var(--n2-texte); font: 700 var(--n2-t4)/1 var(--n2-titre); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+html[data-ui="nouvelle"] #n2-partir { border-inline: 5px solid var(--n2-trait) !important; background: var(--n2-action) !important; }
+html[data-ui="nouvelle"] #n2-tabs button[aria-expanded="true"] { background: var(--n2-texte); color: var(--n2-fond); }
+
+/* Menus Carnet, Réglages et Chercher : une liste posée juste au-dessus de la barre. */
+html[data-ui="nouvelle"] #n2-menu {
+  position: absolute; z-index: 41; left: 0; right: 0; bottom: var(--dock-h); max-height: calc(100% - var(--dock-h) - var(--safe-top)); overflow-y: auto;
+  background: var(--n2-fond); color: var(--n2-texte); border-top: 5px solid var(--n2-trait); padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
+}
+html[data-ui="nouvelle"] #n2-menu[hidden] { display: none; }
+html[data-ui="nouvelle"] #n2-menu-title { margin: 0 0 12px; font: 700 var(--n2-t3)/1 var(--n2-titre); text-transform: uppercase; }
+html[data-ui="nouvelle"] #n2-menu-list { display: flex; flex-direction: column; }
+html[data-ui="nouvelle"] #n2-menu-list button { min-height: 52px; padding: 8px 0; border: 0; border-top: 5px solid var(--n2-trait); background: transparent; color: inherit; text-align: left; font: 700 var(--n2-t4)/1.1 var(--n2-titre); text-transform: uppercase; cursor: pointer; }
+html[data-ui="nouvelle"] #n2-bar button:focus-visible, html[data-ui="nouvelle"] #n2-menu button:focus-visible { outline: 5px solid var(--n2-vu); outline-offset: -5px; }
+
+/* Accueil : le panneau du blanc le plus proche, dans #dock au-dessus de la barre. Marges 16, contour 5, aucun arrondi. */
+html[data-ui="nouvelle"] #n2-home {
+  background: var(--n2-fond); color: var(--n2-texte); border-top: 5px solid var(--n2-trait); max-height: 60vh; overflow-y: auto;
+  padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
+}
+html[data-ui="nouvelle"] #n2-home[hidden] { display: none; }
+html[data-ui="nouvelle"] #n2-home p, html[data-ui="nouvelle"] #n2-home h2 { margin: 0; }
+html[data-ui="nouvelle"] #n2-home-kicker, html[data-ui="nouvelle"] #n2-home-note { font: var(--n2-t5)/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"] #n2-home-name { font: 700 var(--n2-t2)/1.05 var(--n2-titre); text-transform: uppercase; white-space: nowrap; overflow: hidden; }
+html[data-ui="nouvelle"] #n2-home-name.n2-long { white-space: normal; overflow-wrap: anywhere; }
+html[data-ui="nouvelle"] #n2-home-line { font: 700 var(--n2-t4)/1.2 var(--n2-titre); text-transform: uppercase; }
+html[data-ui="nouvelle"] #n2-home button {
+  display: block; width: 100%; min-height: 48px; margin-top: 12px; padding: 6px 12px; border: 5px solid var(--n2-trait);
+  background: var(--n2-fond); color: var(--n2-texte); font: 700 var(--n2-texte-grand)/1.1 var(--n2-titre); text-transform: uppercase; cursor: pointer;
+}
+html[data-ui="nouvelle"] #n2-home #n2-home-localiser, html[data-ui="nouvelle"] #n2-home #n2-home-regions { background: var(--n2-action); }
+html[data-ui="nouvelle"] #n2-home button:focus-visible { outline: 5px solid var(--n2-vu); outline-offset: 0; }
+/* Ce qui était posé au-dessus de l'ancienne barre se pose au-dessus de tout le bas d'écran, accueil compris. */
+html[data-ui="nouvelle"].n2-pret #maj-rappel, html[data-ui="nouvelle"].n2-pret #pin-bar { bottom: calc(var(--dock-real-h, var(--dock-h)) + 12px); }
+/*
+ * Empilement de l'accueil, sans superposition quels que soient les textes :
+ * - la puce de zone monte en haut de l'écran (12 px + zone sûre, 48 px de haut), libre ici car les boutons du haut sont masqués ;
+ * - le panneau est plafonné pour laisser, au-dessus de lui, la puce puis un rang de boutons (12 + 48 + 8 + 52 + 8 = 128 px) ; au-delà il défile ;
+ * - le bouton de territoire se range à gauche de « Me recentrer » (même rang) au lieu de s'empiler au-dessus.
+ * La puce laisse à droite la colonne du recentrage. Pendant une sortie, la règle de app.css (deux identifiants) garde la main.
+ */
+html[data-ui="nouvelle"].n2-pret #zone-chip { top: calc(12px + var(--safe-top)); right: calc(74px + var(--safe-right)); }
+html[data-ui="nouvelle"].n2-pret #live-bar[hidden] ~ #zone-chip:not([hidden]) ~ #toasts { top: calc(68px + var(--safe-top)); }
+/* Deux déclarations : la seconde (dvh, hauteur réellement visible sur téléphone) est ignorée par les navigateurs qui ne la connaissent pas. */
+html[data-ui="nouvelle"].n2-pret #n2-home {
+  max-height: min(60vh, calc(100vh - var(--dock-h) - var(--safe-top) - 128px));
+  max-height: min(60dvh, calc(100dvh - var(--dock-h) - var(--safe-top) - 128px));
+}
+html[data-ui="nouvelle"].n2-pret #territory { right: calc(74px + var(--safe-right)); bottom: var(--recenter-bottom, calc(var(--dock-h) + 8px)); }
+/* Écran court (moins de 600 px de haut) : espacements resserrés, pour que « Où es-tu ? » et son message de refus tiennent sans défiler
+   (cibles de 48 px inchangées). Le clamp sur la hauteur remplace une requête média : 8 px à 568, valeurs pleines à partir de 600. */
+html[data-ui="nouvelle"] #n2-home { padding-block: clamp(8px, calc(100vh - 584px), 16px); }
+html[data-ui="nouvelle"] #n2-home button { margin-top: clamp(8px, calc(100vh - 588px), 12px); }
+/* Rappel de mise à jour ET territoires : les boutons peuvent remonter jusqu'à la puce, qui s'efface tant que le rappel est là. */
+html[data-ui="nouvelle"].n2-pret:has(#maj-rappel:not([hidden])):has(#territory:not([hidden])) #live-bar[hidden] ~ #zone-chip { display: none; }

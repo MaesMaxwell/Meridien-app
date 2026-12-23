@@ -1,6 +1,6 @@
 {
- "version": "718b8982458d5fa2",
- "totalBytes": 34331447,
+ "version": "150f9f7a577db8f9",
+ "totalBytes": 34379014,
  "files": [
   {
    "url": "config.json",
@@ -11,6 +11,16 @@
    "url": "css/app.css",
    "size": 74754,
    "sha256": "939b16b78923702c58c75a38cbeb761fd78967218dae28f79a8950bed545200b"
+  },
+  {
+   "url": "css/skins/plaque.css",
+   "size": 807,
+   "sha256": "e00ad8e6cb4c70326659aaeede8d003e4df1f99fe316bddfc1d399a304804f29"
+  },
+  {
+   "url": "css/ui2.css",
+   "size": 7475,
+   "sha256": "2002842a06dc4eaecc315fb8e9011b4df5cc5edd4ceb12d243cd02fff8a58b77"
   },
   {
    "url": "data/SOURCES.md",
@@ -109,8 +119,8 @@
   },
   {
    "url": "index.html",
-   "size": 48512,
-   "sha256": "44f4026316e23a55a99208d9cbab62578a0fb09f1596dc2af7ffdfa3d36c1e26"
+   "size": 49193,
+   "sha256": "a997687d5a8dc9e0384bd69b44b0b2a2914e5a31eaf710734f2163798a97ff2a"
   },
   {
    "url": "itineraires.json",
@@ -129,8 +139,8 @@
   },
   {
    "url": "js/app/backup.js",
-   "size": 9539,
-   "sha256": "6f769b2b1744971461fedf9accafbe53a597a591e2648690861f93d665fecded"
+   "size": 11039,
+   "sha256": "c81229ca5ef3394f4556884ae231ae336d05e4821f0e19411ddde9ade1c25211"
   },
   {
    "url": "js/app/busy.js",
@@ -144,8 +154,8 @@
   },
   {
    "url": "js/app/data-ui.js",
-   "size": 18923,
-   "sha256": "08a1a8f05e3fb628e393aa558160dc318444f1b0a5c7e54d144282542e774a07"
+   "size": 19037,
+   "sha256": "c35acef52a2e63f06dcc0224c40c2968c343d3004e86cd643381d77ccccd34dd"
   },
   {
    "url": "js/app/demo-planes.js",
@@ -244,8 +254,8 @@
   },
   {
    "url": "js/app/main.js",
-   "size": 71051,
-   "sha256": "b85bfdd87a317682c34c2426036994db7d415806502b1be5d62c1fe170d14c55"
+   "size": 72358,
+   "sha256": "bfb23e2975faf23f50548382e4edcb62cbda2e9dc15e3fcafcd04e48c1978caf"
   },
   {
    "url": "js/app/maj-rappel.js",
@@ -458,6 +468,31 @@
    "sha256": "0cd5c8e32a0e69655266cdb428239750956b4a7bc231bcdff43df3471e2522d3"
   },
   {
+   "url": "js/app/ui-mode.js",
+   "size": 1906,
+   "sha256": "d693688bc668905981b82043c428133b2a5267e2fef2d7a200c79650a4e5ca6b"
+  },
+  {
+   "url": "js/app/ui-switch.js",
+   "size": 5286,
+   "sha256": "404771d58cdbd08467b07104a0fd162d504ac8667ee92d1e428d7e58f3b5809b"
+  },
+  {
+   "url": "js/app/ui2/fit.js",
+   "size": 1106,
+   "sha256": "1b3471d546e57f1050e407a081dbcbbbde06f203c167ff5ee6336238cf9fe8c5"
+  },
+  {
+   "url": "js/app/ui2/home.js",
+   "size": 10206,
+   "sha256": "5c7b979726504ae247b364a80e19520ff3202afc4a15c7fce59b884161f2458d"
+  },
+  {
+   "url": "js/app/ui2/shell.js",
+   "size": 12059,
+   "sha256": "ff4bf01e2e4fdaaff5595931c85df6a65213c744f9485c726f7d2845af6be2aa"
+  },
+  {
    "url": "js/app/welcome-ui.js",
    "size": 1632,
    "sha256": "1a06d9bbbd662b58383cd1bc5f424d1b1d3aef41517a7e0289571633d7f26e02"
@@ -498,14 +533,19 @@
    "sha256": "8afe2aa84f33672bc4de01720e84862e93d8b7b4179fb2e990734539acce036c"
   },
   {
+   "url": "js/core/blanks.js",
+   "size": 4071,
+   "sha256": "52b73bddc36432f403b0011ec414660836dd010fc56697f8415a766a10dd8602"
+  },
+  {
    "url": "js/core/catalog.js",
    "size": 15559,
    "sha256": "76ea3990e83e4e99895fabe78b0469c3e3b93307fd405333fa014330654840ba"
   },
   {
    "url": "js/core/compass.js",
-   "size": 18209,
-   "sha256": "6da29c45da72cd21ed2acc2a141e7677a5d9d4f402dbb581096aac7d6739ad3d"
+   "size": 19258,
+   "sha256": "e71a3d87e3cd33a3505a4c7f421516c8a5044b864c3fca040b21f3f2f824fa3a"
   },
   {
    "url": "js/core/config.js",

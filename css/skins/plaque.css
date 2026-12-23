@@ -1,0 +1,18 @@
+/*
+ * Habillage Plaque : jetons (docs/CONCEPTION_INTERFACE_PLAQUE.md §6).
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"][data-skin="plaque"].
+ */
+
+html[data-ui="nouvelle"][data-skin="plaque"] {
+  --n2-fond: #FFFFFF;    /* jamais vu */
+  --n2-texte: #111111;
+  --n2-trait: #111111;
+  --n2-vu: #0A3A9B;      /* déjà vu */
+  --n2-action: #FFC900;  /* vas-y (texte noir) */
+  --n2-danger: #C4121A;  /* supprimer */
+  --n2-tole: #D5DADE;
+  --n2-titre: "DIN Condensed", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --n2-corps: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --n2-t1: 190px; --n2-t2: 84px; --n2-t3: 48px; --n2-t4: 28px; --n2-t5: 17px; /* aucune autre taille */
+  --n2-texte-grand: 22px; /* seconde taille de texte */
+}

@@ -20,6 +20,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
   <link rel="stylesheet" href="css/app.css">
+  <!-- Nouvelle interface (essai) : le choix est lu avant le premier affichage ; les deux feuilles restent sans effet tant qu'il est coupé. -->
+  <script src="js/app/ui-mode.js"></script>
+  <link rel="stylesheet" href="css/ui2.css">
+  <link rel="stylesheet" href="css/skins/plaque.css">
   <!-- pmtiles.js importe « fflate » par son nom : on le relie au fichier embarqué. Cette ligne est autorisée par son empreinte SHA-256 dans la politique ci-dessus : ne pas la modifier (même un espace) sans recalculer l'empreinte. -->
   <script type="importmap">{"imports":{"fflate":"./vendor/fflate/fflate.js"}}</script>
 </head>
@@ -537,6 +541,13 @@
       <p><strong>Confirmation.</strong> Tapez <code>SUPPRIMER</code> pour effacer définitivement toutes vos données.</p>
       <input id="del-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Tapez SUPPRIMER pour confirmer">
       <div class="btn-row"><button id="del-go" class="btn danger" type="button" disabled>Supprimer définitivement</button><button id="del-cancel" class="btn" type="button">Annuler</button></div>
+    </div>
+    <!-- Interrupteur (ui-switch.js), placé en dernier : le reste de l'écran ne bouge pas. -->
+    <div id="ui-switch-box">
+      <h3>Nouvelle interface</h3>
+      <label class="check"><input id="ui-new" type="checkbox"> Nouvelle interface (essai)</label>
+      <p class="note">L'appli se recharge. Vos données ne changent pas.</p>
+      <p id="ui-msg" role="status" hidden></p>
     </div>
   </section>
 

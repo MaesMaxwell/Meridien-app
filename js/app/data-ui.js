@@ -6,7 +6,7 @@
  * Tout reste sur l'appareil : l'export est un fichier téléchargé, le réimport lit un fichier choisi, aucune requête réseau.
  * Aucune exception ne sort de ce module : erreurs loguées, message affiché.
  */
-import { downloadJson, backupFileName, decodeBackup } from './backup.js';
+import { downloadJson, backupFileName, decodeBackup, noteBackup } from './backup.js';
 import { runRecomputeFlow } from './recompute-flow.js';
 import { fingerprint, createIndex, addToIndex, isDuplicate } from '../core/dedup.js';
 import { validateConfig } from '../core/config.js';
@@ -154,6 +154,7 @@ export function setupDataUi(ctx) {
       if (!r.ok) { say('Export impossible : ' + r.error, true); return; }
       const d = downloadJson(r.data, backupFileName());
       if (!d.ok) { say('Export impossible : ' + d.error, true); return; }
+      noteBackup(); // échec journalisé par noteBackup : au pire le rappel du Carnet reste affiché
       const nSv = Array.isArray(r.data.souvenirs) ? r.data.souvenirs.length : 0; // souvenirs (sauvegarde v2)
       say(`Sauvegarde téléchargée : ${r.data.sorties.length} sortie${r.data.sorties.length > 1 ? 's' : ''}${nSv > 0 ? `, ${fmtInt(nSv)} souvenir${nSv > 1 ? 's' : ''}` : ''}, ${fmtBytes(d.data.bytes)}. Conservez ce fichier hors de l'appareil (iCloud Drive, ordinateur…).`);
     } catch (e) { console.error('data-ui | export', e); say('Export impossible : ' + (e instanceof Error ? e.message : String(e)), true); } finally { working = false; }

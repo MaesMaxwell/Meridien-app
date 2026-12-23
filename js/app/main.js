@@ -67,6 +67,7 @@ import { syncPhotoPlanes, getPhotoMode, setPhotoMode, countPhotos } from './phot
 import { offerPhotoMigration } from './photo-migration.js';
 import { photoPoints } from '../core/photo-trace.js';
 import { createLoadingScreen } from './loading-screen.js';
+import { setupUiSwitch, markBootOk, fallbackToOldUi } from './ui-switch.js';
 
 /** Vue initiale : Paris. */
 const START_CENTER = /** @type {[number, number]} */ ([2.3522, 48.8566]);
@@ -682,7 +683,28 @@ async function start() {
   // 12. Carte, brouillard et boutons sont en place : l'écran n'attend plus les zones au-delà de LOADING_SOFT_MS.
   setTimeout(() => closeLoading('carte utilisable'), Math.max(0, LOADING_SOFT_MS - performance.now()));
 
+  // 13. Interrupteur d'interface (écran Données), puis coquille de la nouvelle interface si elle est choisie.
+  try { const sw = setupUiSwitch({ busyReason: progressBusyReason }); if (!sw.ok) console.error('main | interrupteur d\'interface indisponible | %s', sw.error); } catch (e) { console.error('main | interrupteur d\'interface indisponible', e); }
+  void startNewUi();
+
   if (DEBUG) setupDebug();
+}
+
+/**
+ * Installe la coquille de la nouvelle interface. Tout échec (module absent, installation refusée) ramène à l'ancienne. Ne lève jamais.
+ * @returns {Promise<void>}
+ */
+async function startNewUi() {
+  if (document.documentElement.getAttribute('data-ui') !== 'nouvelle') return;
+  try {
+    const { setupShell } = await import('./ui2/shell.js');
+    const r = setupShell({ app, busyReason: progressBusyReason });
+    if (!r.ok) throw new Error(r.error || 'coquille refusée');
+    markBootOk();
+  } catch (e) {
+    console.error('main | nouvelle interface indisponible, retour à l\'ancienne', e);
+    fallbackToOldUi();
+  }
 }
 
 /**
@@ -936,6 +958,8 @@ function planesChanged() {
   try { if (app.routes) app.routes.schedule(1500); } catch (e) { console.error('main | recalcul des itinéraires non planifié', e); }
   // Les % souvenirs sont le complément de l'exploré : ils suivent chaque changement des plans (calcul léger, aucun effet sur l'XP).
   try { if (app.souvenirState) app.souvenirState.refreshStats(); } catch (e) { console.error('main | % souvenirs non mis à jour', e); }
+  // Accueil de la nouvelle interface (absent de l'ancienne) : le blanc le plus proche est recalculé.
+  try { if (app.n2Home) app.n2Home.refresh(); } catch (e) { console.error('main | accueil non rafraîchi', e); }
 }
 app.planesChanged = planesChanged;
 

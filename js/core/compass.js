@@ -131,7 +131,10 @@ function distM(lat1, lon1, lat2, lon2, mPerDeg = 111320) {
  * @param {any|any[]} explored plan exploré, ou liste de plans (plan principal + superposition de la sortie en direct)
  * @param {{lat:number, lon:number}} pos position
  * @param {number} radiusM rayon de recherche (m, borné à MAX_RADIUS_M)
- * @param {{minCells?:number, maxPatches?:number}} [opts]
+ * @param {{minCells?:number, maxPatches?:number, visit?:(p:Patch)=>number}} [opts]
+ *   visit : parcours exhaustif (accueil, core/blanks.js) à la place du classement. TOUS les blocs qualifiants sont détaillés, par centre
+ *   croissant, sans espacement ni plafond ; visit renvoie la distance (m) au-delà de laquelle plus rien ne l'intéresse (Infinity : tout).
+ *   `patches` est alors vide et `nearest` nul.
  * @returns {{ok:true,error:null,data:{patches:Patch[], nearest:Patch|null, accessibleSeen:number, candidates:number}}|{ok:false,error:string,data:null}}
  *   `patches` est trié par distance croissante et contient toujours `nearest` s'il existe ; `accessibleSeen` = cellules accessibles dans
  *   le rayon (0 : aucune donnée de voies ici, ce qui n'est pas la même chose que « tout est exploré »).
@@ -196,28 +199,11 @@ export function unexploredPatches(grid, accessible, explored, pos, radiusM, opts
     }
     if (cands.length === 0) return { ok: true, error: null, data: { patches: [], nearest: null, accessibleSeen, candidates: 0 } };
 
-    // Le plus proche (distance au centre du bloc), puis les mieux classés espacés d'au moins SPACING_M.
-    // Les trois plus proches par le centre sont détaillés : l'ancrage peut s'écarter du centre de quelques centaines de mètres, le vrai
-    // plus proche se décide sur la distance à l'ancrage.
-    const byDist = cands.slice().sort((x, y) => x.d - y.d).slice(0, 3);
-    const byScore = cands.slice().sort((x, y) => y.score - x.score || x.d - y.d);
-    /** @type {typeof cands} */ const picks = [];
-    /** @type {{lat:number,lon:number}[]} */ const pickPos = [];
-    /** @param {typeof cands[0]} c */
-    const centerOf = (c) => { const s = sectors[c.si]; return s.fromXY((c.px * P) * cell + half, (c.py * P - s.rowBase) * cell + half); };
-    for (const c of byScore) {
-      if (picks.length >= maxPatches) break;
-      const ll = centerOf(c);
-      let near_ = false;
-      for (const q of pickPos) if (distM(ll.lat, ll.lon, q.lat, q.lon, grid.mPerDeg) < SPACING_M) { near_ = true; break; }
-      if (near_) continue;
-      picks.push(c); pickPos.push(ll);
-    }
-    for (const c of byDist) if (!picks.includes(c)) picks.push(c); // les plus proches sont toujours détaillées (au plus maxPatches + 3)
-
-    // Détail des blocs retenus : cellule d'ancrage (non explorée, la plus proche du centre de gravité) et direction.
-    /** @type {Patch[]} */ const patches = [];
-    for (const c of picks) {
+    /**
+     * Détail d'un bloc retenu : cellule d'ancrage (non explorée, la plus proche du centre de gravité), distance et direction.
+     * @param {typeof cands[0]} c @returns {Patch|null}
+     */
+    const detail = (c) => {
       const s = sectors[c.si];
       const cx = c.px * P, cy = c.py * P;
       const A = /** @type {Uint8Array} */ (blockOf(accessible, cx, cy));
@@ -237,18 +223,51 @@ export function unexploredPatches(grid, accessible, explored, pos, radiusM, opts
         }
       }
       const n = cells.length / 2;
-      if (n === 0) continue; // ne peut pas arriver (c.u >= minCells), garde-fou
+      if (n === 0) return null; // ne peut pas arriver (c.u >= minCells), garde-fou
       const mx = sx / n, my = sy / n;
       let best = 0, bd = Infinity;
       for (let i = 0; i < cells.length; i += 2) { const dd = (cells[i] - mx) ** 2 + (cells[i + 1] - my) ** 2; if (dd < bd) { bd = dd; best = i; } }
       const acx = cx + cells[best], acy = cy + cells[best + 1];
       const ll = s.fromXY((acx + 0.5) * cell, (acy - s.rowBase + 0.5) * cell);
-      if (!Number.isFinite(ll.lat) || !Number.isFinite(ll.lon)) continue;
-      patches.push({
+      if (!Number.isFinite(ll.lat) || !Number.isFinite(ll.lon)) return null;
+      return {
         lat: ll.lat, lon: ll.lon, distM: distM(pos.lat, pos.lon, ll.lat, ll.lon, grid.mPerDeg), bearingDeg: bearingDeg(pos.lat, pos.lon, ll.lat, ll.lon),
         cells: n, accessible: c.a, share: c.a > 0 ? n / c.a : 0, cx: acx, cy: acy, nearest: false,
-      });
+      };
+    };
+
+    if (typeof opts.visit === 'function') {
+      let limit = Infinity;
+      for (const c of cands.slice().sort((x, y) => x.d - y.d)) {
+        // L'ancrage reste dans le bloc (moins d'un côté de son centre) ; 3 % couvrent l'écart entre l'échelle de la bande et distM.
+        if (c.d * 0.97 - PATCH_CELLS * cell > limit) break;
+        const p = detail(c);
+        if (p) limit = opts.visit(p);
+      }
+      return { ok: true, error: null, data: { patches: [], nearest: null, accessibleSeen, candidates: cands.length } };
     }
+
+    // Le plus proche (distance au centre du bloc), puis les mieux classés espacés d'au moins SPACING_M.
+    // Les trois plus proches par le centre sont détaillés : l'ancrage peut s'écarter du centre de quelques centaines de mètres, le vrai
+    // plus proche se décide sur la distance à l'ancrage.
+    const byDist = cands.slice().sort((x, y) => x.d - y.d).slice(0, 3);
+    const byScore = cands.slice().sort((x, y) => y.score - x.score || x.d - y.d);
+    /** @type {typeof cands} */ const picks = [];
+    /** @type {{lat:number,lon:number}[]} */ const pickPos = [];
+    /** @param {typeof cands[0]} c */
+    const centerOf = (c) => { const s = sectors[c.si]; return s.fromXY((c.px * P) * cell + half, (c.py * P - s.rowBase) * cell + half); };
+    for (const c of byScore) {
+      if (picks.length >= maxPatches) break;
+      const ll = centerOf(c);
+      let near_ = false;
+      for (const q of pickPos) if (distM(ll.lat, ll.lon, q.lat, q.lon, grid.mPerDeg) < SPACING_M) { near_ = true; break; }
+      if (near_) continue;
+      picks.push(c); pickPos.push(ll);
+    }
+    for (const c of byDist) if (!picks.includes(c)) picks.push(c); // les plus proches sont toujours détaillées (au plus maxPatches + 3)
+
+    /** @type {Patch[]} */ const patches = [];
+    for (const c of picks) { const p = detail(c); if (p) patches.push(p); }
     patches.sort((a, b) => a.distM - b.distM);
     // Le plus proche = le plus petit écart à l'ancrage ; on ne garde que maxPatches blocs (le plus proche y est toujours) pour l'affichage.
     const nearest = patches[0] ?? null;

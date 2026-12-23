@@ -168,3 +168,40 @@ function checkMeta(s) {
   if (!t || typeof t.lat !== 'string' || typeof t.lon !== 'string' || typeof t.cls !== 'string') return 'trace absente';
   return null;
 }
+
+/** Clé du navigateur : instant (ms) du dernier fichier de sauvegarde produit sur cet appareil. */
+const BACKUP_AT_KEY = 'meridien.sauvegarde.le';
+/** Au-delà de ce nombre de jours, la sauvegarde est à refaire (docs/CONCEPTION_INTERFACE_PLAQUE.md §5.1). */
+export const BACKUP_MAX_AGE_DAYS = 14;
+
+/**
+ * Note qu'une sauvegarde vient d'être téléchargée.
+ * @param {number} [now] ms
+ * @returns {{ok:boolean, error:string|null, data:null}}
+ */
+export function noteBackup(now = Date.now()) {
+  try {
+    window.localStorage.setItem(BACKUP_AT_KEY, String(now));
+    return { ok: true, error: null, data: null };
+  } catch (e) {
+    console.error('backup | date de sauvegarde non notée', e);
+    return bad('date de sauvegarde non notée : ' + msg(e));
+  }
+}
+
+/**
+ * Âge de la dernière sauvegarde notée.
+ * @param {number} [now] ms
+ * @returns {{ok:true,error:null,data:{days:number|null, stale:boolean}}|{ok:false,error:string,data:null}}
+ *   days = null : aucune sauvegarde notée ici (compte comme à refaire).
+ */
+export function backupAge(now = Date.now()) {
+  try {
+    const at = Number(window.localStorage.getItem(BACKUP_AT_KEY) || NaN);
+    const days = Number.isFinite(at) ? Math.max(0, Math.floor((now - at) / 86400000)) : null;
+    return { ok: true, error: null, data: { days, stale: days === null || days > BACKUP_MAX_AGE_DAYS } };
+  } catch (e) {
+    console.error('backup | date de sauvegarde illisible', e);
+    return bad('date de sauvegarde illisible : ' + msg(e));
+  }
+}
