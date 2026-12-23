@@ -33,5 +33,14 @@
     ui = 'ancienne';
   }
   root.setAttribute('data-ui', ui);
-  if (ui === 'nouvelle') root.setAttribute('data-skin', 'plaque'); // un seul habillage pour l'instant
+  if (ui === 'nouvelle') {
+    root.setAttribute('data-skin', 'surimpression'); // un seul habillage à l'écran (plaque.css reste en place, inactif)
+    // Couleur du navigateur accordée au fond blanc. Essai séparé, APRÈS les attributs : un échec ne change jamais l'interface choisie.
+    try {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', '#FFFFFF');
+    } catch (e) {
+      console.error('ui-mode | couleur du navigateur non changée', e);
+    }
+  }
 })();

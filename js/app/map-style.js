@@ -38,8 +38,10 @@
  * Le brouillard n'est PAS dans ce style : c'est un canvas superposé (fog-layer.js).
  */
 
-/** Palette (une seule source de vérité pour le style, le brouillard et les couches de zones). Jetons de la direction artistique A. */
-export const PALETTE = Object.freeze({
+import { isSurimpression } from './skin.js';
+
+/** Couleurs de l'ancienne interface (jetons de la direction artistique A). */
+const ORIGINE = Object.freeze({
   land: '#eadfc2',
   water: '#bfd1c8',
   waterLine: '#a3baae',
@@ -85,6 +87,53 @@ export const PALETTE = Object.freeze({
   fogSouvenir: [168, 116, 63],
   souvenirAlpha: 0.45,
 });
+
+/**
+ * Habillage Surimpression (design/SURIMPRESSION.md §8) : ce qui est vu en vert, l'inconnu en blanc, sans hachures. Seules les clés
+ * reprises ici changent : les pistes et le lavis « souvenir » sont des codes connus.
+ */
+const SURIMPRESSION = Object.freeze({
+  land: '#8CCFB0',
+  water: '#E4F5EE', // distinct du blanc de l'inconnu
+  waterLine: '#E4F5EE',
+  park: '#A5DAC0',
+  forest: '#6FBF9B',
+  cemetery: '#A5DAC0',
+  roadMinor: '#6B4A75',
+  roadMajor: '#FFFFFF',
+  roadPath: '#6B4A75',
+  rail: '#6B4A75',
+  commune: '#42104F',
+  dept: '#42104F',
+  text: '#42104F',
+  textSoft: '#42104F',
+  halo: '#FFFFFF',
+  ink: '#42104F',
+  vermilion: '#FF5A1F',
+  forestGreen: '#1F6B4F',
+  gold: '#42104F',
+  goldSoft: '#FF5A1F',
+  glacier: '#F5FBFF',
+  glacierLine: '#8A7391',
+  rock: '#D9D0DC',
+  scree: '#E8E2EA',
+  lift: '#42104F',
+  fog: [255, 255, 255],
+  fogGlimpse: [255, 255, 255],
+  hatchAlpha: 0,
+});
+
+/** L'habillage est lu une fois, au chargement. */
+const SKINNED = isSurimpression();
+
+/** Palette (une seule source de vérité pour le style, le brouillard et les couches de zones). */
+export const PALETTE = Object.freeze(SKINNED ? { ...ORIGINE, ...SURIMPRESSION } : ORIGINE);
+
+/** Encre et liseré (« r,v,b ») des dessins faits sur le brouillard (zone-contours.js ; atlas-ink.js les reçoit de main.js). */
+export const INK_RGB = Object.freeze(SKINNED ? { ink: '66,16,79', paper: '255,255,255' } : { ink: '42,33,24', paper: '244,236,216' });
+
+/** Contour foncé de la vue « Zones » : prune en Surimpression, sinon la couleur d'origine donnée. @param {string} origine */
+const dark = (origine) => (SKINNED ? '#42104F' : origine);
 
 const FONT = ['Noto Sans Regular'];
 const FONT_BOLD = ['Noto Sans Bold'];
@@ -402,19 +451,19 @@ export function setCommuneDetail(map, on, zCommune) {
  * Ne lève jamais : renvoie la liste des réglages qui n'ont pas pu être appliqués (vide si tout va bien).
  */
 const ZONES_LOOK = Object.freeze([
-  { id: 'idf-dept-line', prop: 'line-color', on: '#4a3d2c', off: PALETTE.dept },
+  { id: 'idf-dept-line', prop: 'line-color', on: dark('#4a3d2c'), off: PALETTE.dept },
   { id: 'idf-dept-line', prop: 'line-opacity', on: 1, off: 0.8 },
-  { id: 'idf-group-line', prop: 'line-color', on: '#5b4a2a', off: PALETTE.dept },
+  { id: 'idf-group-line', prop: 'line-color', on: dark('#5b4a2a'), off: PALETTE.dept },
   { id: 'idf-group-line', prop: 'line-opacity', on: 1, off: 0.85 },
-  { id: 'idf-commune-line', prop: 'line-color', on: '#6b5830', off: PALETTE.commune },
+  { id: 'idf-commune-line', prop: 'line-color', on: dark('#6b5830'), off: PALETTE.commune },
   { id: 'idf-commune-line', prop: 'line-opacity', on: 1, off: 0.7 },
-  { id: 'pc-commune-line', prop: 'line-color', on: '#6b5830', off: PALETTE.commune },
+  { id: 'pc-commune-line', prop: 'line-color', on: dark('#6b5830'), off: PALETTE.commune },
   { id: 'pc-commune-line', prop: 'line-opacity', on: 1, off: 0.75 },
-  { id: 'alpes-dept-line', prop: 'line-color', on: '#4a3d2c', off: PALETTE.dept },
+  { id: 'alpes-dept-line', prop: 'line-color', on: dark('#4a3d2c'), off: PALETTE.dept },
   { id: 'alpes-dept-line', prop: 'line-opacity', on: 1, off: 0.8 },
-  { id: 'alpes-group-line', prop: 'line-color', on: '#5b4a2a', off: PALETTE.dept },
+  { id: 'alpes-group-line', prop: 'line-color', on: dark('#5b4a2a'), off: PALETTE.dept },
   { id: 'alpes-group-line', prop: 'line-opacity', on: 1, off: 0.85 },
-  { id: 'alpes-commune-line', prop: 'line-color', on: '#6b5830', off: PALETTE.commune },
+  { id: 'alpes-commune-line', prop: 'line-color', on: dark('#6b5830'), off: PALETTE.commune },
   { id: 'alpes-commune-line', prop: 'line-opacity', on: 1, off: 0.7 },
 ]);
 
@@ -428,9 +477,9 @@ export function setZonesLook(map, on) {
   /** @type {string[]} */
   const failed = [];
   const all = [...ZONES_LOOK, ...extraPieces().flatMap((id) => [
-    { id: `${id}-dept-line`, prop: 'line-color', on: '#4a3d2c', off: PALETTE.dept }, { id: `${id}-dept-line`, prop: 'line-opacity', on: 1, off: 0.8 },
-    { id: `${id}-group-line`, prop: 'line-color', on: '#5b4a2a', off: PALETTE.dept }, { id: `${id}-group-line`, prop: 'line-opacity', on: 1, off: 0.85 },
-    { id: `${id}-commune-line`, prop: 'line-color', on: '#6b5830', off: PALETTE.commune }, { id: `${id}-commune-line`, prop: 'line-opacity', on: 1, off: 0.7 },
+    { id: `${id}-dept-line`, prop: 'line-color', on: dark('#4a3d2c'), off: PALETTE.dept }, { id: `${id}-dept-line`, prop: 'line-opacity', on: 1, off: 0.8 },
+    { id: `${id}-group-line`, prop: 'line-color', on: dark('#5b4a2a'), off: PALETTE.dept }, { id: `${id}-group-line`, prop: 'line-opacity', on: 1, off: 0.85 },
+    { id: `${id}-commune-line`, prop: 'line-color', on: dark('#6b5830'), off: PALETTE.commune }, { id: `${id}-commune-line`, prop: 'line-opacity', on: 1, off: 0.7 },
   ])];
   for (const l of all) {
     try {

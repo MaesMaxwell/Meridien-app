@@ -9,9 +9,10 @@
  */
 import { createFollowTracker, distanceToRoute } from '../core/route-follow.js';
 import { PALETTE } from './map-style.js';
+import { isSurimpression } from './skin.js';
 
-/** Couleur du tracé suivi (l'accent de l'appli) sur un liseré crème. */
-const LINE = '#b4452c';
+/** Couleur du tracé suivi (l'accent de l'appli, orange en Surimpression) sur un liseré clair (PALETTE.halo). */
+const LINE = isSurimpression() ? '#FF5A1F' : '#b4452c';
 
 /**
  * @param {{map:any, cfg:any, getRoutes:()=>({get:()=>any, getData:()=>Promise<any>, download:()=>Promise<void>}|null)}} o

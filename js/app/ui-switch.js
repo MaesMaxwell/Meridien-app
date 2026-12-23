@@ -115,6 +115,10 @@ export function fallbackToOldUi() {
     for (const el of document.querySelectorAll('[id^="n2-"]')) el.remove();
     const box = /** @type {HTMLInputElement|null} */ (document.getElementById('ui-new'));
     if (box) box.checked = false;
+    // Couleur du navigateur de l'ancienne interface (celle d'index.html), changée par ui-mode.js. Son échec n'arrête pas le retour.
+    try {
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#F2E8D0');
+    } catch (e) { console.error('ui-switch | couleur du navigateur non rétablie', e); }
     showToast('La nouvelle interface n\'a pas démarré : retour à l\'ancienne.', { ms: 9000 });
     return { ok: true, error: null, data: null };
   } catch (e) {

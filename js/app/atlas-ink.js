@@ -23,6 +23,7 @@ import { loadFile } from './origin-files.js';
 /** Taille du monde à zoom 0 dans MapLibre (px CSS) : worldSize = 512 · 2^zoom. */
 const WORLD_PX = 512;
 /** Encre (PALETTE.hatchRgb), papier (liseré clair), mer plus soutenue que l'eau de la carte, encres des noms. Valeurs de départ (DZ4 règle les alphas en config). */
+// Encre et liseré par défaut ; l'habillage en passe d'autres par opts.colors (aucun import ajouté : ce module reste isolé).
 const INK = '42,33,24';
 const PAPER = '244,236,216';
 const SEA = '143,176,166';
@@ -239,16 +240,17 @@ export function buildAtlasPaths(geo, makePath) {
 
 /**
  * Crée l'encre d'atlas. Ne lève jamais.
- * @param {{map:any, container:HTMLElement, cfg:Record<string, any>, load?:()=>Promise<{ok:boolean,error:string|null,data:any}>, overlay?:InkOverlay|null, fogVersion?:()=>number}} opts
+ * @param {{map:any, container:HTMLElement, cfg:Record<string, any>, load?:()=>Promise<{ok:boolean,error:string|null,data:any}>, overlay?:InkOverlay|null, fogVersion?:()=>number, colors?:{ink:string, paper:string}}} opts
  *   `cfg` = bloc `atlas` de la config ; `load` (tests) remplace la lecture réseau de data/atlas.json ; `overlay` = peintre additionnel (P2-3a) ;
  *   `fogVersion` = compteur de dessins du brouillard : s'il est fourni, au-delà de `fadeEndZoom` on ne redessine que si la vue, le peintre
- *   ou le brouillard ont changé (sinon : un dessin par rendu, comportement historique).
+ *   ou le brouillard ont changé (sinon : un dessin par rendu, comportement historique) ; `colors` = encre et liseré « r,v,b » de l'habillage.
  * @returns {{ok:true,error:null,data:{setEnabled:(on:boolean)=>void, refresh:()=>void, stats:()=>Record<string, any>, destroy:()=>void}}|{ok:false,error:string,data:null}}
  */
 export function createAtlasInk(opts) {
   try {
     const { map, container, cfg } = opts;
     if (!map || !container || !cfg) return { ok: false, error: 'createAtlasInk: map, container et cfg requis', data: null };
+    const inkRgb = opts.colors?.ink || INK, paperRgb = opts.colors?.paper || PAPER;
     const canvas = document.createElement('canvas');
     canvas.className = 'atlas-canvas';
     canvas.setAttribute('aria-hidden', 'true');
@@ -379,11 +381,11 @@ export function createAtlasInk(opts) {
         setWorld();
         ctx.lineWidth = w + cfg.haloExtraPx / S;
         ctx.globalAlpha = cfg.haloAlpha * g;
-        ctx.strokeStyle = `rgb(${PAPER})`;
+        ctx.strokeStyle = `rgb(${paperRgb})`;
         ctx.stroke(path);
         ctx.lineWidth = w;
         ctx.globalAlpha = a;
-        ctx.strokeStyle = `rgb(${INK})`;
+        ctx.strokeStyle = `rgb(${inkRgb})`;
         ctx.stroke(path);
       }
       ctx.globalAlpha = 1;
@@ -458,7 +460,7 @@ export function createAtlasInk(opts) {
         const a = c.l.kind === 'region' ? nr : na;
         // Liseré clair autour des lettres : lisibles sur les hachures du brouillard.
         ctx.globalAlpha = Math.min(1, a * 1.2);
-        ctx.lineWidth = 3; ctx.strokeStyle = `rgba(${PAPER},0.85)`;
+        ctx.lineWidth = 3; ctx.strokeStyle = `rgba(${paperRgb},0.85)`;
         const y0 = c.y - (c.step * (c.lines.length - 1)) / 2; // lignes centrées verticalement sur le point
         c.lines.forEach((s, k) => ctx.strokeText(s, c.x, y0 + k * c.step));
         ctx.globalAlpha = a;

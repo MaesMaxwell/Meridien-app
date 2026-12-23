@@ -1,6 +1,6 @@
 {
- "version": "fc17f7eedb09733d",
- "totalBytes": 34437243,
+ "version": "c17e76557bf2796f",
+ "totalBytes": 34479088,
  "files": [
   {
    "url": "config.json",
@@ -16,6 +16,11 @@
    "url": "css/skins/plaque.css",
    "size": 807,
    "sha256": "e00ad8e6cb4c70326659aaeede8d003e4df1f99fe316bddfc1d399a304804f29"
+  },
+  {
+   "url": "css/skins/surimpression.css",
+   "size": 37804,
+   "sha256": "f60a6009e12e209ab69375743587fdc309e4395c1797ae490b1b3d632a79eaed"
   },
   {
    "url": "css/ui2.css",
@@ -119,8 +124,8 @@
   },
   {
    "url": "index.html",
-   "size": 49524,
-   "sha256": "733e2a4050edf4198cb6fdee15f944a6d56bea4d3f42a0c32cbc40da62720f94"
+   "size": 49585,
+   "sha256": "e5cc8de404cc85265fcc9895c1e851fbffa317eeb998808adea0fc9e294e4894"
   },
   {
    "url": "itineraires.json",
@@ -129,8 +134,8 @@
   },
   {
    "url": "js/app/atlas-ink.js",
-   "size": 33402,
-   "sha256": "0b2e9699f5acdc35001e27f64825420a5d68a1609dc254f4a88f60bf697895f8"
+   "size": 33717,
+   "sha256": "6392e4b8b620c36020f65624d6feb069970057f3f3e1e6ab6f6e473437047835"
   },
   {
    "url": "js/app/attribution-ui.js",
@@ -209,8 +214,8 @@
   },
   {
    "url": "js/app/follow-route.js",
-   "size": 7790,
-   "sha256": "0e7b6d26e8c57d198c99caf83c8afda00bb43a24e33059a38ba5cbbe809e47b5"
+   "size": 7906,
+   "sha256": "988e3c6d72acc1d38d73d1ec4a7437024cba4dbf8502aaeb80e62fe44e51243c"
   },
   {
    "url": "js/app/format.js",
@@ -254,8 +259,8 @@
   },
   {
    "url": "js/app/main.js",
-   "size": 74129,
-   "sha256": "3f8e26aed393645fe5b08b396ba732c0f49c9aaee6065cb1abbd56a3cfad3dc5"
+   "size": 74226,
+   "sha256": "d5187f56f6011cd4b3c3528d1a02c8060d7f225eacde09be0dc6cd0dc483c834"
   },
   {
    "url": "js/app/maj-rappel.js",
@@ -264,8 +269,8 @@
   },
   {
    "url": "js/app/map-style.js",
-   "size": 47027,
-   "sha256": "95119e4b43568f49bf52b08578fb23a61e476f05bb4d43606b3400066624a77d"
+   "size": 48719,
+   "sha256": "fd7241401e0ac54810a6ca57dcb072454031001a1865f10e04b2c4a130d0c76f"
   },
   {
    "url": "js/app/mastery-view.js",
@@ -423,6 +428,11 @@
    "sha256": "6da69e2147e1de2e988985052c6f6a6806e10023b9c7a2f10d6015f7ebb962a7"
   },
   {
+   "url": "js/app/skin.js",
+   "size": 912,
+   "sha256": "f025c27a8f4f06dcf95b78b3380a1c2cf08b798ba81fb96e86755e7954785a2d"
+  },
+  {
    "url": "js/app/sorties-ui.js",
    "size": 11476,
    "sha256": "1a17218549549f28f378e20f9c247f23910e9dc3a3ad37a3719a7ea1945c1f4d"
@@ -469,13 +479,13 @@
   },
   {
    "url": "js/app/ui-mode.js",
-   "size": 1906,
-   "sha256": "d693688bc668905981b82043c428133b2a5267e2fef2d7a200c79650a4e5ca6b"
+   "size": 2330,
+   "sha256": "44790b22171d138efe016ee56f362baa156795d5c09af43fc4bde4b91c94c814"
   },
   {
    "url": "js/app/ui-switch.js",
-   "size": 5286,
-   "sha256": "404771d58cdbd08467b07104a0fd162d504ac8667ee92d1e428d7e58f3b5809b"
+   "size": 5615,
+   "sha256": "41e605567c48009af18bab0bb35da8210e6ac15cc6e4a668ba1fad25cca234b7"
   },
   {
    "url": "js/app/ui2/fit.js",
@@ -504,8 +514,8 @@
   },
   {
    "url": "js/app/ui2/shell.js",
-   "size": 12833,
-   "sha256": "9e5807b27d6f8f6209cc8eae1c400b6f022e22c9ed30bbe4a34f5ad43a032588"
+   "size": 12834,
+   "sha256": "b731177f70fb3227f4245b3b917b6990bf5656a49b38606bbbb3632c1d45d1fc"
   },
   {
    "url": "js/app/welcome-ui.js",
@@ -519,8 +529,8 @@
   },
   {
    "url": "js/app/zone-contours.js",
-   "size": 39577,
-   "sha256": "931c80d1e02cdc56f827b7cfe1e9ec68caace169f2be8b20429c8c2db9befef4"
+   "size": 39671,
+   "sha256": "4726e9d13792af781250ecb48036ca45e018ef81a120cf0908274a8f86c36e04"
   },
   {
    "url": "js/app/zones-data.js",

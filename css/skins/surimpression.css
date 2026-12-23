@@ -1,0 +1,428 @@
+/*
+ * Habillage Surimpression (design/SURIMPRESSION.md, docs/PLAN_SURIMPRESSION.md).
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"][data-skin="surimpression"] ; aucune règle « @ ».
+ * app.css, ui2.css et plaque.css restent intacts : on redéfinit leurs jetons, puis on reprend leurs identifiants là où ils gagneraient.
+ */
+
+/* ---- Jetons (spec §3). Les noms --n2-t* sont lus par ui2/fit.js. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] {
+  --n2-fond: #FFFFFF;    /* jamais vu */
+  --n2-texte: #42104F;
+  --n2-trait: #42104F;
+  --n2-vu: #42104F;
+  --n2-action: #FF5A1F;  /* ce qui reste à faire ; jamais en texte sur blanc */
+  --n2-danger: #B00020;
+  --n2-tole: #D9D0DC;
+  --n2-titre: "Avenir Next Condensed", "Avenir Next", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --n2-corps: "Avenir Next Condensed", "Avenir Next", "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --n2-t1: 72px; --n2-t2: 26px; --n2-t3: 20px; --n2-t4: 18px; --n2-t5: 15px; --n2-texte-grand: 17px;
+
+  --sheet: #FFFFFF; --bg: #FFFFFF; --land: #F5F1F6; --ink: #42104F; --ink-soft: #6B4A75;
+  --line: #D9D0DC; --line-strong: #8A7391; --accent: #42104F; --forest: #1F6B4F;
+  --gold: #42104F; --gold-ink: #42104F; --gold-soft: #8CCFB0;
+  --ok: #1F6B4F; --warn: #FF5A1F; --bad: #B00020;
+  --r: 0px; --r-sheet: 0px; /* « 0px » et non « 0 » : --r-sheet entre dans des calc() */
+  --serif: var(--n2-titre); --sans: var(--n2-corps);
+}
+html[data-ui="nouvelle"][data-skin="surimpression"] body { font: 500 17px/1.3 var(--n2-corps); color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] :focus-visible { outline: 3px solid var(--n2-trait); outline-offset: 2px; }
+
+/* ---- Formes (spec §4) : coins droits, aucune ombre ; seule la position reste ronde. ---- */
+/* :where() ne pèse rien : les règles à !important plus précises (onglet actif) gardent la main sur celle-ci. */
+html[data-ui="nouvelle"][data-skin="surimpression"] *:not(:where(#live-dot *, #n2-marks *, #compass-layer *, #pin-cross *, #recenter-btn, input, .dmark, .dg)) { border-radius: 0 !important; box-shadow: none !important; }
+/* « * » n'atteint pas les pseudo-éléments arrondis. */
+html[data-ui="nouvelle"][data-skin="surimpression"] .psheet-grip::before,
+html[data-ui="nouvelle"][data-skin="surimpression"] .fr-item::before { border-radius: 0; }
+/* Double filet : la signature de la carte qui « se ferme ». Nulle part ailleurs. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home,
+html[data-ui="nouvelle"][data-skin="surimpression"] .sheet,
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-sheet,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-sheet,
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-card { border-top: 5px double var(--n2-trait); }
+
+/* ---- Barre (spec §5) : filet 5 + mentions 16 + onglets 49 = 70 px, ou 84 avec les mentions sur deux lignes. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"].n2-pret { --dock-h: calc(70px + var(--safe-bottom)); }
+html[data-ui="nouvelle"][data-skin="surimpression"].n2-pret.n2-deux-lignes { --dock-h: calc(84px + var(--safe-bottom)); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-mentions { height: 16px; font: 500 11px/16px var(--n2-corps); color: var(--ink-soft); }
+html[data-ui="nouvelle"][data-skin="surimpression"].n2-deux-lignes #n2-mentions { height: 30px; line-height: 15px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-tabs { height: 49px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-tabs button { border: 0; border-top: 1.5px solid var(--n2-trait); font-weight: 600; text-transform: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-partir { border: 0 !important; background: var(--n2-trait) !important; color: #FFF; }
+/* Onglet ouvert : fond blanc et trait de 4 px en bas (« Partir » n'a pas cet état). */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-tabs button[aria-expanded="true"] { background: var(--n2-fond); color: var(--n2-texte); box-shadow: inset 0 -4px 0 var(--n2-trait) !important; }
+
+/* ---- Menus Carnet, Réglages, Chercher : 360 px au plus, puis ils défilent. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu {
+  padding: 10px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
+  max-height: min(360px, calc(100% - var(--dock-h) - var(--safe-top)));
+}
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu-title { margin: 0 0 4px; font: 600 var(--n2-t3)/1.2 var(--n2-titre); text-transform: none; }
+/* flex:none : sans lui, les entrées se tasseraient au lieu de faire défiler le menu. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu-list button { flex: none; min-height: 48px; border-top: 1px solid var(--line); font: 600 var(--n2-texte-grand)/1.1 var(--n2-titre); text-transform: none; }
+/* Dans la barre et les menus, le contour de focus est rentré ; blanc sur « Partir », rempli de prune. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar button:focus-visible,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu button:focus-visible { outline: 3px solid var(--n2-trait); outline-offset: -4px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar #n2-partir:focus-visible { outline-color: #FFF; }
+
+/* ---- Accueil : 212 px au plus, en laissant 128 px à la puce et aux boutons au-dessus. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"].n2-pret #n2-home {
+  max-height: min(212px, calc(100vh - var(--dock-h) - var(--safe-top) - 128px));
+  max-height: min(212px, calc(100dvh - var(--dock-h) - var(--safe-top) - 128px)); /* ignorée sans dvh */
+  padding-block: 10px;
+}
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home-name { font-weight: 600; line-height: 1.1; text-transform: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home #n2-home-ville { min-height: 44px; text-transform: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home-line { font: 600 var(--n2-t4)/1.2 var(--n2-titre); text-transform: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home button {
+  min-height: 44px; margin-top: 8px; border: 1.5px solid var(--line-strong); font: 600 var(--n2-texte-grand)/1.1 var(--n2-titre); text-transform: none;
+}
+/* Le nom de commune est aussi un bouton de #n2-home : il garde l'allure d'un titre (sans bord ni marge). */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home #n2-home-ville { margin-top: 0; border: 0; font: inherit; }
+/* Deux identifiants, comme ui2.css : sinon ces boutons resteraient orange. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home #n2-home-localiser,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home #n2-home-regions { background: var(--n2-trait); border-color: var(--n2-trait); color: #FFF; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home button:focus-visible { outline: 3px solid var(--n2-trait); outline-offset: 2px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home #n2-home-localiser:focus-visible,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home #n2-home-regions:focus-visible { outline-color: #FFF; outline-offset: -4px; }
+
+/* Puce de zone : 44 px, deux lignes de 15 px au plus. */
+html[data-ui="nouvelle"][data-skin="surimpression"].n2-pret #zone-chip { height: 44px; padding-block: 4px; border: 1.5px solid var(--line-strong); font-size: var(--n2-t5); line-height: 1.1; }
+
+/* ==== Lot S2 (spec §6). Les jetons colorent déjà l'essentiel : on ne reprend que les tailles et ce qu'ils n'atteignent pas. ==== */
+/* ---- Boutons : 44 px, un seul rempli de prune par écran. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn { min-height: 44px; padding: 8px 14px; border-width: 1.5px; font-size: var(--n2-texte-grand); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.small { min-height: 44px; font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.danger { background: #FFF; border-color: var(--bad); color: var(--bad); }
+/* Plein rouge : seulement les trois suppressions définitives. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #del-go,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-resume-drop,
+html[data-ui="nouvelle"][data-skin="surimpression"] .souv-confirm .btn.danger { background: var(--bad); border-color: var(--bad); color: #FFF; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn:active { background: var(--land); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.primary:active,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-stop:active { background: var(--ink); opacity: .85; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn[disabled],
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.disabled,
+html[data-ui="nouvelle"][data-skin="surimpression"] #del-go[disabled] { opacity: 1; color: #6E6373; background: #EEEAF0; border-style: dashed; border-color: #6E6373; }
+/* « Installée » : un état, pas un bouton grisé. */
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.reg-act { min-width: 48px; font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.reg-act.done { background: transparent; border-color: transparent; color: var(--ok); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.primary:focus-visible { outline-color: #FFF; outline-offset: -4px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .ibtn,
+html[data-ui="nouvelle"][data-skin="surimpression"] .tr-chip,
+html[data-ui="nouvelle"][data-skin="surimpression"] #territory-btn,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-legend-btn,
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-btn { border-width: 1.5px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .tr-chip { min-height: 44px; font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #territory-btn { min-height: 44px; font-size: var(--n2-t5); }
+/* Recentrage : rond (c'est la position), sans ombre. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #recenter-btn { width: 48px; height: 48px; border-width: 1.5px; box-shadow: none; }
+/* Règles à identifiant de app.css, qui gagneraient sinon. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #profile-foot .btn-row .btn { min-height: 44px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #maj-rappel .btn { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #routes-action { min-height: 44px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .desc-more,
+html[data-ui="nouvelle"][data-skin="surimpression"] .crumb { font-size: var(--n2-t5); }
+/* Démarrer et Arrêter : pleine largeur. Arrêter enregistre, ce n'est pas une suppression : prune plein. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-start,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-stop { flex: 1 1 100%; min-height: 48px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-stop { background: var(--ink); border-color: var(--ink); color: #FFF; }
+/* En-tête de Zones : cinq boutons de 44 px et le titre tiennent dans 320 px (sans cela « Fermer » sortait de 13 px). */
+html[data-ui="nouvelle"][data-skin="surimpression"] .zsheet .panel-head { padding-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right)); gap: 4px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zsheet .head-btns { gap: 2px; }
+
+/* ---- Champs : 44 px, texte de 16 px au moins (en dessous, l'iPhone zoome à la saisie). ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] select,
+html[data-ui="nouvelle"][data-skin="surimpression"] input[type="search"],
+html[data-ui="nouvelle"][data-skin="surimpression"] input[type="text"],
+html[data-ui="nouvelle"][data-skin="surimpression"] input[type="number"],
+html[data-ui="nouvelle"][data-skin="surimpression"] input[type="date"] { min-height: 44px; padding: 6px 10px; border: 1.5px solid var(--line-strong); border-radius: 0; background: #FFF; color: var(--ink); font-family: var(--n2-corps); font-size: 16px; appearance: auto; }
+/* Mêmes valeurs, avec le poids qu'il faut contre les règles de app.css à identifiant ou à classe. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #profile-body select,
+html[data-ui="nouvelle"][data-skin="surimpression"] #profile-sheet-body select,
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-card select,
+html[data-ui="nouvelle"][data-skin="surimpression"] #souv-add input:not([type="radio"]),
+html[data-ui="nouvelle"][data-skin="surimpression"] #del-input,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dcontrols select,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zpop select,
+html[data-ui="nouvelle"][data-skin="surimpression"] .vrow input { min-height: 44px; border-width: 1.5px; border-radius: 0; font-size: 16px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .check { min-height: 44px; font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .check input { width: 20px; height: 20px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .field,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dcontrols .field,
+html[data-ui="nouvelle"][data-skin="surimpression"] .field-set legend { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .dropzone { border-width: 1.5px; font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] details { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] details.opts { border: 0; border-top: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); background: transparent; padding: 0; }
+/* ---- Onglets et bascules : un filet, et un trait de 4 px sous le choix en cours. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] .zmode { border: 0; border-bottom: 1.5px solid var(--line); background: transparent; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zmode .zmode-btn { min-height: 44px; border: 0; background: transparent; color: var(--ink-soft); font: 500 var(--n2-t5)/1.2 var(--n2-corps); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zmode .zmode-btn[aria-pressed="true"] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -4px 0 var(--ink) !important; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .seg,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-tabs { gap: 0; border-bottom: 1.5px solid var(--line); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .seg .btn,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-tabs .reg-tab { min-height: 44px; border: 0; background: transparent; color: var(--ink-soft); font-weight: 500; font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .seg .btn.on,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-tabs .reg-tab.on,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-tabs .reg-tab[aria-selected="true"] { background: transparent; color: var(--ink); font-weight: 600; box-shadow: inset 0 -4px 0 var(--ink) !important; }
+
+/* ---- Listes : pas de cartes, des filets ; nom 17, sous-ligne 15. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] .zgroup { border-bottom-width: 1.5px; font: 600 var(--n2-texte-grand)/1.2 var(--n2-titre); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .ztop,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stop { font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zname,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stop,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-n { font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zsub,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zrow .zmast,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zgroup .zmast,
+html[data-ui="nouvelle"][data-skin="surimpression"] .ssub,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-meta,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-g2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-gauge,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-pieces,
+html[data-ui="nouvelle"][data-skin="surimpression"] .poi-rest,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zpage,
+html[data-ui="nouvelle"][data-skin="surimpression"] .rfam,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dpartial,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dl-s,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dlist li,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dtiers,
+html[data-ui="nouvelle"][data-skin="surimpression"] .avec-souv,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zsheet #zones-summary { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-head,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-name { min-height: 48px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-empty { color: var(--ink-soft); font-size: var(--n2-texte-grand); text-align: left; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .souv-list li,
+html[data-ui="nouvelle"][data-skin="surimpression"] .fr-item { font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .dsector { padding: 6px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .dsector[aria-pressed="true"] { background: var(--land); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zrow.sel .zname::before,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dsector[aria-pressed="true"] .zname::before { content: "\203A  "; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .pbar,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-bar,
+html[data-ui="nouvelle"][data-skin="surimpression"] .pbar.big { height: 8px; background: #FFF; border: 1px solid var(--line-strong); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .pbar i,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-bar i { background: #8CCFB0; border-right: 2px solid var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zlevel,
+html[data-ui="nouvelle"][data-skin="surimpression"] .fr-month,
+html[data-ui="nouvelle"][data-skin="surimpression"] .kicker,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zsec,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dsub-t,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dsec-title,
+html[data-ui="nouvelle"][data-skin="surimpression"] .lv-label { font: 600 var(--n2-t5)/1.2 var(--n2-corps); letter-spacing: 0; text-transform: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .dsec > summary { font: 600 var(--n2-texte-grand)/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .counts { font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .counts .sub { font-size: var(--n2-t5); }
+
+/* ---- Fiches d'un lieu et d'une zone : 240 px au plus, « Fermer » toujours à l'écran. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-sheet,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-sheet { max-height: 240px; overflow-y: auto; padding: 6px 16px; gap: 4px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-sheet > *,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-sheet > * { flex: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-sheet .btn-row,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-sheet .btn-row { position: sticky; bottom: -6px; margin: 0; padding: 6px 0; background: var(--sheet); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .sheet-handle { display: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-head h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .ps-titles h2 { font-size: var(--n2-t3); font-weight: 600; line-height: 1.15; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #zs-dept,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-row,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-tile,
+html[data-ui="nouvelle"][data-skin="surimpression"] #ps-sub,
+html[data-ui="nouvelle"][data-skin="surimpression"] #ps-state,
+html[data-ui="nouvelle"][data-skin="surimpression"] #ps-desc,
+html[data-ui="nouvelle"][data-skin="surimpression"] .poi-desc,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-free { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-tile,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-tile.gold { padding: 0; border: 0; background: transparent; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-tile strong,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-tile.gold strong { font-size: var(--n2-texte-grand); color: var(--ink); }
+/* ---- Cartes : plus de boîte, un filet en haut. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-card,
+html[data-ui="nouvelle"][data-skin="surimpression"] #route-card,
+html[data-ui="nouvelle"][data-skin="surimpression"] #domain-card,
+html[data-ui="nouvelle"][data-skin="surimpression"] .lv-card,
+html[data-ui="nouvelle"][data-skin="surimpression"] .title-block,
+html[data-ui="nouvelle"][data-skin="surimpression"] .bonus-box,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tile,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tile.gold,
+html[data-ui="nouvelle"][data-skin="surimpression"] .btn.row-link,
+html[data-ui="nouvelle"][data-skin="surimpression"] .souv-group,
+html[data-ui="nouvelle"][data-skin="surimpression"] details.souv-y,
+html[data-ui="nouvelle"][data-skin="surimpression"] .lv-hero { padding: 8px 0; border: 0; border-top: 1.5px solid var(--ink); background: transparent; }
+html[data-ui="nouvelle"][data-skin="surimpression"] details.souv-m { padding: 0; border: 0; border-top: 1px solid var(--line); background: transparent; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-card .big,
+html[data-ui="nouvelle"][data-skin="surimpression"] #domain-card .big,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tile strong { font-size: 26px; font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .lv-big { font-size: 40px; font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #reveal-level { font-size: var(--n2-t1); font-weight: 600; color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tiles > .stat-tile,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tiles > .row-link { min-height: 64px; padding: 8px 0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .row-link strong,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tiles > .row-link strong { font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .row-link span,
+html[data-ui="nouvelle"][data-skin="surimpression"] .stat-tile span,
+html[data-ui="nouvelle"][data-skin="surimpression"] .lv-sub,
+html[data-ui="nouvelle"][data-skin="surimpression"] .lv-card p,
+html[data-ui="nouvelle"][data-skin="surimpression"] .thr,
+html[data-ui="nouvelle"][data-skin="surimpression"] .mastery-line,
+html[data-ui="nouvelle"][data-skin="surimpression"] .poibox,
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-card .lines,
+html[data-ui="nouvelle"][data-skin="surimpression"] #domain-card .lines,
+html[data-ui="nouvelle"][data-skin="surimpression"] #route-card .lines,
+html[data-ui="nouvelle"][data-skin="surimpression"] #zone-card .sub,
+html[data-ui="nouvelle"][data-skin="surimpression"] #domain-card .sub,
+html[data-ui="nouvelle"][data-skin="surimpression"] #route-card .sub,
+html[data-ui="nouvelle"][data-skin="surimpression"] .souv-group .sub,
+html[data-ui="nouvelle"][data-skin="surimpression"] .about-list,
+html[data-ui="nouvelle"][data-skin="surimpression"] #reveal-list .hl span,
+html[data-ui="nouvelle"][data-skin="surimpression"] #reveal-list .step,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reveal-hint { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-souv strong { color: var(--ink); }
+
+/* ---- Fenêtres : blanc, bord prune. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #welcome,
+html[data-ui="nouvelle"][data-skin="surimpression"] #regions-invite,
+html[data-ui="nouvelle"][data-skin="surimpression"] #attrib-pop,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zpop,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-legend,
+html[data-ui="nouvelle"][data-skin="surimpression"] #pin-bar,
+html[data-ui="nouvelle"][data-skin="surimpression"] #update-bar,
+html[data-ui="nouvelle"][data-skin="surimpression"] #maj-rappel,
+html[data-ui="nouvelle"][data-skin="surimpression"] .psheet-box,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-sheet,
+html[data-ui="nouvelle"][data-skin="surimpression"] .reg-progress { background: #FFF; border: 1.5px solid var(--ink); }
+/* La boussole garde son double filet en haut. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-card { border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); border-left: 1.5px solid var(--ink); }
+/* Premier lancement : collé au bas, sur toute la largeur. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #welcome,
+html[data-ui="nouvelle"][data-skin="surimpression"] #regions-invite { left: 0; right: 0; bottom: var(--dock-h); border-left: 0; border-right: 0; padding: 10px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left)); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #welcome h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] #regions-invite h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .ap-head h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .pl-head h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .sheet h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .panel-head h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] .fs-panel h2,
+html[data-ui="nouvelle"][data-skin="surimpression"] #import-panel h2 { font-size: var(--n2-t3); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .fs-panel h3 { font-size: var(--n2-texte-grand); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #welcome p,
+html[data-ui="nouvelle"][data-skin="surimpression"] #regions-invite p,
+html[data-ui="nouvelle"][data-skin="surimpression"] #attrib-pop p,
+html[data-ui="nouvelle"][data-skin="surimpression"] #attrib-pop .ap-more,
+html[data-ui="nouvelle"][data-skin="surimpression"] .sheet p,
+html[data-ui="nouvelle"][data-skin="surimpression"] .fs-panel p,
+html[data-ui="nouvelle"][data-skin="surimpression"] #import-panel p,
+html[data-ui="nouvelle"][data-skin="surimpression"] #storage-line,
+html[data-ui="nouvelle"][data-skin="surimpression"] #import-current,
+html[data-ui="nouvelle"][data-skin="surimpression"] .vrow .dflt,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-legend-list li,
+html[data-ui="nouvelle"][data-skin="surimpression"] #poi-legend-note,
+html[data-ui="nouvelle"][data-skin="surimpression"] #halo-legend,
+html[data-ui="nouvelle"][data-skin="surimpression"] #souv-legend,
+html[data-ui="nouvelle"][data-skin="surimpression"] #pin-bar,
+html[data-ui="nouvelle"][data-skin="surimpression"] #update-bar,
+html[data-ui="nouvelle"][data-skin="surimpression"] #update-force,
+html[data-ui="nouvelle"][data-skin="surimpression"] #zones-pending,
+html[data-ui="nouvelle"][data-skin="surimpression"] .loading-hint,
+html[data-ui="nouvelle"][data-skin="surimpression"] #fatal-text,
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-card .note,
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-card .cc-flair,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-compass-legend,
+html[data-ui="nouvelle"][data-skin="surimpression"] .cc-chev { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-summary,
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-main { font-size: var(--n2-texte-grand); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .psheet-back { background: rgba(66, 16, 79, .45); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #busy { background: rgba(255, 255, 255, .97); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .loading-title { font-weight: 600; font-size: 26px; letter-spacing: 0; text-transform: none; }
+
+/* ---- Messages et états. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] .toast { font-size: var(--n2-t5); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .toast.xp { border-color: #8CCFB0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .toast.mastery { background: #8CCFB0; color: var(--ink); border-color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .note { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .warn,
+html[data-ui="nouvelle"][data-skin="surimpression"] .warn-box,
+html[data-ui="nouvelle"][data-skin="surimpression"] .free-banner,
+html[data-ui="nouvelle"][data-skin="surimpression"] .zsouv { background: #FFE3D6; border: 1.5px solid var(--ink); color: var(--ink); font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .badge.veh,
+html[data-ui="nouvelle"][data-skin="surimpression"] .badge.forced,
+html[data-ui="nouvelle"][data-skin="surimpression"] .badge-m,
+html[data-ui="nouvelle"][data-skin="surimpression"] .pill,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dstate { background: #FFF; border-color: var(--ink); color: var(--ink); font-size: 12px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .badge-m,
+html[data-ui="nouvelle"][data-skin="surimpression"] .dstate.s-maitrise,
+html[data-ui="nouvelle"][data-skin="surimpression"] .s-maitrise { background: #8CCFB0; border-color: var(--ink); color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .mastery-line.mastered { background: #8CCFB0; border-color: var(--ink); color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .souv-confirm { background: #FFE3D6; border-color: var(--bad); }
+/* ---- Couleurs écrites en dur dans app.css. Les légendes .souv-swatch et .dg gardent celles de la carte. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-dot i { background: rgba(66, 16, 79, .16); border-color: rgba(66, 16, 79, .6); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #pin-cross i { background: rgba(66, 16, 79, .18); box-shadow: 0 0 0 2px rgba(255, 255, 255, .9); }
+/* Pas le rond proposé (.cp-cur) : ui2.css le remplit d'orange. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #compass-layer .cp-circle:not(.cp-cur) { background: rgba(66, 16, 79, .08); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward-media { background: rgba(255, 255, 255, .12); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .rw-xp small,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward-why { color: #FFF; }
+
+/* ---- Accueil, position refusée ou inconnue : les deux autres choix côte à côte, pour que les trois tiennent sous 212 px. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home:not([hidden]):has(#n2-home-localiser) { display: grid; grid-template-columns: 1fr 1fr; align-content: start; column-gap: 8px; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home:has(#n2-home-localiser) > * { grid-column: 1 / -1; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home:has(#n2-home-localiser) > #n2-home-centre,
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home:has(#n2-home-localiser) > #n2-home-ailleurs { grid-column: auto; padding-inline: 4px; font-size: var(--n2-t5); }
+
+/* ==== Lot S3 : direct (spec §7). Une seule surface à la fois ; aucun calcul ni message n'est touché. ==== */
+/* Panneau ouvert : le bandeau s'efface (un seul avertissement). La pastille « ? à 90 m » reste, en haut, hors de la fiche. */
+html[data-ui="nouvelle"][data-skin="surimpression"] body:has(#live-panel:not([hidden])) #live-bar { display: none; }
+/* Bandeau masqué : live-ui.js mesurerait 0 px et les annonces monteraient sous l'encoche (posé sur body, qui prime sur <html>). */
+html[data-ui="nouvelle"][data-skin="surimpression"] body:has(#live-panel:not([hidden])) { --live-bar-bottom: calc(12px + var(--safe-top)); }
+/* 340 px au plus ; les règles de ui2.css (reprise, échec), plus précises, laissent toujours le panneau monter. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel { max-height: 340px; padding: 8px calc(16px + var(--safe-right)) 8px calc(16px + var(--safe-left)); }
+/* Avant le départ : pas de zéros. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel:has(#live-stop[hidden]) #live-stats { display: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel :is(#live-st-state, #live-st-pts, #live-st-mode, #live-st-pos) { display: none; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel dt:has(+ :is(#live-st-state, #live-st-pts, #live-st-mode, #live-st-pos)) { display: none; }
+/* Trois chiffres côte à côte ; la précision, au texte long, prend la place restante et passe à la ligne. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-stats { grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: auto auto; grid-auto-flow: column; column-gap: 10px; margin: 6px 0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-stats dt { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-stats dd { text-align: left; font-size: clamp(22px, calc(100vw - 298px), 26px); font-weight: 600; } /* 22 px à 320 de large, 26 dès 324 */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel .acc { font-size: var(--n2-texte-grand); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel .acc.good { color: var(--forest); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel .acc.mid { color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel .acc.poor { color: var(--bad); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-warn { font-size: var(--n2-t5); margin: 4px 0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel > .btn-row { margin: 6px 0; }
+/* La liste des annonces dépassait du panneau à 320 px. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-panel select { max-width: 100%; min-width: 0; }
+/* ---- Panneau fermé : le bandeau seul, vitesse en grand. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar { font-size: var(--n2-t5); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-speed-val { font-size: 40px; font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-speed-unit,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-mode,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-route-state,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-compass,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .warn { font-size: var(--n2-t5); }
+/* Couleurs écrites en dur dans app.css, sur fond prune. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .rec { color: var(--n2-action); }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .acc.good,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .acc.mid { color: #8CCFB0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .acc.poor { color: #FFE3D6; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-approach { border: 1.5px solid var(--ink); font-size: var(--n2-texte-grand); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-banner,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward { border-color: #8CCFB0; }
+/* ---- Barres de progression (chargement, attente, régions, import) : mêmes couleurs que les barres des listes. ---- */
+html[data-ui="nouvelle"][data-skin="surimpression"] progress { appearance: none; -webkit-appearance: none; height: 8px; border: 1px solid var(--line-strong); background: #FFF; }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress::-webkit-progress-bar { background: #FFF; }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress::-webkit-progress-value { background: #8CCFB0; border-right: 2px solid var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress::-moz-progress-bar { background: #8CCFB0; }
+/* Durée inconnue : hachures fixes (aucune animation possible sans règle « @ »). */
+html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate { background: repeating-linear-gradient(135deg, #8CCFB0 0 8px, #FFF 8px 16px); }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate::-webkit-progress-bar { background: transparent; }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate::-moz-progress-bar { background: transparent; }
+/* Récompense d'un lieu : rien sous 15 px. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward-why,
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward-note { font-size: var(--n2-t5); }
+
+/* ==== Lot S4 : carte (spec §8). Les couleurs de la carte sont dans map-style.js ; ici, la seule pastille de légende écrite en CSS. ==== */
+/* « Vue d'explorateur » : le vert du vu sous le brouillard blanc léger (explorerView.haloAlpha, 0,3). */
+html[data-ui="nouvelle"][data-skin="surimpression"] .halo-swatch { background: #AEDDC8; }

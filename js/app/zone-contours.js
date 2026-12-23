@@ -24,13 +24,14 @@
  *
  * Contrat : aucune fonction exportée ne lève ; les fonctions faillibles renvoient {ok, error, data} ; tout `catch` logue.
  */
-import { levelLayerIds, communeLineLayerIds } from './map-style.js';
+import { levelLayerIds, communeLineLayerIds, INK_RGB } from './map-style.js';
 
 /** Taille du monde à zoom 0 dans MapLibre (px CSS) : worldSize = 512 · 2^zoom. */
 const WORLD_PX = 512;
 /** Encre (même teinte que atlas-ink.js) et papier du liseré. */
-const INK = '42,33,24';
-const PAPER = '244,236,216';
+// Encre et liseré, prune et blanc en Surimpression (design/SURIMPRESSION.md §8).
+const INK = INK_RGB.ink;
+const PAPER = INK_RGB.paper;
 /** Nombre maximal de niveaux d'économie ; le dernier niveau passe en trait plein. */
 const MAX_LEVEL = 3;
 /** Taille de la fenêtre glissante pour la médiane des coûts (images). */

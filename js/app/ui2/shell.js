@@ -55,7 +55,7 @@ function addCompassLegend() {
     if (!head?.parentNode) { console.error('ui2/shell | légende de la boussole : carte absente'); return; }
     const p = document.createElement('p');
     p.id = 'n2-compass-legend';
-    p.textContent = 'Rond jaune : zone proposée. Pointillés : les autres.';
+    p.textContent = 'Rond orange : zone proposée. Pointillés : les autres.';
     head.parentNode.insertBefore(p, head.nextSibling);
   } catch (e) { console.error('ui2/shell | légende de la boussole impossible', e); }
 }

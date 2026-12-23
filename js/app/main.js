@@ -15,7 +15,7 @@ import { loadConfig, configGridKey } from '../core/config.js';
 import { gridForConfig, isBandGrid } from '../core/grid-bands.js';
 import { loadJson } from './origin-files.js';
 import { registerPmtiles } from './pmtiles-source.js';
-import { buildStyle, PALETTE, setPieceDepts, resetPieceDepts, setMapPieces, setMapFonds } from './map-style.js';
+import { buildStyle, PALETTE, INK_RGB, setPieceDepts, resetPieceDepts, setMapPieces, setMapFonds } from './map-style.js';
 import { newPlanes } from '../core/world.js';
 import { createFogLayer } from './fog-layer.js';
 import { createAtlasInk } from './atlas-ink.js';
@@ -418,7 +418,7 @@ async function start() {
     map, container: map.getContainer(), grid, planes,
     fogRgb: PALETTE.fog, glimpseRgb: PALETTE.fogGlimpse, alphaUnknown: PALETTE.fogAlpha, alphaGlimpse: PALETTE.glimpseAlpha,
     alphaMastered: cfg.ui.masteredFogOpacity, // voile atténué dans les communes maîtrisées (réglage ui.masteredFogOpacity)
-    hatch: { rgb: PALETTE.hatchRgb, alpha: PALETTE.hatchAlpha },
+    hatch: PALETTE.hatchAlpha ? { rgb: PALETTE.hatchRgb, alpha: PALETTE.hatchAlpha } : null, // opacité nulle : aucun motif à peindre
     souvenir: { rgb: PALETTE.fogSouvenir, alpha: PALETTE.souvenirAlpha }, // 4e état « souvenir » (inactif tant qu'aucun plan n'est posé)
     halo: { rgb: PALETTE.fog, alpha: cfg.explorerView.haloAlpha }, // brouillard léger de la vue d'explorateur (inactif tant qu'aucun plan halo n'est posé)
   });
@@ -436,7 +436,7 @@ async function start() {
   // Encre d'atlas (DZ2/DZ3) : canvas juste au-dessus du brouillard (créé tout de suite après lui : même z-index, ordre du DOM). Chargement
   // paresseux d'atlas.json ; jamais fatal : sans lui l'appli se comporte exactement comme avant.
   try {
-    const inkR = createAtlasInk({ map, container: map.getContainer(), cfg: cfg.atlas, overlay, fogVersion: () => (app.fog ? app.fog.stats().draws : 0) });
+    const inkR = createAtlasInk({ map, container: map.getContainer(), cfg: cfg.atlas, overlay, colors: INK_RGB, fogVersion: () => (app.fog ? app.fog.stats().draws : 0) });
     if (inkR.ok) app.atlasInk = inkR.data;
     else console.error('main | encre d\'atlas indisponible | %s', inkR.error);
   } catch (e) { console.error('main | encre d\'atlas indisponible', e); }
