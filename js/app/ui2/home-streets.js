@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * ui2/home-streets.js — grandes rues et eau en gris léger dans un rond de 700 m autour de la destination de l'accueil
+ * ui2/home-streets.js — grandes rues et eau en gris clair dans un rond de 700 m autour de la destination de l'accueil
  * (docs/CORRECTION_ACCUEIL_DEPART.md, étapes 10b-1 et 10b-2 ; docs/ETUDE_RUES_GRISES.md).
  *
  * Un canvas de la taille du rond, posé au-dessus de la carte et du brouillard, sous les repères. Les formes sont lues dans les cartes
@@ -209,7 +209,7 @@ export function setupHomeStreets(ctx) {
         g.save();
         g.beginPath(); g.arc(r, r, r, 0, 2 * Math.PI); g.clip();
         // Traits et surfaces opaques : la transparence est celle du calque (feuille de style), les doublons ne foncent pas.
-        g.fillStyle = g.strokeStyle = '#111111';
+        g.fillStyle = g.strokeStyle = '#E4E0E8'; // gris clair de la carte « ardoise », plein (le calque n'est plus translucide)
         g.lineWidth = LINE_PX; g.lineJoin = 'round'; g.lineCap = 'round';
         const world = 512 * Math.pow(2, zoom); // taille du monde en pixels ; la destination est au centre du canvas
         const trace = (/** @type {Float64Array} */ f) => {

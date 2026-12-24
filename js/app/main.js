@@ -15,7 +15,7 @@ import { loadConfig, configGridKey } from '../core/config.js';
 import { gridForConfig, isBandGrid } from '../core/grid-bands.js';
 import { loadJson } from './origin-files.js';
 import { registerPmtiles } from './pmtiles-source.js';
-import { buildStyle, PALETTE, INK_RGB, setPieceDepts, resetPieceDepts, setMapPieces, setMapFonds } from './map-style.js';
+import { buildStyle, installPatterns, PALETTE, INK_RGB, setPieceDepts, resetPieceDepts, setMapPieces, setMapFonds } from './map-style.js';
 import { newPlanes } from '../core/world.js';
 import { createFogLayer } from './fog-layer.js';
 import { createAtlasInk } from './atlas-ink.js';
@@ -362,6 +362,7 @@ async function start() {
       }
     },
   });
+  installPatterns(map); // motifs de la carte, fabriqués à la demande du style (habillage seulement ; ne lève jamais)
   map.touchZoomRotate.disableRotation();
   map.keyboard.disableRotation();
   app.map = map;
@@ -554,6 +555,8 @@ async function start() {
       missingRegion: (ext) => missingRegionName(app.catalog, app.territories, ext),
       onRoutesFocus: (f) => { try { if (app.routesLayer) { if (f.off) app.routesLayer.hide(); else app.routesLayer.show(f); } } catch (e) { console.error('main | carte des itinéraires indisponible', e); } },
       getMasteryInfo: (z) => (app.progress ? app.progress.masteryInfo(z) : null),
+      carteOccupee: () => ['ski', 'domaine', 'itineraires', 'itineraire'].includes(app.n2?.courant?.()),
+      getCentre: () => app.n2Centre?.() ?? null, // nouvelle interface : « près de moi » part du centre visible
       poiHit: (pt) => { try { return !!(app.poiLayer && app.poiLayer.hitTest(pt)); } catch (e) { console.error('main | toucher de lieu impossible', e); return false; } },
     });
   } catch (e) { console.error('main | vue zones indisponible', e); }
@@ -563,7 +566,7 @@ async function start() {
       map, cfg, getModel: () => app.zones || null, getMastery: () => app.mastery || null, getSouvenirs: () => app.souvenirState || null,
       isLive: () => !!(app.liveUi && app.liveUi.state() !== 'idle'),
       getFollow: () => (app.liveUi ? app.liveUi.getFollow() : null), // P2-2 : en sortie, la puce suit la position (masquée si on roule vite ou en véhicule)
-      getAnchor: () => app.n2Home?.anchor?.() ?? null, // nouvelle interface : la position cadrée par l'accueil, hors du centre de l'écran
+      getAnchor: () => app.n2Centre?.() ?? app.n2Home?.anchor?.() ?? null, // nouvelle interface : le centre visible au-dessus de la feuille, sinon la position cadrée par l'accueil
       openZone: (z) => { if (app.zonesView) { app.zonesView.open(); app.zonesView.select(z, false); } }, // ouvre Zones sur la zone, sans bouger la carte
     });
     if (zc.ok) app.zoneChip = zc.data; else console.error('main | puce de zone indisponible | %s', zc.error);
@@ -603,7 +606,7 @@ async function start() {
       getCompass: () => app.compass || null,    // boussole d'exploration en direct (Lot 3 C, G0)
       getFollowRoute: () => app.followRoute || null,
       onOpen: () => closePanels('live'),
-      onFix: () => { try { if (app.zoneChip) app.zoneChip.refresh(); } catch (e) { console.error('main | puce de zone non rafraîchie (position)', e); } }, // une mise à jour par point GPS (apaisée par la puce)
+      onFix: () => { try { if (app.zoneChip) app.zoneChip.refresh(); } catch (e) { console.error('main | puce de zone non rafraîchie (position)', e); } relayerPosition(); }, // une mise à jour par point GPS (apaisée par la puce)
       onSaved: async () => { await refreshStatus(); planesChanged(); },
     });
     void app.liveUi.checkInterrupted();
@@ -727,6 +730,7 @@ async function startNewUi() {
     markBootOk();
   } catch (e) {
     console.error('main | nouvelle interface indisponible, retour à l\'ancienne', e);
+    try { app.n2?.retirer(); } catch (e2) { console.error('main | écrans neufs non retirés', e2); }
     fallbackToOldUi();
   }
 }
@@ -890,6 +894,43 @@ async function remindPhotos() {
   } catch (e) { console.error('main | photos : rappel', e); }
 }
 
+/** Vrai tant que les données de zones se lisent : jamais deux chargements à la fois. */
+let zonesEnCours = false;
+
+/**
+ * « Réessayer » : relance le chargement des zones après un échec. Sans effet si elles sont là.
+ * @returns {Promise<{ok:boolean, error:string|null, data:null}>}
+ */
+async function relancerZones() {
+  try {
+    if (!app.zones) {
+      if (zonesEnCours) return { ok: false, error: 'chargement des zones en cours', data: null };
+      if (!app.grid || !app.cfg || !app.planes) return { ok: false, error: 'démarrage inachevé', data: null };
+      app.zonesError = '';
+      await loadZones(app.grid, app.cfg, app.planes);
+    }
+    return app.zones ? { ok: true, error: null, data: null } : { ok: false, error: String(app.zonesError || 'zones indisponibles'), data: null };
+  } catch (e) {
+    console.error('main | relance des zones impossible', e);
+    return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+  }
+}
+app.relancerZones = relancerZones;
+
+/** Écrans qui suivent la position pendant le direct. @type {Set<(p:{lat:number, lon:number, at:number})=>void>} */
+const suiveurs = new Set();
+/** S'abonne aux positions du direct ; rend la fonction de désabonnement. @param {(p:{lat:number, lon:number, at:number})=>void} fn */
+app.surPosition = (fn) => { suiveurs.add(fn); return () => { suiveurs.delete(fn); }; };
+
+/** Transmet la dernière position du direct aux abonnés ; un abonné en échec n'arrête ni les autres ni l'enregistrement. */
+function relayerPosition() {
+  try {
+    const p = suiveurs.size ? app.liveUi?.getLastPos() : null;
+    if (!p) return;
+    for (const fn of suiveurs) { try { fn(p); } catch (e) { console.error('main | suiveur de position en échec', e); } }
+  } catch (e) { console.error('main | position du direct non relayée', e); }
+}
+
 /**
  * Charge les données de zones sans bloquer l'affichage ; informe la vue à l'arrivée (ou en cas d'échec).
  * @param {import('../core/grid.js').Grid} grid
@@ -897,6 +938,7 @@ async function remindPhotos() {
  * @param {{explored:any, glimpse:any}} planes
  */
 async function loadZones(grid, cfg, planes) {
+  zonesEnCours = true;
   setLoading('zones', 0);
   setPending('Zones en cours de chargement…');
   try {
@@ -916,6 +958,7 @@ async function loadZones(grid, cfg, planes) {
     app.zonesError = 'Données de zones indisponibles : ' + (e instanceof Error ? e.message : String(e));
     console.error('main | chargement des zones', e);
   }
+  zonesEnCours = false;
   setLoading('zonesCalc', 0);
   // Contenus : un échec ici ne doit jamais empêcher la fermeture de l'écran de chargement (closeLoading plus bas).
   try { if (app.poiLayer) app.poiLayer.refresh(); } catch (e) { console.error('main | repères non rafraîchis', e); }

@@ -1,0 +1,117 @@
+/*
+ * Nouvelle interface : styles du lot L5 (Partir et la sortie en cours), d'après les maquettes 11 et 12.
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"] ; aucune règle « @ ».
+ * Les commandes déplacées de l'ancien panneau sont visées par leur identifiant.
+ */
+
+/* ---- Choix de départ : puce à gauche (maquette 11), titre et précision. ---- */
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-departs .n2-choix { justify-content: flex-start; min-height: 48px; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-departs .n2-choix::after { order: -1; }
+html[data-ui="nouvelle"] #n2-ecran .n2-departs .n2-lien { display: block; width: 100%; text-align: left; border-top: 1px solid var(--line); }
+
+/* ---- Démarrer et Arrêter : dessin de 34 à 40 px, cible de 44. ---- */
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-start,
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-stop,
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-retry { min-height: 48px; margin: 0; padding: 0 36px; border: 4px solid transparent; border-inline-width: 0; background: var(--n2-trait) padding-box; color: #FFF; font: 600 15px/1.2 var(--n2-corps); text-transform: none; cursor: pointer; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-start[hidden],
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-stop[hidden],
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-retry[hidden] { display: none; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-start:disabled { opacity: .4; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-direct .n2-actions { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 0; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-actions #live-start,
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-actions #live-retry { width: 100%; }
+
+/* ---- Messages, avertissement, reprise, itinéraire. ---- */
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-msg { margin: 6px 0; font-size: 13px; color: var(--ink-soft); }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-msg.err { color: var(--bad); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-msg[hidden] { display: none; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-warn { margin: 6px 0; padding: 0; border: 0; background: transparent; color: var(--ink-soft); font: 500 13px/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"] #n2-ecran #live-resume[hidden], html[data-ui="nouvelle"] #n2-ecran #live-route-box[hidden] { display: none; }
+html[data-ui="nouvelle"] #n2-ecran #live-resume .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+html[data-ui="nouvelle"] #n2-ecran #live-route-box select { width: 100%; min-width: 0; }
+html[data-ui="nouvelle"] #n2-ecran .n2-direct .note { margin: 4px 0; font-size: 13px; color: var(--ink-soft); }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-vers-options { justify-content: space-between; cursor: pointer; }
+
+/* ---- Options. ---- */
+html[data-ui="nouvelle"] #n2-ecran .n2-options .check { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--line); }
+html[data-ui="nouvelle"] #n2-ecran .n2-options .check input { flex: none; min-height: 0; width: 20px; height: 20px; accent-color: var(--n2-trait); }
+html[data-ui="nouvelle"] #n2-ecran .n2-options select { width: 100%; min-width: 0; }
+/* État de l'écran allumé : rien à dire, pas de cadre vide. */
+html[data-ui="nouvelle"] #n2-ecran #live-wake-state:empty { display: none; }
+
+/* ---- Sortie en cours : trois chiffres, Arrêter. ---- */
+html[data-ui="nouvelle"] #n2-ecran .n2-chiffres { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, .8fr); column-gap: 8px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-chiffre { min-width: 0; display: flex; flex-direction: column; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-st-time,
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-st-dist,
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-speed-val { margin: 0; min-width: 0; text-align: left; white-space: nowrap; color: var(--n2-texte); font: 600 clamp(21px, 7.2vw, 28px)/1.15 var(--n2-titre); font-variant-numeric: tabular-nums; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #live-mode { margin: 0; font: 500 12px/1.2 var(--n2-corps); color: var(--ink-soft); white-space: normal; }
+html[data-ui="nouvelle"] #n2-ecran .n2-arret { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-vers { margin: 4px 0 0; }
+html[data-ui="nouvelle"] #n2-ecran .n2-vers:empty { display: none; }
+
+html[data-ui="nouvelle"] #n2-ecran .n2-details summary { min-height: 44px; font: 600 14px/44px var(--n2-corps); cursor: pointer; }
+html[data-ui="nouvelle"] #n2-ecran .n2-details dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-details dt { color: var(--ink-soft); }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-details dd { margin: 0; font-size: 13px; text-align: left; }
+
+/* ---- Bandeau du direct (maquette 12) : de petites étiquettes claires posées sur la carte, sans bloc sombre. ---- */
+/* Il reste visible derrière le panneau masqué (l'habillage le cachait), sous l'encoche. */
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar:not([hidden]),
+html[data-ui="nouvelle"][data-skin][data-skin] body:has(#live-panel:not([hidden])) #live-bar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 4px; }
+html[data-ui="nouvelle"][data-skin][data-skin] body:has(#live-panel:not([hidden])):has(#live-bar:not([hidden])) { --live-bar-bottom: inherit; }
+/* La rangée du badge et du bouton est masquée : le bandeau monte à sa place et laisse la hauteur à la feuille. */
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar { top: calc(8px + var(--safe-top)); left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); padding: 0; border: 0; background: transparent; color: var(--ink); }
+/* Une étiquette par information ; l'attribut hidden garde la main. */
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar > :not([hidden]) { box-sizing: border-box; max-width: 100%; min-width: 0; margin: 0; padding: 4px 10px; border: 1px solid var(--line); background: #FFF; color: var(--ink); font: 600 13px/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar > .warn:not([hidden]) { background: #FFE3D6; }
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar .rec { color: var(--ink); font-weight: 600; }
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar .acc { color: var(--ink); }
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar .acc.poor { color: var(--bad); }
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar #live-speed-val { font-size: 26px; line-height: 1.1; }
+html[data-ui="nouvelle"][data-skin][data-skin] #live-bar :is(#live-speed-unit, #live-mode) { margin: 0; font-size: 13px; color: var(--ink-soft); }
+/* En sortie, la feuille s'arrête sous le bandeau, quelle que soit sa hauteur choisie : les chiffres ne sont jamais recouverts.
+   scroll-margin-top est lu par ui2/ecran.js. */
+html[data-ui="nouvelle"] body:has(#live-bar:not([hidden])) #n2-ecran { scroll-margin-top: var(--live-bar-bottom, calc(120px + var(--safe-top))); max-height: calc(100% - var(--dock-h) - var(--live-bar-bottom, calc(120px + var(--safe-top)))); }
+
+/* ---- Chiffres dans la feuille : le bandeau se réduit à l'état, au GPS et à la zone à découvrir. ---- */
+html[data-ui="nouvelle"].n2-sortie #live-bar-main { font-size: 0 !important; }
+html[data-ui="nouvelle"][data-skin][data-skin].n2-sortie #live-bar-main .rec,
+html[data-ui="nouvelle"][data-skin][data-skin].n2-sortie #live-bar-acc { margin-right: 8px; font-size: 13px; }
+html[data-ui="nouvelle"][data-skin][data-skin].n2-sortie #live-bar #live-speedrow, html[data-ui="nouvelle"][data-skin][data-skin].n2-sortie #live-bar > .warn { display: none; }
+/* La récompense et le recentrage se posent au-dessus de la feuille, pas sur les chiffres. */
+html[data-ui="nouvelle"][data-skin].n2-sortie #live-bar:not([hidden]) ~ #live-reward { bottom: calc(var(--dock-h) + var(--n2-feuille, 0px) + 8px); }
+html[data-ui="nouvelle"][data-skin].n2-sortie #recenter-btn { bottom: calc(var(--dock-h) + var(--n2-feuille, 0px) + 8px); }
+
+/* ---- Sortie sur écran court : la feuille s'arrête juste sous « Arrêter » pour laisser la carte ; tirée vers le haut, elle reprend sa taille. ---- */
+html[data-ui="nouvelle"].n2-court:not(.n2-alerte) body:has(#live-bar:not([hidden])) #n2-ecran[data-snap="half"]:not(:has(#n2-ecran-poignee:active, #n2-ecran-tete:active)) { max-height: 196px; }
+html[data-ui="nouvelle"].n2-court #n2-ecran-poignee { height: 12px; }
+html[data-ui="nouvelle"].n2-court #n2-ecran #n2-ecran-titre { padding: 0; }
+
+/* ---- Fiche de commune sur écran court (classe posée par ecrans/commune.js) : resserrée pour que les lieux à trouver se lisent en entier. ---- */
+html[data-ui="nouvelle"] #n2-ecran:has(.n2-fiche-courte) #n2-ecran-titre { padding: 0; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fiche-courte p { margin-bottom: 1px; line-height: 1.2; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fiche-courte .n2-grand { font-size: 22px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fiche-courte .n2-barre { margin-block: 2px 3px; }
+
+/* ---- Carnet pendant une sortie sur écran court (classe posée par ecrans/carnet.js) : la place va au journal. ---- */
+html[data-ui="nouvelle"] #n2-ecran .n2-carnet.n2-a-l-etroit { display: flex; flex-direction: column; }
+/* Sous la liste : le rappel de sauvegarde, le résumé puis « Ajouter des sorties ». */
+html[data-ui="nouvelle"] #n2-ecran .n2-carnet.n2-a-l-etroit > :is(.n2-sauvegarde, .n2-resume) { order: 1; }
+html[data-ui="nouvelle"] #n2-ecran .n2-carnet.n2-a-l-etroit > .n2-actions { order: 2; position: static; }
+html[data-ui="nouvelle"] #n2-ecran .n2-carnet.n2-a-l-etroit .n2-carnet-tete :is(small, .n2-barre) { display: none; }
+/* Le bandeau garde ses chiffres, plus petits, sans le rappel écrit (il revient dès que la feuille se ferme). */
+html[data-ui="nouvelle"][data-skin][data-skin] body:has(#n2-ecran .n2-a-l-etroit) #live-bar > .warn { display: none; }
+html[data-ui="nouvelle"][data-skin][data-skin] body:has(#n2-ecran .n2-a-l-etroit) #live-bar #live-speed-val { font-size: 22px; }
+
+/* ---- Écran court : il n'y a pas la place pour la bannière et la récompense en grand entre le bandeau et la feuille. ---- */
+html[data-ui="nouvelle"][data-skin].n2-court #live-bar:not([hidden]) ~ #live-banner { top: calc(var(--live-bar-bottom, calc(120px + var(--safe-top))) + 4px); padding: 4px 10px; font-size: 13px; line-height: 1.25; }
+html[data-ui="nouvelle"].n2-court body:has(#live-banner:not([hidden])) #live-approach { visibility: hidden; }
+html[data-ui="nouvelle"][data-skin].n2-court #live-reward { padding: 4px 10px; }
+html[data-ui="nouvelle"][data-skin].n2-court #live-reward .rw-body { display: flex; align-items: baseline; gap: 8px; }
+html[data-ui="nouvelle"][data-skin].n2-court #live-reward .rw-xp b { font-size: 18px; }
+html[data-ui="nouvelle"][data-skin].n2-court #live-reward #live-reward-name { min-width: 0; font-size: 14px; }
+html[data-ui="nouvelle"][data-skin].n2-court #live-reward #live-reward-note,
+html[data-ui="nouvelle"][data-skin].n2-court #live-reward #live-reward-why { display: none; }
+/* Feuille montée pour une alerte : la récompense (décorative, la bannière dit la même chose) n'a plus de place. */
+html[data-ui="nouvelle"][data-skin].n2-alerte #live-reward { opacity: 0; animation: none; }

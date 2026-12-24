@@ -9,6 +9,8 @@
  *
  * Deux parties : (1) des fonctions PURES (état et libellés d'une région, tailles, durée restante) exportées pour les tests ;
  * (2) `setupRegionsUi`, qui branche le DOM de index.html (#regions-panel). Contrat : aucune exception ne sort, erreurs loguées.
+ * Présentateur (nouvelle interface, lot L1) : `presenter(p)` lui donne les vues, la jauge, la progression, la confirmation et les messages ;
+ * les actions qu'il reçoit (télécharger, alléger, supprimer, annuler) sont celles de cet écran, avec les mêmes garde-fous.
  */
 import { createPackStore } from './pack-store.js';
 import { regionsByGroup, regionState, pendingFiles, catalogueDesFonds } from '../core/catalog.js';
@@ -236,6 +238,35 @@ const ACTION_TEXT = { install: 'Télécharger', resume: 'Reprendre', update: 'Me
 export const PRIVACY_TEXT = 'Méridien télécharge des cartes, pas tes données. Quand tu installes une région, le serveur des cartes (GitHub) voit qu\'un appareil a téléchargé cette région, comme un site voit quelle page tu ouvres. Il ne voit jamais ta position, tes sorties ni ta progression. Rien n\'est téléchargé sans que tu touches « Télécharger ».';
 
 /**
+ * Une région telle que la reçoit le présentateur. `agir`, `alleger`, `supprimer`, `voir` : null quand le geste n'existe pas.
+ * @typedef {Object} LigneRegion
+ * @property {RegionView} vue
+ * @property {string} resume                  poids et état
+ * @property {string|null} action             libellé du bouton (« Télécharger », « ✓ », « Hors ligne »…)
+ * @property {boolean} desactivee
+ * @property {(()=>void)|null} agir           à n'appeler QUE sur un toucher : c'est ce qui peut lancer un téléchargement
+ * @property {(()=>void)|null} alleger        demande confirmation
+ * @property {(()=>void)|null} supprimer      demande confirmation
+ * @property {(()=>void)|null} voir           « Voir sur la carte »
+ */
+/**
+ * @typedef {Object} ListeRegions
+ * @property {string} groupe                  'metropole' | 'outre-mer' | 'frontieres'
+ * @property {boolean} frontieres             l'onglet « Frontières » existe
+ * @property {string|null} vide               pourquoi la liste est vide
+ * @property {LigneRegion[]} regions
+ * @property {(()=>void)|null} recharger      les morceaux ont changé : recharger la page
+ */
+/**
+ * @typedef {Object} PresentateurRegions
+ * @property {(l:ListeRegions)=>void} [liste]
+ * @property {(j:{cartes:string, stockage:string}|null)=>void} [jauge]   null : estimation indisponible
+ * @property {(p:{texte:string, valeur:number, max:number, annuler:()=>void}|null)=>void} [progression]  null : aucun téléchargement à montrer
+ * @property {(c:{texte:string, ok:string, confirmer:()=>void, annuler:()=>void}|null)=>void} [confirmation]
+ * @property {(texte:string, erreur:boolean)=>void} [message]
+ */
+
+/**
  * @typedef {Object} RegionsCtx
  * @property {()=>any} getCatalog catalogue validé (null si indisponible)
  * @property {()=>void} [onOpen] appelé à l'ouverture (ferme les autres panneaux)
@@ -265,7 +296,7 @@ export function installedSignature(registry) {
 /**
  * Branche l'écran sur le DOM existant (index.html).
  * @param {RegionsCtx} ctx
- * @returns {{open:()=>Promise<void>, close:()=>void, isOpen:()=>boolean}}
+ * @returns {{open:()=>Promise<void>, close:()=>void, isOpen:()=>boolean, presenter:(p:PresentateurRegions|null)=>{ok:boolean,error:string|null,data:null}, groupe:(g:string)=>void}}
  */
 export function setupRegionsUi(ctx) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -293,8 +324,21 @@ export function setupRegionsUi(ctx) {
   /** @type {(()=>void)|null} action en attente dans la feuille de confirmation */ let sheetAction = null;
 
   const online = () => !(typeof navigator !== 'undefined' && navigator.onLine === false);
+  /** Présentateur de la nouvelle interface ; null : ce module dessine. @type {PresentateurRegions|null} */
+  let presentateur = null;
+  /** Le jeu de morceaux utilisables a changé depuis le démarrage. */
+  let aRecharger = false;
+  /** Appelle le présentateur ; sa panne est journalisée et n'arrête rien. @param {keyof PresentateurRegions} methode @param {...any} args */
+  function presente(methode, ...args) {
+    try { /** @type {any} */ (presentateur)?.[methode]?.(...args); } catch (e) { console.error('regions-ui | présentateur en échec | methode=%s', methode, e); }
+  }
+  /** Redonne l'avancement du téléchargement (lu dans le bloc de l'écran, tenu à jour dans les deux modes). */
+  function suivre() {
+    if (presentateur) presente('progression', progBox.hidden ? null : { texte: progLine.textContent || '', valeur: bar.value, max: bar.max, annuler: cancel });
+  }
+
   /** @param {string} t @param {boolean} [err] */
-  function say(t, err = false) { msgEl.textContent = t; msgEl.className = err ? 'err' : ''; msgEl.hidden = !t; }
+  function say(t, err = false) { msgEl.textContent = t; msgEl.className = err ? 'err' : ''; msgEl.hidden = !t; if (presentateur) presente('message', t, err); }
 
   /** Crée un élément avec classe et texte (jamais de HTML injecté). */
   function el(/** @type {string} */ tag, /** @type {string} */ cls, /** @type {string} */ text) {
@@ -310,29 +354,90 @@ export function setupRegionsUi(ctx) {
       const inst = Object.values(registry?.pieces ?? {}).reduce((/** @type {number} */ s, /** @type {any} */ e) => s + (Number(e.bytes) || 0), 0);
       const free = si.ok && si.data.quota !== null && si.data.usage !== null ? si.data.quota - si.data.usage : null;
       const prot = si.ok && si.data.persisted !== null ? (si.data.persisted ? 'oui' : 'non') : 'inconnu';
-      gauge.replaceChildren(
-        el('div', 'reg-g1', `Cartes : ${fmtSize(base + inst)} · Espace libre ${free === null ? 'inconnu' : '~' + fmtSize(free)}`),
-        el('div', 'reg-g2', `Stockage protégé : ${prot} · Wi-Fi conseillé`),
-      );
-    } catch (e) { console.error('regions-ui | jauge d\'espace impossible', e); gauge.textContent = 'Espace disque : estimation indisponible.'; }
+      const cartes = `Cartes : ${fmtSize(base + inst)} · Espace libre ${free === null ? 'inconnu' : '~' + fmtSize(free)}`;
+      const stockage = `Stockage protégé : ${prot} · Wi-Fi conseillé`;
+      if (presentateur) { presente('jauge', { cartes, stockage }); return; }
+      gauge.replaceChildren(el('div', 'reg-g1', cartes), el('div', 'reg-g2', stockage));
+    } catch (e) {
+      console.error('regions-ui | jauge d\'espace impossible', e);
+      gauge.textContent = 'Espace disque : estimation indisponible.';
+      if (presentateur) presente('jauge', null);
+    }
   }
 
   // ---- liste -----------------------------------------------------------------------------------------------------------
-  /** Redessine la liste de l'onglet courant (aucun réseau : registre déjà lu). */
+  /**
+   * Vues des régions de l'onglet courant : Île-de-France d'abord (incluse), puis les téléchargeables, puis celles « à venir ».
+   * @param {any} cat @returns {{vide:string|null, vues:RegionView[]}}
+   */
+  function vuesCourantes(cat) {
+    if (!cat) return { vide: 'Catalogue des régions indisponible. L\'Île-de-France reste utilisable.', vues: [] };
+    const g = regionsByGroup(cat);
+    if (!g.ok) return { vide: 'Catalogue illisible.', vues: [] };
+    const regs = /** @type {any[]} */ (group === 'frontieres' ? fondRegions(cat) : g.data[/** @type {'metropole'|'outre-mer'} */ (group)]);
+    const views = regs.map((r) => describeRegion(cat, r, registry)).filter((v) => v.ok).map((v) => /** @type {RegionView} */ (v.data));
+    const rank = (/** @type {RegionView} */ v) => (v.state === 'base' ? 0 : v.state === 'planned' ? 2 : 1);
+    views.sort((a, b) => rank(a) - rank(b));
+    return { vide: null, vues: views };
+  }
+
+  /** Redonne (présentateur) ou redessine la liste de l'onglet courant (aucun réseau : registre déjà lu). */
   function renderList() {
     try {
-      listEl.replaceChildren();
       const cat = catalogue();
-      if (!cat) { listEl.appendChild(el('li', 'reg-empty', 'Catalogue des régions indisponible. L\'Île-de-France reste utilisable.')); return; }
-      const g = regionsByGroup(cat);
-      if (!g.ok) { listEl.appendChild(el('li', 'reg-empty', 'Catalogue illisible.')); return; }
-      const regs = /** @type {any[]} */ (group === 'frontieres' ? fondRegions(cat) : g.data[/** @type {'metropole'|'outre-mer'} */ (group)]);
-      // Île-de-France d'abord (incluse), puis les régions téléchargeables, puis celles « à venir ».
-      const views = regs.map((r) => ({ r, v: describeRegion(cat, r, registry) })).filter((x) => x.v.ok).map((x) => ({ r: x.r, v: /** @type {RegionView} */ (x.v.data) }));
-      const rank = (/** @type {RegionView} */ v) => (v.state === 'base' ? 0 : v.state === 'planned' ? 2 : 1);
-      views.sort((a, b) => rank(a.v) - rank(b.v));
-      for (const { v } of views) listEl.appendChild(renderRow(v, cat));
+      const { vide, vues } = vuesCourantes(cat);
+      if (presentateur) {
+        presente('liste', { groupe: group, frontieres: fondRegions(cat).length > 0, vide, regions: vues.map((v) => ligneRegion(v, cat)), recharger: aRecharger ? recharger : null });
+        return;
+      }
+      listEl.replaceChildren();
+      if (vide) { listEl.appendChild(el('li', 'reg-empty', vide)); return; }
+      for (const v of vues) listEl.appendChild(renderRow(v, cat));
     } catch (e) { console.error('regions-ui | affichage de la liste impossible', e); say('Affichage impossible : ' + (e instanceof Error ? e.message : String(e)), true); }
+  }
+
+  /** Entrée du catalogue d'une vue. @param {any} cat @param {string} id */
+  const regionDe = (cat, id) => (cat && Array.isArray(cat.regions) ? cat.regions.find((/** @type {any} */ r) => r.id === id) : null);
+
+  /** Le bouton principal d'une région : libellé, état, et si la coupure de réseau le bloque. @param {RegionView} v */
+  function etatBouton(v) {
+    const horsLigne = v.action !== 'done' && !online() && !v.local.length; // une recopie locale reste possible sans réseau
+    return { horsLigne, desactive: v.action === 'done' || horsLigne || downloading, texte: horsLigne ? 'Hors ligne' : ACTION_TEXT[/** @type {string} */ (v.action)] };
+  }
+
+  /** « Voir sur la carte » : seulement pour une région UTILISABLE (installée ou incluse) dont le catalogue donne l'emprise (R10b). @param {RegionView} v @param {any} rg */
+  const voirPossible = (v, rg) => !!(ctx.onViewOnMap && rg && rg.group !== 'frontieres' && Array.isArray(rg.bbox) && ['complete', 'light', 'base', 'update'].includes(v.state));
+
+  /** @param {RegionView} v */
+  function voirSurCarte(v) {
+    try {
+      const r = ctx.onViewOnMap ? ctx.onViewOnMap(v.id) : { ok: false, error: 'indisponible' };
+      if (!r.ok) { console.error('regions-ui | voir sur la carte refusé | region=%s reason=%s', v.id, r.error); say(r.error || 'Impossible de montrer cette région sur la carte.', true); }
+    } catch (e) { console.error('regions-ui | voir sur la carte en échec', e); say('Impossible de montrer cette région sur la carte.', true); }
+  }
+
+  /** @param {RegionView} v @param {any} cat */
+  const demanderAllegement = (v, cat) => askConfirm(`Alléger ${v.name} ? La carte de fond disparaît (${fmtSize(v.lightenBytes)} libérés), ta progression reste.`, 'Alléger', () => void doLighten(v, cat));
+
+  /** @param {RegionView} v @param {any} rg */
+  function demanderSuppression(v, rg) {
+    const retire = rg && rg.group === 'frontieres' ? 'La carte de fond est retirée de l\'appareil.' : 'Les cartes et les lieux de cette région sont retirés de l\'appareil.';
+    askConfirm(`Supprimer ${v.name} ? ${retire} Tes traces sont gardées.`, 'Supprimer', () => void doRemove(v));
+  }
+
+  /** @param {RegionView} v @param {any} cat @returns {LigneRegion} */
+  function ligneRegion(v, cat) {
+    const rg = regionDe(cat, v.id);
+    const bouton = v.action ? etatBouton(v) : null;
+    return {
+      vue: v, resume: v.bytes ? `${fmtSize(v.bytes)} · ${v.label}` : v.label,
+      action: bouton ? bouton.texte : null, desactivee: bouton ? bouton.desactive : true,
+      // Même garde que le bouton : un bouton désactivé n'agit pas.
+      agir: bouton && !bouton.desactive ? () => askDownload(v) : null,
+      alleger: v.lightenable.length && !downloading ? () => demanderAllegement(v, cat) : null,
+      supprimer: v.removable.length && !downloading ? () => demanderSuppression(v, rg) : null,
+      voir: voirPossible(v, rg) ? () => voirSurCarte(v) : null,
+    };
   }
 
   /** @param {RegionView} v @param {any} cat */
@@ -351,29 +456,22 @@ export function setupRegionsUi(ctx) {
       b.type = 'button';
       if (v.action === 'done') { b.disabled = true; b.setAttribute('aria-label', `${v.name} : installée`); }
       else {
-        const horsLigne = !online() && !v.local.length; // une recopie locale reste possible sans réseau
-        const off = horsLigne || downloading;
-        b.disabled = off;
+        const etat = etatBouton(v);
+        b.disabled = etat.desactive;
         b.setAttribute('aria-label', `${ACTION_TEXT[v.action]} ${v.name}, ${fmtSize(v.toFetch)}`);
         // Le toucher est le seul déclencheur d'un téléchargement.
         b.addEventListener('click', () => askDownload(v));
-        if (horsLigne) { b.textContent = 'Hors ligne'; }
+        if (etat.horsLigne) { b.textContent = etat.texte; }
       }
       head.appendChild(b);
     }
     li.appendChild(head);
 
-    // « Voir sur la carte » : seulement pour une région UTILISABLE (installée ou incluse) dont le catalogue donne l'emprise (R10b).
-    const rg = cat && Array.isArray(cat.regions) ? cat.regions.find((/** @type {any} */ r) => r.id === v.id) : null;
-    if (ctx.onViewOnMap && rg && rg.group !== 'frontieres' && Array.isArray(rg.bbox) && ['complete', 'light', 'base', 'update'].includes(v.state)) {
+    const rg = regionDe(cat, v.id);
+    if (voirPossible(v, rg)) {
       const vb = /** @type {HTMLButtonElement} */ (el('button', 'btn reg-view', 'Voir sur la carte'));
       vb.type = 'button'; vb.setAttribute('aria-label', `Voir ${v.name} sur la carte`);
-      vb.addEventListener('click', () => {
-        try {
-          const r = ctx.onViewOnMap ? ctx.onViewOnMap(v.id) : { ok: false, error: 'indisponible' };
-          if (!r.ok) { console.error('regions-ui | voir sur la carte refusé | region=%s reason=%s', v.id, r.error); say(r.error || 'Impossible de montrer cette région sur la carte.', true); }
-        } catch (e) { console.error('regions-ui | voir sur la carte en échec', e); say('Impossible de montrer cette région sur la carte.', true); }
-      });
+      vb.addEventListener('click', () => voirSurCarte(v));
       li.appendChild(vb);
     }
 
@@ -388,14 +486,13 @@ export function setupRegionsUi(ctx) {
         if (v.lightenable.length) {
           const a = /** @type {HTMLButtonElement} */ (el('button', 'btn', 'Alléger'));
           a.type = 'button'; a.disabled = downloading;
-          a.addEventListener('click', () => askConfirm(`Alléger ${v.name} ? La carte de fond disparaît (${fmtSize(v.lightenBytes)} libérés), ta progression reste.`, 'Alléger', () => void doLighten(v, cat)));
+          a.addEventListener('click', () => demanderAllegement(v, cat));
           row.appendChild(a);
         }
         if (v.removable.length) {
           const d = /** @type {HTMLButtonElement} */ (el('button', 'btn danger', 'Supprimer'));
           d.type = 'button'; d.disabled = downloading;
-          const retire = rg && rg.group === 'frontieres' ? 'La carte de fond est retirée de l\'appareil.' : 'Les cartes et les lieux de cette région sont retirés de l\'appareil.';
-          d.addEventListener('click', () => askConfirm(`Supprimer ${v.name} ? ${retire} Tes traces sont gardées.`, 'Supprimer', () => void doRemove(v)));
+          d.addEventListener('click', () => demanderSuppression(v, rg));
           row.appendChild(d);
         }
         det.appendChild(row);
@@ -411,13 +508,16 @@ export function setupRegionsUi(ctx) {
     sheetText.textContent = text; sheetOk.textContent = okLabel;
     sheetOk.className = 'btn ' + (okLabel === 'Supprimer' ? 'danger' : 'primary');
     sheetAction = action; sheet.hidden = false; progBox.hidden = true;
+    if (presentateur) { suivre(); presente('confirmation', { texte: text, ok: okLabel, confirmer: confirmer, annuler: closeSheet }); }
   }
-  function closeSheet() { sheetAction = null; sheet.hidden = true; progBox.hidden = !downloading; }
-  sheetNo.addEventListener('click', closeSheet);
-  sheetOk.addEventListener('click', () => {
+  function closeSheet() { sheetAction = null; sheet.hidden = true; progBox.hidden = !downloading; if (presentateur) { presente('confirmation', null); suivre(); } }
+  /** « Oui » de la feuille de confirmation : l'action en attente, une seule fois. */
+  function confirmer() {
     const a = sheetAction; closeSheet();
     try { if (a) a(); } catch (e) { console.error('regions-ui | action confirmée en échec', e); say('Action impossible : ' + (e instanceof Error ? e.message : String(e)), true); }
-  });
+  }
+  sheetNo.addEventListener('click', closeSheet);
+  sheetOk.addEventListener('click', confirmer);
 
   /**
    * Toucher sur « Télécharger » / « Reprendre » / « Mettre à jour » / « Remettre la carte ».
@@ -444,6 +544,7 @@ export function setupRegionsUi(ctx) {
     if (!cat) return;
     downloading = true; abort = new AbortController(); say('');
     progBox.hidden = false; bar.value = 0; progLine.textContent = `${v.name} · préparation…`;
+    suivre();
     /** @type {{t:number,loaded:number}[]} */ const samples = [];
     let doneBefore = 0; // octets des morceaux déjà terminés dans cette série
     const total = v.toFetch;
@@ -468,6 +569,7 @@ export function setupRegionsUi(ctx) {
             bar.max = Math.max(1, total); bar.value = Math.min(total, loaded);
             const eta = fmtEta(etaSeconds(samples, total));
             if (total > 0) progLine.textContent = `${v.name} · ${fmtSize(loaded)} / ${fmtSize(total)}${eta ? ' · ' + eta : ''}`;
+            suivre();
           },
         });
         if (!r.ok) { failure = r.error; break; }
@@ -476,6 +578,7 @@ export function setupRegionsUi(ctx) {
       }
     } catch (e) { console.error('regions-ui | téléchargement : erreur inattendue', e); failure = e instanceof Error ? e.message : String(e); }
     downloading = false; abort = null; progBox.hidden = true;
+    suivre();
     await refresh();
     // Lot B6 : une mise à jour par fichiers interrompue laisse la région en place et utilisable : le dire, avec le bon bouton.
     const intacte = v.state === 'update' && v.toInstall.every((id) => ['complet', 'allégé'].includes(registry?.pieces?.[id]?.state));
@@ -493,7 +596,7 @@ export function setupRegionsUi(ctx) {
   }
 
   function cancel() {
-    try { if (abort) { abort.abort(); progLine.textContent = 'Annulation…'; } } catch (e) { console.error('regions-ui | annulation impossible', e); }
+    try { if (abort) { abort.abort(); progLine.textContent = 'Annulation…'; suivre(); } } catch (e) { console.error('regions-ui | annulation impossible', e); }
   }
   $('reg-cancel').addEventListener('click', cancel);
 
@@ -532,7 +635,8 @@ export function setupRegionsUi(ctx) {
       // Le premier relevé fixe la référence ; les suivants affichent le bandeau si le jeu de morceaux utilisables a changé.
       const sig = installedSignature(registry);
       if (baseSig === null) baseSig = sig;
-      if (reloadBox) reloadBox.hidden = sig === baseSig;
+      aRecharger = sig !== baseSig;
+      if (reloadBox) reloadBox.hidden = !aRecharger;
     } catch (e) { console.error('regions-ui | bandeau de rechargement impossible', e); }
     renderList();
     await renderGauge();
@@ -584,10 +688,35 @@ export function setupRegionsUi(ctx) {
     } catch (e) { console.error('regions-ui | fermeture', e); }
   }
 
-  if (reloadGo) reloadGo.addEventListener('click', () => {
+  /** Recharge la page : appelé seulement sur un toucher. */
+  function recharger() {
     try { if (ctx.onReload) ctx.onReload(); else location.reload(); } catch (e) { console.error('regions-ui | rechargement impossible', e); say('Rechargement impossible : ferme puis rouvre Méridien.', true); }
-  });
+  }
+  if (reloadGo) reloadGo.addEventListener('click', recharger);
   $('btn-regions').addEventListener('click', () => { if (panel.hidden) void open(); else close(); });
   $('regions-close').addEventListener('click', close);
-  return { open, close, isOpen: () => !panel.hidden };
+  // --- Prises de la nouvelle interface (lot L1).
+  /**
+   * Branche (ou retire, avec null) un présentateur ; écran ouvert : liste, jauge et progression sont aussitôt redonnées.
+   * @param {PresentateurRegions|null} p
+   * @returns {{ok:boolean, error:string|null, data:null}}
+   */
+  function presenter(p) {
+    try {
+      presentateur = p || null;
+      if (!panel.hidden) { renderList(); suivre(); void renderGauge(); }
+      return { ok: true, error: null, data: null };
+    } catch (e) {
+      console.error('regions-ui | présentateur non branché', e);
+      return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+    }
+  }
+  /** Change d'onglet. @param {string} g */
+  function groupe(g) {
+    try {
+      if (!Object.prototype.hasOwnProperty.call(tabs, g)) { console.error('regions-ui | onglet inconnu | groupe=%s', g); return; }
+      setGroup(g);
+    } catch (e) { console.error('regions-ui | changement d\'onglet impossible | groupe=%s', g, e); }
+  }
+  return { open, close, isOpen: () => !panel.hidden, presenter, groupe };
 }

@@ -113,6 +113,7 @@ export function fallbackToOldUi() {
     root.removeAttribute('data-skin');
     root.classList.remove('n2-pret');
     for (const el of document.querySelectorAll('[id^="n2-"]')) el.remove();
+    for (const el of document.querySelectorAll('.n2-remplace')) el.classList.remove('n2-remplace'); // anciens panneaux rendus
     const box = /** @type {HTMLInputElement|null} */ (document.getElementById('ui-new'));
     if (box) box.checked = false;
     // Couleur du navigateur de l'ancienne interface (celle d'index.html), changée par ui-mode.js. Son échec n'arrête pas le retour.

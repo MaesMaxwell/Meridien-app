@@ -89,20 +89,21 @@ const ORIGINE = Object.freeze({
 });
 
 /**
- * Habillage Surimpression (design/SURIMPRESSION.md §8) : ce qui est vu en vert, l'inconnu en blanc, sans hachures. Seules les clés
- * reprises ici changent : les pistes et le lavis « souvenir » sont des codes connus.
+ * Habillage Surimpression, carte « ardoise » (docs/PLAN_NOUVELLE_INTERFACE.md L2, colonne B de design/NOUVELLE_INTERFACE.md) : sol clair,
+ * vert réservé aux bois, inconnu en ardoise opaque, sans hachures. Seules les clés reprises ici changent ; les couleurs propres à cet
+ * habillage (bordures, neige) sont dans SKIN, plus bas, pour que PALETTE garde les mêmes clés que l'origine.
  */
 const SURIMPRESSION = Object.freeze({
-  land: '#8CCFB0',
-  water: '#E4F5EE', // distinct du blanc de l'inconnu
-  waterLine: '#E4F5EE',
-  park: '#A5DAC0',
-  forest: '#6FBF9B',
-  cemetery: '#A5DAC0',
-  roadMinor: '#6B4A75',
+  land: '#FBF8EE',
+  water: '#9DCBE9',
+  waterLine: '#3B7FB2',
+  park: '#F1EEE2', // neutre : le vert ne sert qu'aux bois
+  forest: '#C6DAAD',
+  cemetery: '#F1EEE2',
+  roadMinor: '#FFFFFF',
   roadMajor: '#FFFFFF',
-  roadPath: '#6B4A75',
-  rail: '#6B4A75',
+  roadPath: '#86708C',
+  rail: '#86708C',
   commune: '#42104F',
   dept: '#42104F',
   text: '#42104F',
@@ -113,13 +114,18 @@ const SURIMPRESSION = Object.freeze({
   forestGreen: '#1F6B4F',
   gold: '#42104F',
   goldSoft: '#FF5A1F',
-  glacier: '#F5FBFF',
-  glacierLine: '#8A7391',
-  rock: '#D9D0DC',
-  scree: '#E8E2EA',
+  glacier: '#EAF6FC', // contour tireté et hachures : se distingue de la neige sans la couleur
+  glacierLine: '#4F93BD',
+  rock: '#CFC5B4',
+  scree: '#E3DCCF',
   lift: '#42104F',
-  fog: [255, 255, 255],
-  fogGlimpse: [255, 255, 255],
+  pisteGreen: '#087A3E',
+  pisteBlue: '#1463C0',
+  pisteRed: '#D11F26',
+  pisteBlack: '#111111',
+  fog: [186, 180, 194],
+  fogGlimpse: [186, 180, 194],
+  fogAlpha: 1, // opaque : rien ne transparaît sous l'inconnu
   hatchAlpha: 0,
 });
 
@@ -128,6 +134,9 @@ const SKINNED = isSurimpression();
 
 /** Palette (une seule source de vérité pour le style, le brouillard et les couches de zones). */
 export const PALETTE = Object.freeze(SKINNED ? { ...ORIGINE, ...SURIMPRESSION } : ORIGINE);
+
+/** Couleurs qui n'existent que dans l'habillage : bordure des rues, rive, sol et bois sous la neige (ski affiché). */
+const SKIN = Object.freeze({ casing: '#9A8EA0', bank: '#3B7FB2', snow: '#F8FAFD', snowForest: '#DCE4D9', pisteCasing: '#FFFFFF', rockLine: '#7D7263' });
 
 /** Encre et liseré (« r,v,b ») des dessins faits sur le brouillard (zone-contours.js ; atlas-ink.js les reçoit de main.js). */
 export const INK_RGB = Object.freeze(SKINNED ? { ink: '66,16,79', paper: '255,255,255' } : { ink: '42,33,24', paper: '244,236,216' });
@@ -148,6 +157,148 @@ const FONT_BOLD = ['Noto Sans Bold'];
  */
 function lw(z0, w0, z1, w1) {
   return ['interpolate', ['exponential', 1.5], ['zoom'], z0, w0, z1, w1];
+}
+
+/** Couleur d'un groupe de difficulté (`DIFF_GROUPS`) sur cette carte ; sans habillage, ce sont les couleurs d'origine du modèle. */
+export const PISTE_COLORS = Object.freeze({ green: PALETTE.pisteGreen, blue: PALETTE.pisteBlue, red: PALETTE.pisteRed, black: PALETTE.pisteBlack, other: PALETTE.pisteOther });
+
+/** Zoom à partir duquel les motifs sont dessinés (de loin, le fond seul). */
+const PATTERN_ZOOM = 11;
+
+/** Côté (px réels) d'une image de motif ; affichée à moitié (pixelRatio 2). Puissance de 2 : le motif se répète sans couture. */
+const PATTERN_SIZE = 32;
+
+/** Disque plein. @param {number} cx @param {number} cy @param {number} r @returns {(x:number,y:number)=>boolean} */
+const dot = (cx, cy, r) => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+/** Petit triangle pointe en haut. @param {number} cx @param {number} cy @param {number} h @returns {(x:number,y:number)=>boolean} */
+const triangle = (cx, cy, h) => (x, y) => y >= cy - h / 2 && y <= cy + h / 2 && Math.abs(x - cx) <= (y - (cy - h / 2)) / 2;
+
+/** Chevron (accent circonflexe) de 10 px de large. @param {number} cx @param {number} cy @returns {(x:number,y:number)=>boolean} */
+const chevron = (cx, cy) => (x, y) => Math.abs(x - cx) <= 5 && Math.abs(y - (cy - 3 + Math.abs(x - cx))) <= 1;
+
+/**
+ * Motifs fabriqués au démarrage (aucun fichier) : couleur et pixels couverts.
+ * @type {Readonly<Record<string,{color:string, on:(x:number,y:number)=>boolean}>>}
+ */
+const PATTERNS = Object.freeze({
+  'motif-bois': { color: '#6E9455', on: (x, y) => dot(8, 8, 2.4)(x, y) || dot(24, 24, 2.4)(x, y) },
+  'motif-bois-neige': { color: '#7E977C', on: (x, y) => triangle(8, 9, 9)(x, y) || triangle(24, 24, 9)(x, y) },
+  // Rocher : chevrons ; éboulis : points irréguliers ; glacier : hachures obliques (la diagonale de 32 px se répète sans couture).
+  'motif-rocher': { color: '#7D7263', on: (x, y) => chevron(8, 8)(x, y) || chevron(23, 22)(x, y) },
+  'motif-eboulis': { color: '#8C7B62', on: (x, y) => [[5, 6, 1.8], [18, 3, 1.2], [27, 12, 2], [12, 17, 1.3], [4, 26, 1.5], [21, 24, 1.8], [29, 29, 1.1]].some(([cx, cy, r]) => dot(cx, cy, r)(x, y)) },
+  'motif-glacier': { color: '#4F93BD', on: (x, y) => (x + y) % 16 < 2 },
+});
+
+/**
+ * Image RGBA d'un motif (pur : testable sans carte). @param {string} id
+ * @returns {{width:number, height:number, data:Uint8Array}|null} null : motif inconnu
+ */
+export function patternImage(id) {
+  if (!Object.hasOwn(PATTERNS, id)) return null;
+  const { color, on } = PATTERNS[id];
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const data = new Uint8Array(PATTERN_SIZE * PATTERN_SIZE * 4);
+  for (let y = 0; y < PATTERN_SIZE; y++) for (let x = 0; x < PATTERN_SIZE; x++) if (on(x, y)) data.set([...rgb, 255], (y * PATTERN_SIZE + x) * 4);
+  return { width: PATTERN_SIZE, height: PATTERN_SIZE, data };
+}
+
+/**
+ * Fournit à la carte les motifs au moment où le style les réclame. Sans habillage : rien. Un motif qui échoue est journalisé : la couche
+ * de motif reste vide, le fond et le contour (couches séparées) restent. Ne lève jamais.
+ * @param {any} map carte MapLibre
+ * @returns {{ok:boolean, error:string|null, data:null}}
+ */
+export function installPatterns(map) {
+  if (!SKINNED) return { ok: true, error: null, data: null };
+  try {
+    // MapLibre attend la réponse avant de dessiner la tuile qui réclame l'image.
+    map.setMissingStyleImageResolver((/** @type {string} */ id) => {
+      try {
+        const img = patternImage(id);
+        if (img && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: 2 });
+      } catch (err) { console.error('map-style | motif impossible | motif=%s', id, err); }
+    });
+    return { ok: true, error: null, data: null };
+  } catch (e) {
+    console.error('map-style | motifs indisponibles', e);
+    return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+  }
+}
+
+/** Couche de points d'arbres d'une couche `landuse` (habillage seulement). @param {string} src @param {number} [minzoom] @returns {any[]} */
+function woodPatternLayers(src, minzoom = 0) {
+  if (!SKINNED) return [];
+  return [{ id: `${src}-landuse-motif`, type: 'fill', source: src, 'source-layer': 'landuse', minzoom: Math.max(PATTERN_ZOOM, minzoom),
+    filter: ['==', ['get', 'class'], 'forest'], paint: { 'fill-pattern': 'motif-bois' } }];
+}
+
+/**
+ * Couleur des surfaces `landuse` ; `ski` : sol et bois en neige. @param {boolean} region morceau régional (pas de classe cimetière)
+ * @param {boolean} [ski] @returns {any}
+ */
+function landuseColor(region, ski = false) {
+  const forest = ski ? SKIN.snowForest : PALETTE.forest, park = ski ? SKIN.snow : PALETTE.park;
+  return region ? ['match', ['get', 'class'], 'forest', forest, park]
+    : ['match', ['get', 'class'], 'forest', forest, 'cemetery', ski ? SKIN.snow : PALETTE.cemetery, park];
+}
+
+/**
+ * Montagne et eau d'un morceau avec l'habillage, dans l'ordre : éboulis et rochers, glaciers, eau (motif et contour séparés du fond : ils
+ * restent si le motif échoue). @param {string} S @returns {any[]}
+ */
+function mountainLayers(S) {
+  const rock = { source: S, 'source-layer': 'rock' }, ice = { source: S, 'source-layer': 'glacier' };
+  const isScree = ['==', ['get', 'class'], 'scree'], notScree = ['!=', ['get', 'class'], 'scree'];
+  return [
+    { id: `${S}-rock`, type: 'fill', ...rock, paint: { 'fill-color': ['match', ['get', 'class'], 'scree', PALETTE.scree, PALETTE.rock] } },
+    { id: `${S}-rock-motif`, type: 'fill', ...rock, minzoom: PATTERN_ZOOM, filter: notScree, paint: { 'fill-pattern': 'motif-rocher' } },
+    { id: `${S}-scree-motif`, type: 'fill', ...rock, minzoom: PATTERN_ZOOM, filter: isScree, paint: { 'fill-pattern': 'motif-eboulis' } },
+    { id: `${S}-rock-line`, type: 'line', ...rock, minzoom: 9, filter: notScree, paint: { 'line-color': SKIN.rockLine, 'line-width': 0.8 } },
+    { id: `${S}-glacier`, type: 'fill', ...ice, paint: { 'fill-color': PALETTE.glacier } },
+    { id: `${S}-glacier-motif`, type: 'fill', ...ice, minzoom: PATTERN_ZOOM, paint: { 'fill-pattern': 'motif-glacier', 'fill-opacity': 0.55 } },
+    { id: `${S}-glacier-line`, type: 'line', ...ice, minzoom: 9, paint: { 'line-color': PALETTE.glacierLine, 'line-width': 1.2, 'line-dasharray': [3, 2] } },
+    { id: `${S}-water`, type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': PALETTE.water, ...bank() } },
+  ];
+}
+
+/** Rive pleine des surfaces d'eau (habillage seulement). @returns {Record<string,string>} */
+const bank = () => (SKINNED ? { 'fill-outline-color': SKIN.bank } : {});
+
+/**
+ * Bordures de rues : mêmes tracés, plus larges, dessinés sous TOUTES les chaussées de la source (habillage seulement).
+ * @param {any[]} fills couches de voirie (`line-width` construit par `lw`) @returns {any[]}
+ */
+function casingLayers(fills) {
+  if (!SKINNED) return [];
+  return fills.filter((l) => !l.id.endsWith('-road-path')).map((l) => {
+    const [, , , z0, w0, z1, w1] = l.paint['line-width'];
+    return { ...l, id: l.id + '-casing', paint: { 'line-color': SKIN.casing, 'line-width': lw(z0, w0 + 1.2, z1, w1 + 2.4) } };
+  });
+}
+
+/**
+ * Sol, bois et pc-cover en neige quand le ski est affiché ; `on` faux : valeurs exactes du style. Sans habillage : rien. Ne lève jamais.
+ * @param {any} map carte MapLibre @param {boolean} on
+ * @returns {string[]} réglages en échec (`id/propriété`), vide si tout va bien
+ */
+export function setSkiLook(map, on) {
+  /** @type {string[]} */
+  const failed = [];
+  if (!SKINNED) return failed;
+  const ground = on ? SKIN.snow : PALETTE.land;
+  const regions = [...MAP_PIECES, ...MAP_FONDS];
+  /** @type {[string,string,any][]} */
+  const sets = [
+    ['background', 'background-color', ground], ['pc-cover', 'fill-color', ground],
+    ...['idf', 'pc'].map((s) => /** @type {[string,string,any]} */ ([`${s}-landuse`, 'fill-color', landuseColor(false, on)])),
+    ...regions.map((s) => /** @type {[string,string,any]} */ ([`${s}-landuse`, 'fill-color', landuseColor(true, on)])),
+    ...['idf', 'pc', ...regions].map((s) => /** @type {[string,string,any]} */ ([`${s}-landuse-motif`, 'fill-pattern', on ? 'motif-bois-neige' : 'motif-bois'])),
+  ];
+  for (const [id, prop, value] of sets) {
+    try { if (map.getLayer(id)) map.setPaintProperty(id, prop, value); }
+    catch (e) { console.error('map-style | aspect ski impossible | couche=%s', id, e); failed.push(id + '/' + prop); }
+  }
+  return failed;
 }
 
 /**
@@ -186,6 +337,7 @@ function roadLayers(src, minzoom) {
     const layout = { 'line-cap': 'round', 'line-join': 'round' };
     out.push({ id: `${src}-road-${name}`, type: 'line', ...base, filter, layout, paint: { 'line-color': color, 'line-width': width } });
   }
+  out.unshift(...casingLayers(out));
   out.push({
     id: `${src}-rail`, type: 'line', ...base, filter: ['==', ['get', 'class'], 'rail'],
     paint: { 'line-color': PALETTE.rail, 'line-width': lw(8, 0.6, 16, 1.6), 'line-dasharray': [3, 2] },
@@ -202,8 +354,9 @@ function roadLayers(src, minzoom) {
 function areaLayers(src, minzoom) {
   return [
     { id: `${src}-landuse`, type: 'fill', source: src, 'source-layer': 'landuse', minzoom,
-      paint: { 'fill-color': ['match', ['get', 'class'], 'forest', PALETTE.forest, 'cemetery', PALETTE.cemetery, PALETTE.park], 'fill-opacity': 0.9 } },
-    { id: `${src}-water`, type: 'fill', source: src, 'source-layer': 'water', minzoom, paint: { 'fill-color': PALETTE.water } },
+      paint: { 'fill-color': landuseColor(false), 'fill-opacity': SKINNED ? 1 : 0.9 } },
+    ...woodPatternLayers(src, minzoom),
+    { id: `${src}-water`, type: 'fill', source: src, 'source-layer': 'water', minzoom, paint: { 'fill-color': PALETTE.water, ...bank() } },
     { id: `${src}-waterway`, type: 'line', source: src, 'source-layer': 'waterway', minzoom,
       paint: { 'line-color': PALETTE.waterLine, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 7, ['match', ['get', 'class'], ['river', 'canal'], 0.8, 0.3], 13, ['match', ['get', 'class'], ['river', 'canal'], 2.2, 0.5], 18, ['match', ['get', 'class'], ['river', 'canal'], 8, 2]] } },
   ];
@@ -588,7 +741,8 @@ export function peakLabelIds() { return ['alpes', ...extraPieces()].map((id) => 
 /**
  * DZ7 — Active ou lève la porte des noms. `gated` (carte d'accueil, défaut du style) : un nom de commune n'apparaît que si sa commune est
  * découverte, les noms de sommets sont masqués. `!gated` (vue « Zones ») : noms de zones toujours lisibles, sommets rétablis (le voile des zones les
- * couvre dans les communes à 0 %). Une couche absente est ignorée. Ne lève jamais.
+ * couvre dans les communes à 0 %). Avec l'habillage, les sommets restent masqués dans les deux cas (un nom pourrait déborder de l'inconnu).
+ * Une couche absente est ignorée. Ne lève jamais.
  * @param {any} map carte MapLibre @param {boolean} gated
  * @returns {string[]} couches en échec (vide si tout va bien)
  */
@@ -604,7 +758,7 @@ export function setNameGate(map, gated) {
   for (const id of peakLabelIds()) {
     try {
       if (!map.getLayer(id)) continue;
-      map.setLayoutProperty(id, 'visibility', gated ? 'none' : 'visible');
+      map.setLayoutProperty(id, 'visibility', gated || SKINNED ? 'none' : 'visible');
     } catch (e) { console.error('map-style | porte des sommets impossible | couche=%s', id, e); failed.push(id); }
   }
   return failed;
@@ -631,25 +785,36 @@ function pieceLayers(S) {
     ['motorway', [6, 0.9, 19, 13], PALETTE.roadMajor],
   ];
   const labelPaint = { 'text-color': PALETTE.textSoft, 'text-halo-color': PALETTE.halo, 'text-halo-width': 1.4, 'text-halo-blur': 0.5 };
+  const fills = roads.map(([name, w, color]) => ({
+    id: `${S}-road-${name}`, type: 'line', source: S, 'source-layer': 'transportation', filter: ['==', ['get', 'class'], name],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': lw(/** @type {any} */ (w)[0], /** @type {any} */ (w)[1], /** @type {any} */ (w)[2], /** @type {any} */ (w)[3]) },
+  }));
+  /** Liseré blanc sous les pistes puis sous les remontées (habillage seulement). @param {string} id @param {string} layer @param {any} width @returns {any[]} */
+  const liseré = (id, layer, width) => (SKINNED ? [{ id: `${S}-${id}-casing`, type: 'line', source: S, 'source-layer': layer,
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': SKIN.pisteCasing, 'line-width': width } }] : []);
   return [
-    { id: `${S}-landuse`, type: 'fill', source: S, 'source-layer': 'landuse', paint: { 'fill-color': ['match', ['get', 'class'], 'forest', PALETTE.forest, PALETTE.park], 'fill-opacity': 0.9 } },
-    { id: `${S}-rock`, type: 'fill', source: S, 'source-layer': 'rock', paint: { 'fill-color': ['match', ['get', 'class'], 'scree', PALETTE.scree, PALETTE.rock], 'fill-opacity': 0.85 } },
-    { id: `${S}-water`, type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': PALETTE.water } },
-    { id: `${S}-glacier`, type: 'fill', source: S, 'source-layer': 'glacier', paint: { 'fill-color': PALETTE.glacier, 'fill-outline-color': PALETTE.glacierLine } },
+    { id: `${S}-landuse`, type: 'fill', source: S, 'source-layer': 'landuse', paint: { 'fill-color': landuseColor(true), 'fill-opacity': SKINNED ? 1 : 0.9 } },
+    ...woodPatternLayers(S),
+    // Sans habillage : couches et ordre d'origine.
+    ...(SKINNED ? mountainLayers(S) : [
+      { id: `${S}-rock`, type: 'fill', source: S, 'source-layer': 'rock', paint: { 'fill-color': ['match', ['get', 'class'], 'scree', PALETTE.scree, PALETTE.rock], 'fill-opacity': 0.85 } },
+      { id: `${S}-water`, type: 'fill', source: S, 'source-layer': 'water', paint: { 'fill-color': PALETTE.water } },
+      { id: `${S}-glacier`, type: 'fill', source: S, 'source-layer': 'glacier', paint: { 'fill-color': PALETTE.glacier, 'fill-outline-color': PALETTE.glacierLine } },
+    ]),
     { id: `${S}-waterway`, type: 'line', source: S, 'source-layer': 'waterway',
       paint: { 'line-color': PALETTE.waterLine, 'line-width': ['interpolate', ['exponential', 1.5], ['zoom'], 8, 0.8, 13, 2.2, 18, 8] } },
-    ...roads.map(([name, w, color]) => ({
-      id: `${S}-road-${name}`, type: 'line', source: S, 'source-layer': 'transportation', filter: ['==', ['get', 'class'], name],
-      layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': lw(/** @type {any} */ (w)[0], /** @type {any} */ (w)[1], /** @type {any} */ (w)[2], /** @type {any} */ (w)[3]) },
-    })),
+    ...casingLayers(fills),
+    ...fills,
     { id: `${S}-rail`, type: 'line', source: S, 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'],
       paint: { 'line-color': PALETTE.rail, 'line-width': lw(8, 0.6, 16, 1.6), 'line-dasharray': [3, 2] } },
     // Pistes : alpin en trait plein (vert / bleu / rouge / noir), fond en tirets violets. Au-dessus des routes, sous les remontées.
+    ...liseré('piste', 'piste', lw(11, 2.7, 17, 6.4)),
     { id: `${S}-piste`, type: 'line', source: S, 'source-layer': 'piste', filter: ['==', ['get', 'type'], 'downhill'],
       layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': pisteColor(), 'line-width': lw(11, 0.9, 17, 3.4), 'line-opacity': 0.95 } },
     { id: `${S}-piste-nordic`, type: 'line', source: S, 'source-layer': 'piste', filter: ['==', ['get', 'type'], 'nordic'],
       paint: { 'line-color': PALETTE.pisteNordic, 'line-width': lw(12, 0.8, 17, 2.4), 'line-dasharray': [2, 1.5], 'line-opacity': 0.9 } },
     // Remontées : traits fins encre (pas de couleur de difficulté), tirets courts pour les téléskis.
+    ...liseré('aerialway', 'aerialway', lw(9, 2.5, 16, 4.4)),
     { id: `${S}-aerialway`, type: 'line', source: S, 'source-layer': 'aerialway', filter: ['!', ['in', ['get', 'kind'], ['literal', DRAG_LIFTS]]],
       paint: { 'line-color': PALETTE.lift, 'line-width': lw(9, 0.9, 16, 2), 'line-opacity': 0.85 } },
     { id: `${S}-aerialway-drag`, type: 'line', source: S, 'source-layer': 'aerialway', filter: ['in', ['get', 'kind'], ['literal', DRAG_LIFTS]],

@@ -16,6 +16,7 @@
  * Aucune XP, aucun badge de domaine. Tout texte passe par `textContent`. Aucune exception ne sort : erreurs loguées, message affiché.
  */
 import { fmtPct, fmtInt, fmtDay, fmtKm } from './format.js';
+import { PISTE_COLORS } from './map-style.js';
 import { DIFF_GROUPS, stateLabel, filterDomains, sortDomains, groupPistes } from './domains-model.js';
 
 /** Libellés des types de remontée (valeurs `kind` de domaines.json). */
@@ -102,7 +103,7 @@ export function setupDomainsView(ctx) {
 
   /** Marque de difficulté : forme + couleur (la forme suffit en niveaux de gris). @param {(typeof DIFF_GROUPS)[number]} g */
   function diffMark(g) {
-    const m = document.createElement('i'); m.className = 'dg dg-' + g.shape; m.style.setProperty('--dgc', g.color); m.setAttribute('aria-hidden', 'true');
+    const m = document.createElement('i'); m.className = 'dg dg-' + g.shape; m.style.setProperty('--dgc', PISTE_COLORS[/** @type {keyof typeof PISTE_COLORS} */ (g.key)]); m.setAttribute('aria-hidden', 'true');
     return m;
   }
 

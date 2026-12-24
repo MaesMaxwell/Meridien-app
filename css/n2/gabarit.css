@@ -1,0 +1,57 @@
+/*
+ * Nouvelle interface : gabarit commun (docs/PLAN_NOUVELLE_INTERFACE.md §3) : barre, feuille unique #n2-ecran et pièces communes.
+ * Texte 15, secondaire 13, titres 19 à 22, champs 16 ; dessins de 30 à 40 px, cibles de 44 ; un seul bouton plein par écran.
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"] ; aucune règle « @ ».
+ */
+
+/* ---- Barre : filet 1 + mentions 13 + onglets 44 = 58 px, soit 92 avec la zone sûre de 34 px. [data-skin] : passe devant l'habillage. ---- */
+html[data-ui="nouvelle"][data-skin].n2-pret { --dock-h: calc(58px + var(--safe-bottom)); }
+html[data-ui="nouvelle"][data-skin].n2-pret.n2-deux-lignes { --dock-h: calc(71px + var(--safe-bottom)); }
+html[data-ui="nouvelle"][data-skin] #n2-bar { border-top: 1px solid var(--line); }
+html[data-ui="nouvelle"][data-skin] #n2-mentions { height: 13px; font: 500 10px/13px var(--n2-corps); }
+html[data-ui="nouvelle"][data-skin].n2-deux-lignes #n2-mentions { height: 26px; line-height: 13px; }
+html[data-ui="nouvelle"][data-skin] #n2-tabs { height: 44px; }
+html[data-ui="nouvelle"][data-skin] #n2-tabs button { height: 44px; border: 0; font-weight: 600; }
+/* « Partir » : cible de 44 px, dessin de 32 (les 6 px transparents de chaque côté sont touchables). Trois identifiants : devant les !important de l'habillage. */
+html[data-ui="nouvelle"] #n2-bar #n2-tabs #n2-partir { justify-self: center; padding: 0 26px; border: 0 !important; border-block: 6px solid transparent !important; background: var(--n2-trait) padding-box !important; color: #FFF; }
+html[data-ui="nouvelle"] #n2-bar #n2-tabs button[aria-expanded="true"] { background: var(--n2-fond); color: var(--n2-texte); box-shadow: inset 0 -2px 0 var(--n2-trait) !important; }
+
+/* ---- Ancien panneau remplacé par un écran neuf : son attribut hidden reste le signal, il ne s'affiche plus. ---- */
+html[data-ui="nouvelle"] body .n2-remplace { display: none !important; }
+
+/* Élément témoin des zones sûres (ui2/mesures.js). */
+html[data-ui="nouvelle"] #n2-temoin { position: absolute; visibility: hidden; padding: var(--safe-top) 0 var(--safe-bottom); }
+
+/* ---- La feuille. scroll-margin-top sert à ui2/ecran.js pour lire la zone sûre du haut. ---- */
+html[data-ui="nouvelle"] #n2-ecran {
+  position: absolute; z-index: 42; left: 0; right: 0; bottom: var(--dock-h); height: var(--zh, auto); scroll-margin-top: var(--safe-top);
+  box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;
+  padding: 0 calc(16px + var(--safe-right)) 8px calc(16px + var(--safe-left));
+  background: var(--n2-fond); color: var(--n2-texte); border-top: 3px double var(--n2-trait); font: 500 15px/1.3 var(--n2-corps); font-variant-numeric: tabular-nums;
+}
+html[data-ui="nouvelle"] #n2-ecran[hidden] { display: none; }
+html[data-ui="nouvelle"] #n2-ecran[data-snap="full"] { border-top-color: transparent; }
+html[data-ui="nouvelle"] #n2-ecran:not(.dragging) { transition: height .18s ease-out; }
+html[data-ui="nouvelle"] #n2-ecran-poignee { flex: none; height: 16px; margin: 0 auto; width: 96px; cursor: grab; touch-action: none; }
+html[data-ui="nouvelle"] #n2-ecran-poignee::before { content: ""; display: block; width: 32px; height: 3px; margin: 6px auto 0; background: var(--line-strong); }
+/* Tête hors du défilement : rien ne passe sur le titre, qui va à la ligne s'il est long. */
+html[data-ui="nouvelle"] #n2-ecran-tete { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; column-gap: 8px; touch-action: none; }
+html[data-ui="nouvelle"] #n2-ecran-retour { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin: 0 0 -12px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); font: 500 13px/1.3 var(--n2-corps); text-align: left; cursor: pointer; }
+html[data-ui="nouvelle"] #n2-ecran-retour[hidden] { display: none; }
+html[data-ui="nouvelle"] #n2-ecran-titre { grid-column: 1; margin: 0; padding: 8px 0; font: 600 19px/1.15 var(--n2-titre); overflow-wrap: anywhere; }
+html[data-ui="nouvelle"] #n2-ecran-titre:focus { outline: none; }
+html[data-ui="nouvelle"] #n2-ecran-croix { grid-column: 2; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); font: 400 26px/44px var(--n2-corps); cursor: pointer; }
+html[data-ui="nouvelle"] #n2-ecran-corps { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+/* flow-root : les marges des enfants comptent dans la hauteur mesurée. */
+html[data-ui="nouvelle"] #n2-ecran-contenu { display: flow-root; }
+html[data-ui="nouvelle"] #n2-ecran button:focus-visible, html[data-ui="nouvelle"] #n2-ecran-poignee:focus-visible { outline: 3px solid var(--n2-trait); outline-offset: -3px; }
+
+/* ---- Pièces communes aux écrans. ---- */
+html[data-ui="nouvelle"] #n2-ecran p { margin: 0 0 8px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-sous { font-size: 13px; color: var(--ink-soft); }
+html[data-ui="nouvelle"] #n2-ecran .n2-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-top: 1px solid var(--line); }
+html[data-ui="nouvelle"] #n2-ecran .n2-btn { min-height: 44px; padding: 0 16px; border: 6px solid transparent; border-inline-width: 0; background: transparent padding-box; box-shadow: inset 0 0 0 1px var(--line-strong) !important; color: var(--n2-texte); font: 600 15px/1.2 var(--n2-corps); cursor: pointer; }
+html[data-ui="nouvelle"] #n2-ecran .n2-btn.n2-plein { background-color: var(--n2-trait); color: #FFF; }
+html[data-ui="nouvelle"] #n2-ecran .n2-lien { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--n2-texte); font: 600 14px/1.2 var(--n2-corps); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+html[data-ui="nouvelle"] #n2-ecran input, html[data-ui="nouvelle"] #n2-ecran select { min-height: 44px; font: 500 16px/1.2 var(--n2-corps); }
+html[data-ui="nouvelle"] #n2-ecran .n2-etat { padding: 12px 0; }

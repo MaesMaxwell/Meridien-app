@@ -10,8 +10,12 @@
  * Aucune exception ne sort : en cas de problème de canvas, les fonctions renvoient null et l'appelant retombe sur « rien dessiné ».
  */
 
+import { isSurimpression } from './skin.js';
+
 /** Couleurs de la direction artistique « Carnet d'explorateur ». */
-const INK = '#2a2118', CREAM = '#fbf5e4', VERMILION = '#b4452c', FOREST = '#3f5b44', TEAL = '#3b6e7c', BROWN = '#675742', HINT = '#8a7a5a';
+const INK = '#2a2118', CREAM = '#fbf5e4', VERMILION = '#b4452c', FOREST_ORIGINE = '#3f5b44', TEAL = '#3b6e7c', BROWN = '#675742', HINT = '#8a7a5a';
+/** Cercle des lieux de nature. Nouvelle interface : pas de vert (réservé aux bois et aux pistes vertes). */
+const FOREST = isSurimpression() ? '#6B4A75' : FOREST_ORIGINE;
 
 /**
  * Catégories connues : libellé de légende (français, avec majuscule) et couleur du cercle.

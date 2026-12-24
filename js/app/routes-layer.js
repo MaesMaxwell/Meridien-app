@@ -6,6 +6,10 @@
  * Contrat : aucune exception ne sort ; une panne de couche est loguée et la carte continue.
  */
 import { PALETTE } from './map-style.js';
+import { isSurimpression } from './skin.js';
+
+/** Ce qui reste à parcourir : orange avec l'habillage (le fait reste prune), sinon l'encre d'origine. */
+const TODO_COLOR = isSurimpression() ? PALETTE.vermilion : PALETTE.ink;
 
 const SRC = 'routes-src';
 /** Identifiants des couches, de bas en haut. */
@@ -58,8 +62,8 @@ export function setupRoutesLayer(ctx) {
       const layers = [
         // Liseré crème sous tous les tracés : lisibles sur le voile parchemin comme sur la carte dévoilée.
         { id: 'routes-casing', type: 'line', source: SRC, layout: round, paint: { 'line-color': PALETTE.halo, 'line-opacity': 0.85, 'line-width': lw([5, 3, 8, 4.5, 13, 8, 16, 11]) } },
-        { id: 'routes-todo', type: 'line', source: SRC, filter: is('todo'), layout: round, paint: { 'line-color': PALETTE.ink, 'line-width': lw([5, 1.2, 8, 1.6, 13, 2.4, 16, 3]), 'line-dasharray': [0.1, 2.4] } },
-        { id: 'routes-part', type: 'line', source: SRC, filter: is('part'), layout: { 'line-join': 'round' }, paint: { 'line-color': PALETTE.ink, 'line-width': lw([5, 1.6, 8, 2.4, 13, 3.6, 16, 4.5]), 'line-dasharray': [1.8, 1] } },
+        { id: 'routes-todo', type: 'line', source: SRC, filter: is('todo'), layout: round, paint: { 'line-color': TODO_COLOR, 'line-width': lw([5, 1.2, 8, 1.6, 13, 2.4, 16, 3]), 'line-dasharray': [0.1, 2.4] } },
+        { id: 'routes-part', type: 'line', source: SRC, filter: is('part'), layout: { 'line-join': 'round' }, paint: { 'line-color': TODO_COLOR, 'line-width': lw([5, 1.6, 8, 2.4, 13, 3.6, 16, 4.5]), 'line-dasharray': [1.8, 1] } },
         { id: 'routes-done', type: 'line', source: SRC, filter: is('done'), layout: round, paint: { 'line-color': PALETTE.ink, 'line-width': lw([5, 2.2, 8, 3.4, 13, 6, 16, 8]) } },
       ];
       for (const l of layers) if (!map.getLayer(l.id)) map.addLayer({ ...l, layout: { ...l.layout, visibility: 'none' } });

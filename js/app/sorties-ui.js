@@ -8,6 +8,9 @@
  * sur la carte et dans les statistiques. La détection automatique n'est jamais écrasée : `modeOverride` est un champ à part,
  * « Auto » le remet à `null`.
  *
+ * Présentateur (nouvelle interface, lot L1) : `presenter(p)` lui donne les lignes triées et filtrées et les messages au lieu de les dessiner.
+ * Lecture, tri, filtre, correction du mode et recalcul restent ici.
+ *
  * Aucune exception ne sort de ce module : erreurs loguées, message affiché.
  */
 import { runRecomputeFlow } from './recompute-flow.js';
@@ -46,6 +49,34 @@ function fmtDurHm(s) {
 }
 
 /**
+ * @typedef {Object} LigneSortie
+ * @property {string} id
+ * @property {number|null} debut     début en secondes, ou null (regroupement par mois)
+ * @property {string} date           date et heure affichées
+ * @property {string} source
+ * @property {string} resume         distance et durée
+ * @property {string} mode           mode effectif
+ * @property {boolean} vehicule      le mode effectif n'est pas « à pied / vélo »
+ * @property {string} detection      « détecté : … (x % en véhicule) »
+ * @property {'humain'|'vehicule'|null} force  mode corrigé à la main
+ * @property {string} fichier
+ */
+/**
+ * @typedef {Object} ListeSorties
+ * @property {string} resume         total des sorties
+ * @property {LigneSortie[]} lignes
+ * @property {number} reste          lignes non montrées (voir `plus`)
+ * @property {string} message        liste vide : pourquoi ; sinon ''
+ * @property {string} tri
+ * @property {string} filtre
+ */
+/**
+ * @typedef {Object} PresentateurSorties
+ * @property {(l:ListeSorties)=>void} [liste]
+ * @property {(texte:string, erreur:boolean)=>void} [message]
+ */
+
+/**
  * @typedef {Object} SortiesCtx
  * @property {any} cfg
  * @property {()=>any} getStore
@@ -58,8 +89,21 @@ function fmtDurHm(s) {
  */
 
 /**
+ * @typedef {Object} SortiesUiApi
+ * @property {()=>void} open
+ * @property {()=>void} close
+ * @property {()=>Promise<void>} reload
+ * @property {(p:PresentateurSorties|null)=>{ok:boolean,error:string|null,data:null}} presenter  branche (ou retire, null) la nouvelle interface
+ * @property {(cle:string)=>void} trier
+ * @property {(cle:string)=>void} filtrer
+ * @property {()=>void} plus
+ * @property {(id:string, mode:'humain'|'vehicule'|null)=>Promise<void>} changerMode
+ */
+
+/**
+ * Branche la liste des sorties.
  * @param {SortiesCtx} ctx
- * @returns {{open:()=>void, close:()=>void, reload:()=>Promise<void>}}
+ * @returns {SortiesUiApi}
  */
 export function setupSortiesUi(ctx) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -72,8 +116,15 @@ export function setupSortiesUi(ctx) {
   let shown = PAGE;
   let working = false;
 
+  /** Présentateur de la nouvelle interface ; null : ce module dessine. @type {PresentateurSorties|null} */
+  let presentateur = null;
+  /** Appelle le présentateur ; sa panne est journalisée et n'arrête rien. @param {'liste'|'message'} methode @param {...any} args */
+  function presente(methode, ...args) {
+    try { /** @type {any} */ (presentateur)?.[methode]?.(...args); } catch (e) { console.error('sorties-ui | présentateur en échec | methode=%s', methode, e); }
+  }
+
   /** @param {string} t @param {boolean} [err] */
-  function say(t, err = false) { msgEl.textContent = t; msgEl.className = err ? 'err' : ''; msgEl.hidden = !t; }
+  function say(t, err = false) { msgEl.textContent = t; msgEl.className = err ? 'err' : ''; msgEl.hidden = !t; if (presentateur) presente('message', t, err); }
 
   /** Relit toutes les sorties (avec traces, pour la part véhicule) puis réaffiche. */
   async function reload() {
@@ -93,48 +144,74 @@ export function setupSortiesUi(ctx) {
   /** @param {typeof rows[0]} r @returns {number} part véhicule effective (tient compte du mode forcé) */
   function effShare(r) { return r.modeOverride === 'vehicule' ? 1 : r.modeOverride === 'humain' ? 0 : r.share; }
 
-  function render() {
-    try {
-      const f = filterEl.value;
-      let items = rows.filter((r) => f === 'all' || (f === 'veh' ? (r.modeOverride ? r.modeOverride === 'vehicule' : r.modeAuto !== 'humain') : r.modeOverride !== null));
-      const k = sortEl.value;
-      const date = (/** @type {typeof rows[0]} */ r) => r.startTime ?? 0;
-      items = items.slice().sort((a, b) => k === 'dateAsc' ? date(a) - date(b) : k === 'distDesc' ? b.distanceM - a.distanceM : k === 'vehDesc' ? effShare(b) - effShare(a) : date(b) - date(a));
-      const totalKm = rows.reduce((s, r) => s + r.distanceM, 0);
-      const forced = rows.filter((r) => r.modeOverride).length;
-      sumEl.textContent = `${fmtInt(rows.length)} sortie${rows.length > 1 ? 's' : ''} · ${fmtKm(totalKm)} au total · ${forced} corrigée${forced > 1 ? 's' : ''} à la main`;
-      const frag = document.createDocumentFragment();
-      for (const r of items.slice(0, shown)) frag.appendChild(rowEl(r));
-      listEl.replaceChildren(frag);
-      moreBtn.hidden = items.length <= shown;
-      if (items.length === 0) say(rows.length === 0 ? 'Aucune sortie enregistrée : importez des fichiers ou lancez une sortie en direct.' : 'Aucune sortie ne correspond à ce filtre.');
-      else say('');
-    } catch (e) { console.error('sorties-ui | affichage', e); say('Affichage impossible : ' + (e instanceof Error ? e.message : String(e)), true); }
+  /** Lignes filtrées et triées, limitées à `shown`. @returns {ListeSorties} */
+  function decrire() {
+    const f = filterEl.value;
+    let items = rows.filter((r) => f === 'all' || (f === 'veh' ? (r.modeOverride ? r.modeOverride === 'vehicule' : r.modeAuto !== 'humain') : r.modeOverride !== null));
+    const k = sortEl.value;
+    const date = (/** @type {typeof rows[0]} */ r) => r.startTime ?? 0;
+    items = items.slice().sort((a, b) => k === 'dateAsc' ? date(a) - date(b) : k === 'distDesc' ? b.distanceM - a.distanceM : k === 'vehDesc' ? effShare(b) - effShare(a) : date(b) - date(a));
+    const totalKm = rows.reduce((s, r) => s + r.distanceM, 0);
+    const forced = rows.filter((r) => r.modeOverride).length;
+    return {
+      resume: `${fmtInt(rows.length)} sortie${rows.length > 1 ? 's' : ''} · ${fmtKm(totalKm)} au total · ${forced} corrigée${forced > 1 ? 's' : ''} à la main`,
+      lignes: items.slice(0, shown).map(ligne),
+      reste: Math.max(0, items.length - shown),
+      message: items.length === 0 ? (rows.length === 0 ? 'Aucune sortie enregistrée : importez des fichiers ou lancez une sortie en direct.' : 'Aucune sortie ne correspond à ce filtre.') : '',
+      tri: k, filtre: f,
+    };
   }
 
-  /** @param {typeof rows[0]} r */
-  function rowEl(r) {
-    const li = document.createElement('li'); li.className = 'srow'; li.dataset.id = r.id;
-    const top = document.createElement('div'); top.className = 'stop';
-    const d = document.createElement('span');
-    d.textContent = r.startTime ? new Date(r.startTime * 1000).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date inconnue';
-    const src = document.createElement('span'); src.className = 'src'; src.textContent = /** @type {any} */ (SRC)[r.source] ?? r.source;
-    top.append(d, src);
-    const sub = document.createElement('div'); sub.className = 'ssub';
+  /** @param {typeof rows[0]} r @returns {LigneSortie} */
+  function ligne(r) {
     const eff = r.modeOverride ?? r.modeAuto;
     const parts = [fmtKm(r.distanceM)];
     const dur = fmtDurHm(r.durationS); if (dur) parts.push(dur);
-    sub.textContent = parts.join(' · ') + ' · ';
-    const b1 = document.createElement('span'); b1.className = 'badge' + (eff !== 'humain' ? ' veh' : ''); b1.textContent = /** @type {any} */ (MODE)[eff] ?? eff;
+    return {
+      id: r.id, debut: r.startTime,
+      date: r.startTime ? new Date(r.startTime * 1000).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date inconnue',
+      source: /** @type {any} */ (SRC)[r.source] ?? r.source,
+      resume: parts.join(' · '),
+      mode: /** @type {any} */ (MODE)[eff] ?? eff, vehicule: eff !== 'humain',
+      detection: `détecté : ${/** @type {any} */ (MODE)[r.modeAuto] ?? r.modeAuto} (${fmtPct(r.share)} en véhicule)`,
+      force: /** @type {LigneSortie['force']} */ (r.modeOverride),
+      fichier: r.fileName,
+    };
+  }
+
+  /** Donne la liste au présentateur, sinon la dessine. */
+  function render() {
+    try {
+      const d = decrire();
+      if (presentateur) { presente('liste', d); return; }
+      sumEl.textContent = d.resume;
+      const frag = document.createDocumentFragment();
+      for (const r of d.lignes) frag.appendChild(rowEl(r));
+      listEl.replaceChildren(frag);
+      moreBtn.hidden = d.reste <= 0;
+      say(d.message);
+    } catch (e) { console.error('sorties-ui | affichage', e); say('Affichage impossible : ' + (e instanceof Error ? e.message : String(e)), true); }
+  }
+
+  /** @param {LigneSortie} r */
+  function rowEl(r) {
+    const li = document.createElement('li'); li.className = 'srow'; li.dataset.id = r.id;
+    const top = document.createElement('div'); top.className = 'stop';
+    const d = document.createElement('span'); d.textContent = r.date;
+    const src = document.createElement('span'); src.className = 'src'; src.textContent = r.source;
+    top.append(d, src);
+    const sub = document.createElement('div'); sub.className = 'ssub';
+    sub.textContent = r.resume + ' · ';
+    const b1 = document.createElement('span'); b1.className = 'badge' + (r.vehicule ? ' veh' : ''); b1.textContent = r.mode;
     sub.appendChild(b1);
-    sub.appendChild(document.createTextNode(` détecté : ${/** @type {any} */ (MODE)[r.modeAuto] ?? r.modeAuto} (${fmtPct(r.share)} en véhicule)`));
-    if (r.modeOverride) { const f = document.createElement('span'); f.className = 'badge forced'; f.textContent = 'corrigé à la main'; sub.append(' ', f); }
-    const nm = document.createElement('div'); nm.className = 'ssub'; nm.textContent = r.fileName;
+    sub.appendChild(document.createTextNode(' ' + r.detection));
+    if (r.force) { const f = document.createElement('span'); f.className = 'badge forced'; f.textContent = 'corrigé à la main'; sub.append(' ', f); }
+    const nm = document.createElement('div'); nm.className = 'ssub'; nm.textContent = r.fichier;
     const btns = document.createElement('div'); btns.className = 'sbtns';
     for (const [val, label] of /** @type {[string|null,string][]} */ ([[null, 'Auto'], ['humain', 'À pied / vélo'], ['vehicule', 'Véhicule']])) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (r.modeOverride === val ? ' on' : '');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (r.force === val ? ' on' : '');
       b.textContent = label; b.dataset.mode = val ?? 'auto';
-      b.setAttribute('aria-pressed', String(r.modeOverride === val));
+      b.setAttribute('aria-pressed', String(r.force === val));
       btns.appendChild(b);
     }
     li.append(top, sub, nm, btns);
@@ -187,9 +264,12 @@ export function setupSortiesUi(ctx) {
 
   $('btn-sorties').addEventListener('click', () => { if (panel.hidden) open(); else close(); });
   $('sorties-close').addEventListener('click', close);
-  sortEl.addEventListener('change', () => { shown = PAGE; render(); });
-  filterEl.addEventListener('change', () => { shown = PAGE; render(); });
-  moreBtn.addEventListener('click', () => { shown += PAGE; render(); });
+  /** Tri ou filtre changé : on repart de la première page. */
+  const reclasser = () => { shown = PAGE; render(); };
+  const plus = () => { shown += PAGE; render(); };
+  sortEl.addEventListener('change', reclasser);
+  filterEl.addEventListener('change', reclasser);
+  moreBtn.addEventListener('click', plus);
   listEl.addEventListener('click', (ev) => {
     const t = /** @type {HTMLElement} */ (ev.target);
     const btn = t && t.closest ? /** @type {HTMLElement|null} */ (t.closest('button[data-mode]')) : null;
@@ -199,5 +279,45 @@ export function setupSortiesUi(ctx) {
     void setOverride(li.dataset.id, m === 'humain' ? 'humain' : m === 'vehicule' ? 'vehicule' : null);
   });
 
-  return { open, close, reload };
+  // --- Prises de la nouvelle interface (lot L1).
+  /**
+   * Branche (ou retire, avec null) un présentateur ; liste ouverte : elle est aussitôt redonnée ou redessinée.
+   * @param {PresentateurSorties|null} p
+   * @returns {{ok:boolean, error:string|null, data:null}}
+   */
+  function presenter(p) {
+    try {
+      presentateur = p || null;
+      if (!panel.hidden) render();
+      return { ok: true, error: null, data: null };
+    } catch (e) {
+      console.error('sorties-ui | présentateur non branché', e);
+      return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+    }
+  }
+  /** Valeur d'un menu, ignorée si le menu ne la propose pas. @param {HTMLSelectElement} el @param {string} v */
+  function choisir(el, v) {
+    try {
+      if (![...el.options].some((o) => o.value === v)) { console.error('sorties-ui | choix inconnu | menu=%s valeur=%s', el.id, v); return; }
+      el.value = v; reclasser();
+    } catch (e) { console.error('sorties-ui | tri ou filtre impossible | valeur=%s', v, e); }
+  }
+
+  /**
+   * Correction du mode demandée par le présentateur : seules les valeurs des boutons de la liste sont admises.
+   * @param {string} id @param {'humain'|'vehicule'|null} mode
+   * @returns {Promise<void>}
+   */
+  async function changerMode(id, mode) {
+    if (mode !== null && mode !== 'humain' && mode !== 'vehicule') { console.error('sorties-ui | mode inconnu | id=%s mode=%s', id, mode); return; }
+    await setOverride(id, mode); // setOverride contient déjà ses propres erreurs
+  }
+
+  return {
+    open, close, reload, presenter,
+    trier: (/** @type {string} */ v) => choisir(sortEl, v),
+    filtrer: (/** @type {string} */ v) => choisir(filterEl, v),
+    plus,
+    changerMode,
+  };
 }

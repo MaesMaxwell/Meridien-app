@@ -3,7 +3,7 @@
  * ui2/home.js — accueil de la nouvelle interface : le panneau « À explorer près de toi » (docs/CONCEPTION_INTERFACE_PLAQUE.md §5.1).
  * Il est posé dans #dock, au-dessus de la barre, et s'efface dès qu'un autre écran, une carte ou le direct occupe la place.
  * Le calcul est dans core/blanks.js. La position n'est jamais demandée d'office : seulement si l'autorisation est déjà accordée, ou sur
- * un toucher. Rien n'est enregistré. Aucune exception ne sort.
+ * un toucher. La position n'est jamais enregistrée ; seul le choix « suggestion fermée » l'est. Aucune exception ne sort.
  * Le cadrage se fait dans la partie visible de la carte (entre la pastille et le panneau).
  * Le nom de la commune proposée est un bouton : il ouvre la fiche de commune existante (zones-view.js).
  * Sous la commune proposée, les types des lieux qu'il reste à y trouver, jamais leurs noms (poi-types.js).
@@ -21,7 +21,7 @@ import { poiTypesText } from './poi-types.js';
 import { showToast, reducedMotion } from '../toast.js';
 
 /** Éléments dont la présence à l'écran efface l'accueil (menu, direct, cartes et feuilles existantes). */
-const COVERS = ['n2-menu', 'live-bar', 'compass-card', 'welcome', 'regions-invite', 'zone-sheet', 'poi-sheet', 'poi-legend', 'pin-bar', 'loading'];
+const COVERS = ['n2-ecran', 'live-bar', 'compass-card', 'welcome', 'regions-invite', 'zone-sheet', 'poi-sheet', 'poi-legend', 'pin-bar', 'loading'];
 /** Attente entre deux essais tant que les communes ne sont pas chargées (ms). */
 const RETRY_MS = 500;
 /** Zoom minimal du centrage si la configuration ne donne pas le seuil « commune » (en dessous, la pastille nomme un groupe). */
@@ -32,6 +32,17 @@ const EDGE_PX = 24;
 const EASE_MS = 600;
 /** Hauteur (px) réservée à la pastille de zone quand elle n'est pas affichée au moment du cadrage. */
 const CHIP_PX = 48;
+/** Clé du choix « suggestion fermée » (seule chose que l'accueil enregistre). */
+const FERME_KEY = 'meridien.n2.explorer';
+
+/** La suggestion a-t-elle été fermée ? Stockage illisible : non. */
+function lireFerme() {
+  try { return window.localStorage?.getItem(FERME_KEY) === 'ferme'; } catch (e) { console.error('ui2/home | choix de la suggestion illisible', e); return false; }
+}
+/** Mémorise le choix ; un échec laisse le choix valable jusqu'à la fermeture de l'appli. @param {boolean} v */
+function ecrireFerme(v) {
+  try { if (v) window.localStorage?.setItem(FERME_KEY, 'ferme'); else window.localStorage?.removeItem(FERME_KEY); } catch (e) { console.error('ui2/home | choix de la suggestion non mémorisé | ferme=%s', v, e); }
+}
 
 /**
  * Bande de la carte que ni la pastille (en haut) ni le panneau (en bas) ne recouvrent, en pixels depuis le haut de la carte.
@@ -75,7 +86,7 @@ function frameZoom(pos, dest, size, minZoom) {
 
 /**
  * @param {{app:{[k:string]:any}, dock:HTMLElement, before:HTMLElement, openChercher:()=>void}} ctx
- * @returns {{ok:boolean, error:string|null, data:{refresh:()=>void, anchor:()=>({lat:number, lon:number}|null)}|null}}
+ * @returns {{ok:boolean, error:string|null, data:{refresh:()=>void, anchor:()=>({lat:number, lon:number}|null), position:()=>({lat:number, lon:number}|null)}|null}}
  */
 export function setupHome(ctx) {
   try {
@@ -95,6 +106,8 @@ export function setupHome(ctx) {
     let lastFix = null;
     /** Point de départ choisi à la main : le centre de la carte. */
     let fromCenter = false;
+    /** Suggestion fermée par la croix : une petite étiquette seulement, sans calcul ni repère. */
+    let ferme = lireFerme();
     /** Numéro du calcul en cours : un résultat d'un numéro dépassé est jeté. */
     let seq = 0;
     /** @type {ReturnType<typeof setTimeout>|null} */ let timer = null;
@@ -137,7 +150,7 @@ export function setupHome(ctx) {
     function syncChip() {
       try {
         const list = document.documentElement.classList;
-        const hide = !moved && !lastFix;
+        const hide = !moved && !lastFix && !ferme;
         if (hide === list.contains('n2-lieu-inconnu')) return;
         list.toggle('n2-lieu-inconnu', hide);
         if (!hide) app.zoneChip?.flush(); // sinon l'ancien nom réapparaîtrait le temps de l'apaisement de la pastille
@@ -192,6 +205,7 @@ export function setupHome(ctx) {
     function render(v) {
       marks?.clear(); // tout nouveau contenu périme les repères ; un résultat les repose ensuite
       streets?.clear();
+      root.classList?.remove('n2-etiquette');
       /** @param {string} tag @param {string} id @param {string|undefined} text */
       const make = (tag, id, text) => { const e = document.createElement(tag); e.id = id; e.textContent = text || ''; return e; };
       /** @type {HTMLElement[]} */ const nodes = [];
@@ -218,8 +232,66 @@ export function setupHome(ctx) {
         b.addEventListener('click', () => { try { a.run(); } catch (e) { console.error('ui2/home | action impossible | id=%s', a.id, e); } });
         nodes.push(b);
       }
+      const croix = /** @type {HTMLButtonElement} */ (make('button', 'n2-home-fermer', '×'));
+      croix.type = 'button';
+      croix.setAttribute('aria-label', 'Fermer la suggestion');
+      croix.addEventListener('click', () => { try { fermerSuggestion(true); } catch (e) { console.error('ui2/home | action impossible | id=n2-home-fermer', e); } });
+      nodes.push(croix);
       root.replaceChildren(...nodes);
       if (name) fit(name);
+    }
+
+    /** Ferme (étiquette seule) ou rouvre la suggestion, et mémorise le choix. @param {boolean} v */
+    function fermerSuggestion(v) {
+      ferme = v;
+      ecrireFerme(v);
+      refresh();
+      syncChip();
+    }
+
+    /** Contenu de la suggestion fermée : l'étiquette qui la rouvre. */
+    function etiquette() {
+      const b = document.createElement('button');
+      b.id = 'n2-home-rouvrir'; b.type = 'button'; b.textContent = 'À explorer';
+      b.addEventListener('click', () => { try { fermerSuggestion(false); } catch (e) { console.error('ui2/home | action impossible | id=n2-home-rouvrir', e); } });
+      root.classList?.add('n2-etiquette');
+      root.replaceChildren(b);
+    }
+
+    /**
+     * « Réessayer » : après un échec des zones, leur chargement est vraiment relancé (main.js), puis le calcul repart.
+     */
+    async function reessayer() {
+      try {
+        if (!app.zones && typeof app.relancerZones === 'function') {
+          render({ name: 'Recherche' });
+          const r = await app.relancerZones();
+          if (!r.ok) console.error('ui2/home | zones toujours indisponibles | %s', r.error);
+        }
+        refresh();
+      } catch (e) { console.error('ui2/home | nouvel essai impossible', e); refresh(); }
+    }
+
+    /**
+     * Affiche le n-ième blanc du dernier calcul (« Une autre zone » : le suivant, sans recalculer).
+     * @param {{blanks:any[], pos:{lat:number, lon:number}, from:string, model:any}} res @param {number} i
+     */
+    function montrer(res, i) {
+      const b = res.blanks[i];
+      const where = b.distM < HERE_M ? 'Juste ici' : `${fmtDistance(b.distM)}, ${bearingLabel(b.bearingDeg)}`;
+      const actions = [];
+      if (res.blanks.length > 1) {
+        actions.push({ id: 'n2-home-autre', label: 'Une autre zone', run: () => {
+          const next = (i + 1) % res.blanks.length;
+          montrer(res, next);
+          if (!fromCenter) centerOn(res.pos, res.blanks[next]);
+        } });
+      }
+      actions.push(elsewhere);
+      render({ kicker: fromCenter ? 'À explorer près du centre de la carte' : 'À explorer près de toi', name: b.name, open: () => openTown(b.zone), line: where, places: placesText(res.model, b.zone), note: ['à vol d\'oiseau', res.from].filter(Boolean).join(', '), actions });
+      // Depuis le centre de la carte, la position n'est pas connue : pas de point « moi ».
+      marks?.show({ me: fromCenter ? null : res.pos, dest: b });
+      streets?.show(b);
     }
 
     /** Nom : 84, puis 48, puis 28 px ; au dernier cran il passe à la ligne plutôt que d'être coupé. @param {HTMLElement} name */
@@ -325,7 +397,7 @@ export function setupHome(ctx) {
         render({ name: 'Recherche' });
         const model = app.zones;
         if (!model) {
-          if (app.zonesError) { render({ name: 'Zones indisponibles', note: String(app.zonesError), actions: [{ id: 'n2-home-reessayer', label: 'Réessayer', run: () => refresh() }] }); return; }
+          if (app.zonesError) { render({ name: 'Zones indisponibles', note: String(app.zonesError), actions: [{ id: 'n2-home-reessayer', label: 'Réessayer', run: () => { void reessayer(); } }] }); return; }
           timer = setTimeout(() => { if (!stale()) void compute(asked); }, RETRY_MS);
           return;
         }
@@ -353,11 +425,7 @@ export function setupHome(ctx) {
         console.info('perf | blancs durée=%sms rayon=%s n=%s', String(Math.round(performance.now() - t0)), String(d.radiusM), String(d.blanks.length));
         const first = d.blanks[0];
         if (first) {
-          const where = first.distM < HERE_M ? 'Juste ici' : `${fmtDistance(first.distM)}, ${bearingLabel(first.bearingDeg)}`;
-          render({ kicker: fromCenter ? 'À explorer près du centre de la carte' : 'À explorer près de toi', name: first.name, open: () => openTown(first.zone), line: where, places: placesText(model, first.zone), note: ['à vol d\'oiseau', from].filter(Boolean).join(', '), actions: [elsewhere] });
-          // Depuis le centre de la carte, la position n'est pas connue : pas de point « moi ».
-          marks?.show({ me: fromCenter ? null : pos, dest: first });
-          streets?.show(first);
+          montrer({ blanks: d.blanks, pos, from, model }, 0);
         } else if (d.accessibleSeen === 0 || d.unnamed > 0) {
           render({ name: 'Pas de carte ici', note: from || undefined, actions: [{ id: 'n2-home-regions', label: 'Régions', run: () => press('btn-regions') }, elsewhere] });
         } else {
@@ -381,6 +449,7 @@ export function setupHome(ctx) {
         marks?.clear(); // l'accueil masqué (menu, direct, boussole, fiche) emporte ses repères
         streets?.clear();
         if (root.hidden) return;
+        if (ferme) { etiquette(); return; }
         render({ name: 'Recherche' });
         timer = setTimeout(() => void compute(false), 50); // laisse la carte et « Recherche » s'afficher d'abord
       } catch (e) { console.error('ui2/home | rafraîchissement impossible', e); }
@@ -402,7 +471,7 @@ export function setupHome(ctx) {
     for (const id of COVERS) { const e = document.getElementById(id); if (e) mo.observe(e, { attributes: true, attributeFilter: ['hidden'] }); }
     window.addEventListener('resize', () => { const n = document.getElementById('n2-home-name'); if (n && !root.hidden) fit(n); });
     sync();
-    return { ok: true, error: null, data: { refresh, anchor } };
+    return { ok: true, error: null, data: { refresh, anchor, position: () => (lastFix ? { lat: lastFix.lat, lon: lastFix.lon } : null) } };
   } catch (e) {
     console.error('ui2/home | accueil indisponible', e);
     return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };

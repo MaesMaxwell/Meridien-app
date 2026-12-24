@@ -18,7 +18,11 @@
  */
 import { makePoiCanvas, HINT_CAT } from './poi-icons.js';
 import { diffGroupOf, DIFF_GROUPS } from './domains-model.js';
-import { PALETTE } from './map-style.js';
+import { PALETTE, PISTE_COLORS, setSkiLook } from './map-style.js';
+import { isSurimpression } from './skin.js';
+
+/** Habillage de la nouvelle interface : liseré blanc sous toutes les pistes, restantes en tirets francs. */
+const SKINNED = isSurimpression();
 
 const SRC = 'domains-src';
 /** Identifiants des couches, de bas en haut. */
@@ -27,7 +31,7 @@ const FONT = ['Noto Sans Regular'];
 /** Largeur d'un trait selon le zoom : [z, px, z, px, ...]. */
 const lw = (/** @type {number[]} */ s) => ['interpolate', ['exponential', 1.4], ['zoom'], ...s];
 /** Couleur de piste d'après le groupe de difficulté. */
-const GROUP_COLOR = ['match', ['get', 'g'], ...DIFF_GROUPS.flatMap((g) => [g.key, g.color]), PALETTE.pisteOther];
+const GROUP_COLOR = ['match', ['get', 'g'], ...DIFF_GROUPS.flatMap((g) => [g.key, PISTE_COLORS[/** @type {keyof typeof PISTE_COLORS} */ (g.key)]]), PALETTE.pisteOther];
 
 /**
  * @typedef {Object} DomainsLayerCtx
@@ -120,10 +124,10 @@ export function setupDomainsLayer(ctx) {
       const round = { 'line-cap': 'round', 'line-join': 'round' };
       /** @type {any[]} */
       const layers = [
-        // Liseré crème sous les pistes faites : les tracés restent lisibles sur le voile parchemin et sur les surfaces de la carte.
-        { id: 'domains-piste-casing', type: 'line', source: SRC, filter: ['all', isP, stIs('done')], layout: round, paint: { 'line-color': PALETTE.halo, 'line-opacity': 0.9, 'line-width': lw([8, 2.6, 13, 5, 16, 8]) } },
+        // Liseré (blanc sous toutes les pistes avec l'habillage ; sinon crème sous les seules pistes faites) : les tracés restent lisibles sur le voile parchemin et sur les surfaces de la carte.
+        { id: 'domains-piste-casing', type: 'line', source: SRC, filter: SKINNED ? isP : ['all', isP, stIs('done')], layout: round, paint: { 'line-color': PALETTE.halo, 'line-opacity': SKINNED ? 1 : 0.9, 'line-width': lw([8, 2.6, 13, 5, 16, 8]) } },
         // Restantes : tirets fins pâles (la couleur de difficulté reste lisible, mais le trait est mince, interrompu et clair).
-        { id: 'domains-piste-todo', type: 'line', source: SRC, filter: ['all', isP, stIs('todo')], layout: { 'line-join': 'round' }, paint: { 'line-color': GROUP_COLOR, 'line-opacity': 0.45, 'line-width': lw([8, 0.7, 13, 1.3, 16, 2]), 'line-dasharray': [4, 3] } },
+        { id: 'domains-piste-todo', type: 'line', source: SRC, filter: ['all', isP, stIs('todo')], layout: { 'line-join': 'round' }, paint: { 'line-color': GROUP_COLOR, 'line-opacity': SKINNED ? 1 : 0.45, 'line-width': lw([8, 0.7, 13, 1.3, 16, 2]), 'line-dasharray': [4, 3] } },
         // Commencées : tirets serrés, plus marqués.
         { id: 'domains-piste-part', type: 'line', source: SRC, filter: ['all', isP, stIs('part')], layout: { 'line-join': 'round' }, paint: { 'line-color': GROUP_COLOR, 'line-opacity': 0.85, 'line-width': lw([8, 1.1, 13, 2, 16, 3]), 'line-dasharray': [2, 1.4] } },
         // Faites : trait plein.
@@ -176,10 +180,11 @@ export function setupDomainsLayer(ctx) {
 
   return {
     /** Affiche la couche : domaine ouvert (ou vue d'ensemble si `domainId` est null). @param {{domainId:string|null, sectorId:string|null}} f */
-    show(f) { shown = true; focus = { domainId: f.domainId, sectorId: f.sectorId }; void paint(); },
+    show(f) { shown = true; focus = { domainId: f.domainId, sectorId: f.sectorId }; setSkiLook(map, true); void paint(); },
     /** Retire les tracés (la carte retrouve son aspect d'origine). */
     hide() {
       shown = false; seq++;
+      setSkiLook(map, false); // le sol et les bois reprennent exactement leurs couleurs
       try { if (ready) { setVisible(false); setData({ type: 'FeatureCollection', features: [] }); st.n = 0; } } catch (e) { warnOnce('masquage', e); }
     },
     /** Nouvel état des domaines : redessine si la couche est affichée. */

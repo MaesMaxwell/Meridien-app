@@ -152,7 +152,7 @@ export function setupPoiUi(ctx) {
       // Le repère touché ne doit pas rester caché derrière la feuille : léger recadrage vers le haut si besoin.
       try {
         const top = sheet.getBoundingClientRect().top;
-        if (Number.isFinite(top) && y > top - 56) ctx.map.panBy([0, Math.round(y - (top - 120))], { duration: 300 });
+        if (top > 0 && y > top - 56) ctx.map.panBy([0, Math.round(y - (top - 120))], { duration: 300 });
       } catch (e) { console.error('poi-ui | recadrage impossible', e); }
     } catch (e) { console.error('poi-ui | feuille impossible', e); }
   }

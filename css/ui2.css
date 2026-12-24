@@ -6,7 +6,7 @@
 /* Hauteur du bas d'écran : contour (5) + mentions (22) + barre (66). Les panneaux et cartes existants s'arrêtent au-dessus. */
 html[data-ui="nouvelle"].n2-pret { --dock-h: calc(93px + var(--safe-bottom)); }
 
-/* Anciens boutons : masqués (et toujours déclenchés par les menus), seulement une fois la coquille prête. */
+/* Anciens boutons : masqués (et toujours déclenchés par les écrans neufs), seulement une fois la coquille prête. */
 html[data-ui="nouvelle"].n2-pret #tabbar,
 html[data-ui="nouvelle"].n2-pret #btn-live,
 html[data-ui="nouvelle"].n2-pret #level-badge,
@@ -25,16 +25,7 @@ html[data-ui="nouvelle"] #n2-tabs button { min-width: 0; padding: 0 4px; border:
 html[data-ui="nouvelle"] #n2-partir { border-inline: 5px solid var(--n2-trait) !important; background: var(--n2-action) !important; }
 html[data-ui="nouvelle"] #n2-tabs button[aria-expanded="true"] { background: var(--n2-texte); color: var(--n2-fond); }
 
-/* Menus Carnet, Réglages et Chercher : une liste posée juste au-dessus de la barre. */
-html[data-ui="nouvelle"] #n2-menu {
-  position: absolute; z-index: 41; left: 0; right: 0; bottom: var(--dock-h); max-height: calc(100% - var(--dock-h) - var(--safe-top)); overflow-y: auto;
-  background: var(--n2-fond); color: var(--n2-texte); border-top: 5px solid var(--n2-trait); padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
-}
-html[data-ui="nouvelle"] #n2-menu[hidden] { display: none; }
-html[data-ui="nouvelle"] #n2-menu-title { margin: 0 0 12px; font: 700 var(--n2-t3)/1 var(--n2-titre); text-transform: uppercase; }
-html[data-ui="nouvelle"] #n2-menu-list { display: flex; flex-direction: column; }
-html[data-ui="nouvelle"] #n2-menu-list button { min-height: 52px; padding: 8px 0; border: 0; border-top: 5px solid var(--n2-trait); background: transparent; color: inherit; text-align: left; font: 700 var(--n2-t4)/1.1 var(--n2-titre); text-transform: uppercase; cursor: pointer; }
-html[data-ui="nouvelle"] #n2-bar button:focus-visible, html[data-ui="nouvelle"] #n2-menu button:focus-visible { outline: 5px solid var(--n2-vu); outline-offset: -5px; }
+html[data-ui="nouvelle"] #n2-bar button:focus-visible { outline: 5px solid var(--n2-vu); outline-offset: -5px; }
 
 /* Accueil : le panneau du blanc le plus proche, dans #dock au-dessus de la barre. Marges 16, contour 5, aucun arrondi. */
 html[data-ui="nouvelle"] #n2-home {
@@ -102,7 +93,7 @@ html[data-ui="nouvelle"] #live-panel:has(#live-retry:not([hidden])) { max-height
  * Grandes rues et eau autour de la destination (ui2/home-streets.js) : au-dessus de la carte et du brouillard, sous les repères (z-index 2).
  * Dessinées opaques à la couleur du texte, puis tout le calque est rendu transparent : gris léger. Aucun toucher intercepté.
  */
-html[data-ui="nouvelle"] #n2-streets { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; opacity: .35; }
+html[data-ui="nouvelle"] #n2-streets { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 html[data-ui="nouvelle"] #n2-streets[hidden] { display: none; }
 html[data-ui="nouvelle"] #n2-streets canvas { position: absolute; left: 0; top: 0; }
 /* Ce qui était posé au-dessus de l'ancienne barre se pose au-dessus de tout le bas d'écran, accueil compris. */

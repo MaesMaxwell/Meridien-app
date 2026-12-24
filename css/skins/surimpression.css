@@ -18,9 +18,9 @@ html[data-ui="nouvelle"][data-skin="surimpression"] {
   --n2-t1: 72px; --n2-t2: 26px; --n2-t3: 20px; --n2-t4: 18px; --n2-t5: 15px; --n2-texte-grand: 17px;
 
   --sheet: #FFFFFF; --bg: #FFFFFF; --land: #F5F1F6; --ink: #42104F; --ink-soft: #6B4A75;
-  --line: #D9D0DC; --line-strong: #8A7391; --accent: #42104F; --forest: #1F6B4F;
-  --gold: #42104F; --gold-ink: #42104F; --gold-soft: #8CCFB0;
-  --ok: #1F6B4F; --warn: #FF5A1F; --bad: #B00020;
+  --line: #D9D0DC; --line-strong: #8A7391; --accent: #42104F; --forest: #42104F;
+  --gold: #42104F; --gold-ink: #42104F; --gold-soft: #E6DCEA; /* aucun vert dans l'interface : il ne reste que les bois et les pistes vertes */
+  --ok: #42104F; --warn: #FF5A1F; --bad: #B00020;
   --r: 0px; --r-sheet: 0px; /* « 0px » et non « 0 » : --r-sheet entre dans des calc() */
   --serif: var(--n2-titre); --sans: var(--n2-corps);
 }
@@ -35,7 +35,6 @@ html[data-ui="nouvelle"][data-skin="surimpression"] .psheet-grip::before,
 html[data-ui="nouvelle"][data-skin="surimpression"] .fr-item::before { border-radius: 0; }
 /* Double filet : la signature de la carte qui « se ferme ». Nulle part ailleurs. */
 html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar,
-html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu,
 html[data-ui="nouvelle"][data-skin="surimpression"] #n2-home,
 html[data-ui="nouvelle"][data-skin="surimpression"] .sheet,
 html[data-ui="nouvelle"][data-skin="surimpression"] #zone-sheet,
@@ -53,17 +52,8 @@ html[data-ui="nouvelle"][data-skin="surimpression"] #n2-partir { border: 0 !impo
 /* Onglet ouvert : fond blanc et trait de 4 px en bas (« Partir » n'a pas cet état). */
 html[data-ui="nouvelle"][data-skin="surimpression"] #n2-tabs button[aria-expanded="true"] { background: var(--n2-fond); color: var(--n2-texte); box-shadow: inset 0 -4px 0 var(--n2-trait) !important; }
 
-/* ---- Menus Carnet, Réglages, Chercher : 360 px au plus, puis ils défilent. ---- */
-html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu {
-  padding: 10px calc(16px + var(--safe-right)) 10px calc(16px + var(--safe-left));
-  max-height: min(360px, calc(100% - var(--dock-h) - var(--safe-top)));
-}
-html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu-title { margin: 0 0 4px; font: 600 var(--n2-t3)/1.2 var(--n2-titre); text-transform: none; }
-/* flex:none : sans lui, les entrées se tasseraient au lieu de faire défiler le menu. */
-html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu-list button { flex: none; min-height: 48px; border-top: 1px solid var(--line); font: 600 var(--n2-texte-grand)/1.1 var(--n2-titre); text-transform: none; }
-/* Dans la barre et les menus, le contour de focus est rentré ; blanc sur « Partir », rempli de prune. */
-html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar button:focus-visible,
-html[data-ui="nouvelle"][data-skin="surimpression"] #n2-menu button:focus-visible { outline: 3px solid var(--n2-trait); outline-offset: -4px; }
+/* Dans la barre, le contour de focus est rentré ; blanc sur « Partir », rempli de prune. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar button:focus-visible { outline: 3px solid var(--n2-trait); outline-offset: -4px; }
 html[data-ui="nouvelle"][data-skin="surimpression"] #n2-bar #n2-partir:focus-visible { outline-color: #FFF; }
 
 /* ---- Accueil : 212 px au plus, en laissant 128 px à la puce et aux boutons au-dessus. ---- */
@@ -204,7 +194,7 @@ html[data-ui="nouvelle"][data-skin="surimpression"] .pbar,
 html[data-ui="nouvelle"][data-skin="surimpression"] .zs-bar,
 html[data-ui="nouvelle"][data-skin="surimpression"] .pbar.big { height: 8px; background: #FFF; border: 1px solid var(--line-strong); }
 html[data-ui="nouvelle"][data-skin="surimpression"] .pbar i,
-html[data-ui="nouvelle"][data-skin="surimpression"] .zs-bar i { background: #8CCFB0; border-right: 2px solid var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .zs-bar i { background: var(--ink); border-right: 2px solid var(--ink); }
 html[data-ui="nouvelle"][data-skin="surimpression"] .zlevel,
 html[data-ui="nouvelle"][data-skin="surimpression"] .fr-month,
 html[data-ui="nouvelle"][data-skin="surimpression"] .kicker,
@@ -339,8 +329,8 @@ html[data-ui="nouvelle"][data-skin="surimpression"] .loading-title { font-weight
 
 /* ---- Messages et états. ---- */
 html[data-ui="nouvelle"][data-skin="surimpression"] .toast { font-size: var(--n2-t5); font-weight: 600; }
-html[data-ui="nouvelle"][data-skin="surimpression"] .toast.xp { border-color: #8CCFB0; }
-html[data-ui="nouvelle"][data-skin="surimpression"] .toast.mastery { background: #8CCFB0; color: var(--ink); border-color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .toast.xp { border-color: #E6DCEA; }
+html[data-ui="nouvelle"][data-skin="surimpression"] .toast.mastery { background: #E6DCEA; color: var(--ink); border-color: var(--ink); }
 html[data-ui="nouvelle"][data-skin="surimpression"] .note { font-size: var(--n2-t5); }
 html[data-ui="nouvelle"][data-skin="surimpression"] .warn,
 html[data-ui="nouvelle"][data-skin="surimpression"] .warn-box,
@@ -353,8 +343,8 @@ html[data-ui="nouvelle"][data-skin="surimpression"] .pill,
 html[data-ui="nouvelle"][data-skin="surimpression"] .dstate { background: #FFF; border-color: var(--ink); color: var(--ink); font-size: 12px; }
 html[data-ui="nouvelle"][data-skin="surimpression"] .badge-m,
 html[data-ui="nouvelle"][data-skin="surimpression"] .dstate.s-maitrise,
-html[data-ui="nouvelle"][data-skin="surimpression"] .s-maitrise { background: #8CCFB0; border-color: var(--ink); color: var(--ink); }
-html[data-ui="nouvelle"][data-skin="surimpression"] .mastery-line.mastered { background: #8CCFB0; border-color: var(--ink); color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .s-maitrise { background: #E6DCEA; border-color: var(--ink); color: var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] .mastery-line.mastered { background: #E6DCEA; border-color: var(--ink); color: var(--ink); }
 html[data-ui="nouvelle"][data-skin="surimpression"] .souv-confirm { background: #FFE3D6; border-color: var(--bad); }
 /* ---- Couleurs écrites en dur dans app.css. Les légendes .souv-swatch et .dg gardent celles de la carte. ---- */
 html[data-ui="nouvelle"][data-skin="surimpression"] #live-dot i { background: rgba(66, 16, 79, .16); border-color: rgba(66, 16, 79, .6); }
@@ -402,21 +392,17 @@ html[data-ui="nouvelle"][data-skin="surimpression"] #live-mode,
 html[data-ui="nouvelle"][data-skin="surimpression"] #live-route-state,
 html[data-ui="nouvelle"][data-skin="surimpression"] #live-compass,
 html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .warn { font-size: var(--n2-t5); }
-/* Couleurs écrites en dur dans app.css, sur fond prune. */
-html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .rec { color: var(--n2-action); }
-html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .acc.good,
-html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .acc.mid { color: #8CCFB0; }
-html[data-ui="nouvelle"][data-skin="surimpression"] #live-bar .acc.poor { color: #FFE3D6; }
-html[data-ui="nouvelle"][data-skin="surimpression"] #live-approach { border: 1.5px solid var(--ink); font-size: var(--n2-texte-grand); font-weight: 600; }
+/* Le dessin du bandeau (petites étiquettes claires) est dans n2/sortie.css. */
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-approach { left: calc(12px + var(--safe-left)); max-width: calc(100% - 24px - var(--safe-left) - var(--safe-right)); border: 1px solid var(--line); padding: 4px 10px; font-size: 13px; font-weight: 600; }
 html[data-ui="nouvelle"][data-skin="surimpression"] #live-banner,
-html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward { border-color: #8CCFB0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward { border-color: #E6DCEA; }
 /* ---- Barres de progression (chargement, attente, régions, import) : mêmes couleurs que les barres des listes. ---- */
 html[data-ui="nouvelle"][data-skin="surimpression"] progress { appearance: none; -webkit-appearance: none; height: 8px; border: 1px solid var(--line-strong); background: #FFF; }
 html[data-ui="nouvelle"][data-skin="surimpression"] progress::-webkit-progress-bar { background: #FFF; }
-html[data-ui="nouvelle"][data-skin="surimpression"] progress::-webkit-progress-value { background: #8CCFB0; border-right: 2px solid var(--ink); }
-html[data-ui="nouvelle"][data-skin="surimpression"] progress::-moz-progress-bar { background: #8CCFB0; }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress::-webkit-progress-value { background: var(--ink); border-right: 2px solid var(--ink); }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress::-moz-progress-bar { background: var(--ink); }
 /* Durée inconnue : hachures fixes (aucune animation possible sans règle « @ »). */
-html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate { background: repeating-linear-gradient(135deg, #8CCFB0 0 8px, #FFF 8px 16px); }
+html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate { background: repeating-linear-gradient(135deg, #8A7391 0 8px, #FFF 8px 16px); }
 html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate::-webkit-progress-bar { background: transparent; }
 html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate::-moz-progress-bar { background: transparent; }
 /* Récompense d'un lieu : rien sous 15 px. */
@@ -424,5 +410,5 @@ html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward-why,
 html[data-ui="nouvelle"][data-skin="surimpression"] #live-reward-note { font-size: var(--n2-t5); }
 
 /* ==== Lot S4 : carte (spec §8). Les couleurs de la carte sont dans map-style.js ; ici, la seule pastille de légende écrite en CSS. ==== */
-/* « Vue d'explorateur » : le vert du vu sous le brouillard blanc léger (explorerView.haloAlpha, 0,3). */
-html[data-ui="nouvelle"][data-skin="surimpression"] .halo-swatch { background: #AEDDC8; }
+/* « Vue d'explorateur » : l'ardoise du brouillard, léger (explorerView.haloAlpha, 0,3), sur le sol clair. */
+html[data-ui="nouvelle"][data-skin="surimpression"] .halo-swatch { background: #E8E4E1; }

@@ -1,6 +1,6 @@
 {
- "version": "c17e76557bf2796f",
- "totalBytes": 34479088,
+ "version": "d9570d62c52dc679",
+ "totalBytes": 34747947,
  "files": [
   {
    "url": "config.json",
@@ -13,19 +13,49 @@
    "sha256": "939b16b78923702c58c75a38cbeb761fd78967218dae28f79a8950bed545200b"
   },
   {
+   "url": "css/n2/carnet.css",
+   "size": 6946,
+   "sha256": "2b5aec61426673b86b1abbf94a7e5252f13eba911317f6b646c14d379f8467cf"
+  },
+  {
+   "url": "css/n2/chercher.css",
+   "size": 10143,
+   "sha256": "f11a143b2d58b46c638d6f812ac608561f9dd44c966ef1f460035bfaf9859941"
+  },
+  {
+   "url": "css/n2/divers.css",
+   "size": 5495,
+   "sha256": "4afb2ea9c7be5fca261966e7160877e6c327ba0522c662302d1b3556209939a8"
+  },
+  {
+   "url": "css/n2/gabarit.css",
+   "size": 6049,
+   "sha256": "f1a980d82c2b4bef5f5a300e57d1da8103633f756d0bf20a0c7996959f913420"
+  },
+  {
+   "url": "css/n2/ski.css",
+   "size": 1629,
+   "sha256": "aed16785d004292fc8427857dbb9b452f47db25c2b9614e3016ed7971d10786e"
+  },
+  {
+   "url": "css/n2/sortie.css",
+   "size": 11676,
+   "sha256": "8f2719cdc18b3e4b52f79f3f23ac6ed8b040e3268fb4bd2b46436f5e1a962db0"
+  },
+  {
    "url": "css/skins/plaque.css",
    "size": 807,
    "sha256": "e00ad8e6cb4c70326659aaeede8d003e4df1f99fe316bddfc1d399a304804f29"
   },
   {
    "url": "css/skins/surimpression.css",
-   "size": 37804,
-   "sha256": "f60a6009e12e209ab69375743587fdc309e4395c1797ae490b1b3d632a79eaed"
+   "size": 36746,
+   "sha256": "208e0e6995a875bc51d3a96577f6b256e20d5c5525b2dda673dcc614449f78fd"
   },
   {
    "url": "css/ui2.css",
-   "size": 12757,
-   "sha256": "0887961c1249794d947e804f7c69b4b84a81656dc78946ee00dc634cd3173e72"
+   "size": 11685,
+   "sha256": "44f057b90c79807631ab809160bd0cf56ef3e5880c2dc4ed4f5bad8f9e6e146c"
   },
   {
    "url": "data/SOURCES.md",
@@ -124,8 +154,8 @@
   },
   {
    "url": "index.html",
-   "size": 49585,
-   "sha256": "e5cc8de404cc85265fcc9895c1e851fbffa317eeb998808adea0fc9e294e4894"
+   "size": 49891,
+   "sha256": "f51990a74fbc1bd710276227ea3ea00d16887d8ed7b04930d37805a6a8248f5b"
   },
   {
    "url": "itineraires.json",
@@ -174,8 +204,8 @@
   },
   {
    "url": "js/app/domains-layer.js",
-   "size": 11955,
-   "sha256": "5ac7eacfdd8bf0910668af455e54a5f558eaf28269e2529eea4c216b847d19ad"
+   "size": 12446,
+   "sha256": "fc9d8de7f073286629618c556c6cccaaadaf52a6bf9e49201d0225ba6f80a786"
   },
   {
    "url": "js/app/domains-model.js",
@@ -194,8 +224,8 @@
   },
   {
    "url": "js/app/domains-view.js",
-   "size": 27668,
-   "sha256": "e83ec1846064c2d8527ec2b9270306d81401236aee115d985eea837477dfb05a"
+   "size": 27770,
+   "sha256": "c91343b50550f92c23941c5b87ea43a15c568a7590e68aac8e64a89227ee1015"
   },
   {
    "url": "js/app/domains-worker.js",
@@ -259,8 +289,8 @@
   },
   {
    "url": "js/app/main.js",
-   "size": 74226,
-   "sha256": "d5187f56f6011cd4b3c3528d1a02c8060d7f225eacde09be0dc6cd0dc483c834"
+   "size": 76624,
+   "sha256": "e55f6f30ba46ff9b9aa729fcd53932930bb22688dbccae4477823d35c580c7a9"
   },
   {
    "url": "js/app/maj-rappel.js",
@@ -269,8 +299,8 @@
   },
   {
    "url": "js/app/map-style.js",
-   "size": 48719,
-   "sha256": "fd7241401e0ac54810a6ca57dcb072454031001a1865f10e04b2c4a130d0c76f"
+   "size": 58662,
+   "sha256": "47ddb4e96890433cbc69acb462a93bddd61db296b262a5d1529ebf4a162388b7"
   },
   {
    "url": "js/app/mastery-view.js",
@@ -324,8 +354,8 @@
   },
   {
    "url": "js/app/poi-icons.js",
-   "size": 9614,
-   "sha256": "3aeb33cc05376a5ab752c033694fd08bb0dbc18feff5890dc311a87bb0a5ce16"
+   "size": 9842,
+   "sha256": "ce9e3a0d8a3267bd584c04b19ca785148e3a75eed9eeda22c023378ce6d72454"
   },
   {
    "url": "js/app/poi-layer.js",
@@ -344,8 +374,8 @@
   },
   {
    "url": "js/app/poi-ui.js",
-   "size": 8879,
-   "sha256": "85f6d8c5c36e0b0ba4ce56e06dc79503eeb28d2385f7d7209c0f4a17fdf69f1e"
+   "size": 8866,
+   "sha256": "72930d4eb4dccef03b489c7fe2a68cd04f5f4b0d00ea457a41dc783bb0e7b06b"
   },
   {
    "url": "js/app/profile-sheet.js",
@@ -359,8 +389,8 @@
   },
   {
    "url": "js/app/progress-ui.js",
-   "size": 43847,
-   "sha256": "a0cf0c0d46224198773109dad75c6f48b0072c2c07a07fed0b672bd5f7d3fdca"
+   "size": 51088,
+   "sha256": "315f9ab58234895efa61c130bb0166d12810abd049cf78e3489cbe1bd98fa447"
   },
   {
    "url": "js/app/progress-worker.js",
@@ -389,13 +419,13 @@
   },
   {
    "url": "js/app/regions-ui.js",
-   "size": 36922,
-   "sha256": "d5e66f01657c31119548d2ae5b0ce328b10844b35f1195276caeab9895b5368b"
+   "size": 43709,
+   "sha256": "0b963b2d3b91cd0475b28ae74f42118be559dc7c5cf98024dfb4c9252bd620c9"
   },
   {
    "url": "js/app/routes-layer.js",
-   "size": 6463,
-   "sha256": "f5f0c1bd1888990ded6882edd2d448b952bbef9ed83b47fc4d3016e638e71226"
+   "size": 6686,
+   "sha256": "9a9e949d35341064d304734d06e8403acf0b6fda47ba9f6e5606d867ba8ee687"
   },
   {
    "url": "js/app/routes-service.js",
@@ -434,8 +464,8 @@
   },
   {
    "url": "js/app/sorties-ui.js",
-   "size": 11476,
-   "sha256": "1a17218549549f28f378e20f9c247f23910e9dc3a3ad37a3719a7ea1945c1f4d"
+   "size": 16353,
+   "sha256": "780f0b80955a31936541d96475485b4a5a32c48fef4c1e4875ff86081768f702"
   },
   {
    "url": "js/app/souvenir-import-worker.js",
@@ -484,8 +514,158 @@
   },
   {
    "url": "js/app/ui-switch.js",
-   "size": 5615,
-   "sha256": "41e605567c48009af18bab0bb35da8210e6ac15cc6e4a668ba1fad25cca234b7"
+   "size": 5742,
+   "sha256": "fc063c43b58a698191ba5e7778ca0a41b45ca9e82ed273c2618dd4a3687a5bec"
+  },
+  {
+   "url": "js/app/ui2/centre.js",
+   "size": 1692,
+   "sha256": "3f87e2202c94a48561f98a817341f9fb6d47bdbe88b820276e22645a2500ade0"
+  },
+  {
+   "url": "js/app/ui2/contour.js",
+   "size": 4435,
+   "sha256": "77d29112106ec3e24fa03208c684353298f80fa37ec23d7ea51a17a4d5c3e322"
+  },
+  {
+   "url": "js/app/ui2/destination.js",
+   "size": 8257,
+   "sha256": "0b271751597a8f0c8d9fe8c707c7ef825cfb8eb9dd846191ad911af13d37a4fe"
+  },
+  {
+   "url": "js/app/ui2/ecran.js",
+   "size": 11084,
+   "sha256": "b94b1a7109cb5ea9942b5f024e683d1f71bdc4bd4e6b7cf6e0548b01b732c8ec"
+  },
+  {
+   "url": "js/app/ui2/ecrans/boussole.js",
+   "size": 4233,
+   "sha256": "f26047dd7c5f4fff509815049c35505ace0550231d7c682b12d4f2466873bdaa"
+  },
+  {
+   "url": "js/app/ui2/ecrans/carnet.js",
+   "size": 10602,
+   "sha256": "5c10a8b2e30a02d2b1d7f743408b9b456dfac10172aa7926f16b56bdc3706778"
+  },
+  {
+   "url": "js/app/ui2/ecrans/chercher.js",
+   "size": 13246,
+   "sha256": "a85375861cc3a0f5799bfe9dca44d116208c959e8f00377e187c4a5cd7ced095"
+  },
+  {
+   "url": "js/app/ui2/ecrans/commun.js",
+   "size": 4246,
+   "sha256": "29cb3846546a637ef519ebcdbbefd4abfd562a81b9f7afb27278e7bd48ac038e"
+  },
+  {
+   "url": "js/app/ui2/ecrans/commune.js",
+   "size": 9489,
+   "sha256": "0cd613d41d9bde53795c9f763c238c4ee0af574f96571711895c25e367a03905"
+  },
+  {
+   "url": "js/app/ui2/ecrans/communes.js",
+   "size": 8040,
+   "sha256": "c5dc18c5a0b6bc933e11851fd38c8991e42b639087a6b7266c30ea54de966905"
+  },
+  {
+   "url": "js/app/ui2/ecrans/domaine.js",
+   "size": 12356,
+   "sha256": "23b280c36ab45eed47f01b2b634d21a6abae0d47e4eaada05604f2bff9a48a7d"
+  },
+  {
+   "url": "js/app/ui2/ecrans/donnees.js",
+   "size": 2829,
+   "sha256": "25ac75bbd8427badf072e795da1cbf726704c5274eff286c87aa4d98200aa78c"
+  },
+  {
+   "url": "js/app/ui2/ecrans/import.js",
+   "size": 1607,
+   "sha256": "689a576fbb9536dfbacb826eca28bff4bf035cba08e2534d73995c8afd1da96c"
+  },
+  {
+   "url": "js/app/ui2/ecrans/index.js",
+   "size": 1369,
+   "sha256": "2cf5d31be34c8cd8986bf08ec13aab97636e341956842131922f839e6ff0f466"
+  },
+  {
+   "url": "js/app/ui2/ecrans/itineraire.js",
+   "size": 6434,
+   "sha256": "ac4b41099292ea8180e49ecbcd2f82ab123eb56e6ee406a84e9f49e8f66e4206"
+  },
+  {
+   "url": "js/app/ui2/ecrans/itineraires-etat.js",
+   "size": 5410,
+   "sha256": "64287c89a895e2d214a08a8912131cb41e764abc598fc663a0a20486872581af"
+  },
+  {
+   "url": "js/app/ui2/ecrans/itineraires.js",
+   "size": 2889,
+   "sha256": "1ff26ee747d1319215a02a960f0792d4da107943fad831f15a603b534b1a6732"
+  },
+  {
+   "url": "js/app/ui2/ecrans/l4.js",
+   "size": 2717,
+   "sha256": "1002babc20956f9f900f3fae92c20fa45c4098f3bb60efb47a92392c1edf587d"
+  },
+  {
+   "url": "js/app/ui2/ecrans/legende.js",
+   "size": 2130,
+   "sha256": "395e01eca5e8fa6bb0b28acc6d67baee09f80e428d187e4e5f135ce2ea6eb89e"
+  },
+  {
+   "url": "js/app/ui2/ecrans/lieu.js",
+   "size": 4553,
+   "sha256": "8fae6482d5f2ddab2c5e9ebd525d85f9d8ef7c7c4fe52697ca23e2e4b1f0c910"
+  },
+  {
+   "url": "js/app/ui2/ecrans/lieux.js",
+   "size": 2448,
+   "sha256": "5f5a1a380e3d6330d4e1fb11936887064467a41d03d3721ab57a6043ed7bfac3"
+  },
+  {
+   "url": "js/app/ui2/ecrans/mentions.js",
+   "size": 1199,
+   "sha256": "723a963b26657cbb96dc49f2ae00b0c3239bd9a611904f5e07cb2fac94aa8979"
+  },
+  {
+   "url": "js/app/ui2/ecrans/niveau.js",
+   "size": 4980,
+   "sha256": "948583f0375faae5a9093bf3e80e032d9536e979638f90eb791d9d9ece1199a3"
+  },
+  {
+   "url": "js/app/ui2/ecrans/partir.js",
+   "size": 8347,
+   "sha256": "283c525cedf25bd67c37be1177f65b240821e57bec7db2f0927ae81364a1e7e6"
+  },
+  {
+   "url": "js/app/ui2/ecrans/regions.js",
+   "size": 9347,
+   "sha256": "ad1dc743c21b6752ae4b88fad727125e18099678f1402e0ad3d2d5fba5defda0"
+  },
+  {
+   "url": "js/app/ui2/ecrans/reglages.js",
+   "size": 3106,
+   "sha256": "3cc0183b9d4aeca313f3a6dae09bd9b7ab2fc9808b0dc1194a175e21401984c5"
+  },
+  {
+   "url": "js/app/ui2/ecrans/ski.js",
+   "size": 7953,
+   "sha256": "c05aa607e60ef7af6d7afb124cfbc87f07b125660dda6a38432662a891010271"
+  },
+  {
+   "url": "js/app/ui2/ecrans/sortie.js",
+   "size": 8777,
+   "sha256": "95565f38fe0970e3f99d119455068d94cbbf3e8aa0bffded6e516d1a00ae90b1"
+  },
+  {
+   "url": "js/app/ui2/ecrans/souvenirs.js",
+   "size": 2073,
+   "sha256": "24e62eb6b1f002d2e7a8480e75a472c97870222ac3ed918a35378c35d49c306b"
+  },
+  {
+   "url": "js/app/ui2/ecrans/territoires.js",
+   "size": 1364,
+   "sha256": "c1c99b44110a7b21002febd4b4bb4ae6db043a67859bcec55b0cec3bb956b654"
   },
   {
    "url": "js/app/ui2/fit.js",
@@ -499,13 +679,18 @@
   },
   {
    "url": "js/app/ui2/home-streets.js",
-   "size": 15659,
-   "sha256": "c87ddfbe0cdbd1f11cab78ac5ceabcdd28d089640af0c219d499af5e509ab250"
+   "size": 15740,
+   "sha256": "2ade20bfd50cb127fba27d83ff2e485a1188daaea6e36f025b285d0f5556a3c9"
   },
   {
    "url": "js/app/ui2/home.js",
-   "size": 22577,
-   "sha256": "e57052e58aeee380e77e8118c7d1052179e166e638547e58cd6d5a1deef718f1"
+   "size": 26035,
+   "sha256": "f3b65ce0fba233fdf5a253383dffb26f991b39e0964e118ca1e8ab79128fa4c0"
+  },
+  {
+   "url": "js/app/ui2/mesures.js",
+   "size": 3074,
+   "sha256": "6c6e196f9d621083ee12a5d70087502eb50abcbcd69d72ce7e65d597faddbbe7"
   },
   {
    "url": "js/app/ui2/poi-types.js",
@@ -513,9 +698,19 @@
    "sha256": "aac0c11bd005d62f1e4fe719e629ebbeadf8375a7519c1be49e13d8a0b9b630f"
   },
   {
+   "url": "js/app/ui2/routeur.js",
+   "size": 11841,
+   "sha256": "90f61baeccec12310e099b43a9439255ff41be66993a9dade4096170826ba4da"
+  },
+  {
    "url": "js/app/ui2/shell.js",
-   "size": 12834,
-   "sha256": "b731177f70fb3227f4245b3b917b6990bf5656a49b38606bbbb3632c1d45d1fc"
+   "size": 7871,
+   "sha256": "fbf8ee79b1311d1349c8c99d249300ce7beac9c69eb9422a230ef29ace7e475d"
+  },
+  {
+   "url": "js/app/ui2/zones-pont.js",
+   "size": 2555,
+   "sha256": "c991c7fa827fa1bd712c1dc15c0d702d47d34a3c38b4385f12ccec38c3d12f02"
   },
   {
    "url": "js/app/welcome-ui.js",
@@ -544,8 +739,8 @@
   },
   {
    "url": "js/app/zones-view.js",
-   "size": 74125,
-   "sha256": "fcb175bbd5868dee54ef093faad67955b01dde3d2babf4e1ef12c56eb9cee49b"
+   "size": 87208,
+   "sha256": "f398e4efb0aeefdf99a59dd5a7d74cce92dda8790b0e524e7079af6981765692"
   },
   {
    "url": "js/core/areas.js",

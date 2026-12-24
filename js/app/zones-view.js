@@ -39,6 +39,9 @@
  *
  * Troisième choix « Itinéraires » : visible dès qu'un itinéraire est publié ; géré par routes-view.js, même principe que les domaines.
  *
+ * Présentateur (nouvelle interface, lot L1) : le rendu produit d'abord une DESCRIPTION (typedefs Liste et Fiche ci-dessous), puis la dessine
+ * ici ou, si `presenter(p)` a été appelé, la donne à `p` sans dessiner. État, calculs et actions restent dans ce module.
+ *
  * Aucune exception ne sort de ce module : erreurs loguées, message affiché dans le panneau.
  */
 import { zoneVeilIds, zoneSelIds, levelLayerIds, DEPT_LABEL_SOURCE, setCommuneDetail, setZonesLook, setCommuneState, setCommuneLabelState, setNameGate, setFondsVisible, PCT_TINT_MIN } from './map-style.js';
@@ -70,6 +73,71 @@ import { setupRoutesView } from './routes-view.js';
  * @property {number} [portionDoneRatio]       part d'une portion à parcourir (config routes.portionDoneRatio)
  * @property {(ext:number[])=>string|null} [missingRegion]  région non installée sous un itinéraire (pas de fond de carte)
  * @property {(f:{routeId:string|null, off?:boolean})=>void} [onRoutesFocus]  itinéraire ouvert en fiche (carte) ; `off` : bascule fermée
+ * @property {()=>boolean} [carteOccupee]   vrai : un écran neuf montre ses tracés, un toucher de carte ne choisit pas de commune
+ * @property {()=>({lat:number, lon:number}|null)} [getCentre]  point « centre de la carte » de « près de moi » ; null ou absent : le centre
+ */
+
+/**
+ * Ligne de la liste (le champ `type` dit lesquels des autres sont présents).
+ * @typedef {Object} Ligne
+ * @property {'titre'|'section'|'departement'|'commune'|'noeud'} type
+ * @property {string} [texte]        titre de niveau ou de section
+ * @property {string} [nom]
+ * @property {string} [dept]         code du département
+ * @property {number} [zone]         indice de la commune
+ * @property {string} [id]           nœud de la hiérarchie
+ * @property {string} [pct]          pourcentage affiché
+ * @property {number} [valeur]       même pourcentage, 0..1 (barre)
+ * @property {boolean} [maitrisee]
+ * @property {boolean} [selectionnee]
+ * @property {string} [souvenirs]    « +12 % » ou ''
+ * @property {string} [detail]       ligne secondaire
+ * @property {string|null} [villes]  « Villes maîtrisées : X / Y »
+ * @property {string|null} [maitrise] idem pour un en-tête de département
+ * @property {{trouves:number,total:number}|null} [lieux]
+ * @property {()=>void} [ouvrir]     toucher de la ligne
+ */
+/**
+ * Description de la liste. `lignes` null : la liste précédente reste (rien de neuf à montrer) ; `fil` undefined : inchangé, null : masqué.
+ * @typedef {Object} Liste
+ * @property {'attente'|'erreur'|'ok'} etat
+ * @property {string} message
+ * @property {boolean} erreur
+ * @property {boolean} libre                            les % comptent les souvenirs
+ * @property {boolean} hierarchie                       false : liste plate (repli)
+ * @property {{id:string, libelle:string, courant:boolean, aller:()=>void}[]|null} [fil]
+ * @property {{id:string, titre:string}|null} niveau
+ * @property {{id:string, libelle:string, aller:()=>void}|null} retour  niveau du dessus
+ * @property {{texte:string, detail:string, large:boolean|null}|null} synthese
+ * @property {{visible:boolean, reference:string|null}|null} proche      tri « près de moi »
+ * @property {Ligne[]|null} lignes                      la page courante seulement
+ * @property {{num:number, total:number, aller:(n:number)=>void}|null} page  num commence à 1 ; aller(n) attend l'indice à partir de 0 (page suivante : aller(num))
+ * @property {string} tri
+ * @property {string} filtre
+ * @property {string} recherche
+ * @property {boolean} brouillard
+ */
+/**
+ * Description de la fiche d'une commune. Aucun nom de lieu non découvert n'y figure.
+ * @typedef {Object} Fiche
+ * @property {number} zone
+ * @property {string} nom
+ * @property {{code:string, nom:string}} departement
+ * @property {string} code           code INSEE ou ''
+ * @property {string} sousTitre
+ * @property {string} pct
+ * @property {number} valeur
+ * @property {boolean} avecSouvenirs
+ * @property {string[]} lignes
+ * @property {null|{aucun:string}|{compte:string, trouves:number, total:number, maitrise:{texte:string, gagnee:boolean}|null, liste:{nom:string, description:string, voir:()=>void}[], autres:string|null, reste:string|null}} lieux
+ * @property {()=>void} recadrer
+ * @property {()=>void} fermer
+ */
+/**
+ * @typedef {Object} Presentateur
+ * @property {(l:Liste)=>void} [liste]
+ * @property {(f:Fiche|null)=>void} [fiche]   null : plus de commune sélectionnée
+ * @property {(texte:string, erreur:boolean)=>void} [message]  message hors rendu (calcul, position)
  */
 
 /** Lignes par page de la liste (la hauteur de défilement reste bornée : voir l'en-tête du fichier). */
@@ -92,7 +160,10 @@ function pctText(p) { return p === null ? '—' : fmtPct(p); }
 /**
  * Branche la vue « Zones » sur le DOM de index.html.
  * @param {ZonesCtx} ctx
- * @returns {{open:()=>void, close:()=>void, isOpen:()=>boolean, refresh:()=>void, select:(zone:number, fit?:boolean)=>void, notifyChanged:()=>void, restyle:()=>void, domainsChanged:(s:any)=>void, routesChanged:(s:any)=>void, syncMapStates:()=>void, mode:()=>'communes'|'domains'|'routes'}}
+ * @returns {{open:()=>void, close:()=>void, isOpen:()=>boolean, refresh:()=>void, select:(zone:number, fit?:boolean)=>void, notifyChanged:()=>void, restyle:()=>void, domainsChanged:(s:any)=>void, routesChanged:(s:any)=>void, syncMapStates:()=>void, mode:()=>'communes'|'domains'|'routes',
+ *   presenter:(p:Presentateur|null)=>{ok:boolean,error:string|null,data:null}, aller:(id:string)=>void, regions:()=>void, page:(n:number)=>void, trier:(cle:string)=>void, filtrer:(cle:string)=>void,
+ *   rechercher:(q:string)=>void, grouper:(on:boolean)=>void, brouillard:(on:boolean)=>void, modeCarte:(on:boolean)=>void, affichage:(m:'communes'|'domains'|'routes')=>void,
+ *   deselectionner:()=>void, localiser:()=>void, centrer:()=>void}}
  */
 export function setupZonesView(ctx) {
   const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -114,6 +185,12 @@ export function setupZonesView(ctx) {
   const searchBar = $('zones-searchbar');
   const searchBtn = $('zones-search-btn');
   const map = ctx.map;
+  /** Référence « centre de la carte » : le point fourni par ctx.getCentre (partie visible), sinon le centre de la carte. */
+  function centreRef() {
+    try { const v = ctx.getCentre?.(); if (v) return { lat: v.lat, lon: v.lon }; } catch (e) { console.error('zones-view | centre visible illisible', e); }
+    const c = map.getCenter();
+    return { lat: c.lat, lon: c.lng };
+  }
   /** Menus de l'en-tête (tri, filtre) : un seul ouvert à la fois. */
   const pops = /** @type {Record<'sort'|'filter', {btn:HTMLElement, pop:HTMLElement}>} */ ({
     sort: { btn: $('zones-sort-btn'), pop: $('zones-pop-sort') },
@@ -247,8 +324,15 @@ export function setupZonesView(ctx) {
     } catch (e) { console.error('zones-view | recherche impossible', e); }
   }
 
+  /** Présentateur de la nouvelle interface ; null : ce module dessine. @type {Presentateur|null} */
+  let presentateur = null;
+  /** Appelle le présentateur ; sa panne est journalisée et n'arrête rien. @param {'liste'|'fiche'|'message'} methode @param {...any} args */
+  function presente(methode, ...args) {
+    try { /** @type {any} */ (presentateur)?.[methode]?.(...args); } catch (e) { console.error('zones-view | présentateur en échec | methode=%s', methode, e); }
+  }
+
   /** @param {string} t @param {boolean} [err] */
-  function say(t, err = false) { msgEl.textContent = t; msgEl.className = err ? 'err' : ''; msgEl.hidden = !t; }
+  function say(t, err = false) { msgEl.textContent = t; msgEl.className = err ? 'err' : ''; msgEl.hidden = !t; if (presentateur) presente('message', t, err); }
 
   /** @type {Map<number, {zone:number,total:number,found:number,state:'none'|'open'|'mastered'}>} états de maîtrise du dernier rendu */
   let mstate = new Map();
@@ -480,6 +564,7 @@ export function setupZonesView(ctx) {
       if (model && selected >= 0) markSelected(model, selected, false);
       selected = -1;
       cardEl.hidden = true; cardEl.replaceChildren();
+      if (presentateur && opened) presente('fiche', null);
       for (const el of listEl.querySelectorAll('.zrow.sel')) el.classList.remove('sel');
       renderSheet();
     } catch (e) { console.error('zones-view | désélection impossible', e); }
@@ -490,6 +575,8 @@ export function setupZonesView(ctx) {
    * « Zones » est ouvert (la fiche complète y est affichée) ou si aucune zone n'est sélectionnée.
    */
   function renderSheet() {
+    // Vue fermée : la feuille du bas est la fiche ; vue ouverte : c'est renderCard qui la donne.
+    if (presentateur && !opened) presente('fiche', lireFiche());
     try {
       const model = ctx.getModel();
       if (opened || selected < 0 || !model) { sheetEl.hidden = true; return; }
@@ -532,100 +619,129 @@ export function setupZonesView(ctx) {
     return b;
   }
 
-  /** Fiche de la zone sélectionnée. @param {ZonesModel} model */
-  function renderCard(model) {
-    cardEl.replaceChildren();
-    if (selected < 0) { cardEl.hidden = true; return; }
+  /**
+   * Description de la fiche de la zone sélectionnée ; null : aucune sélection ou statistiques indisponibles.
+   * @param {ZonesModel} model @returns {Fiche|null}
+   */
+  function decrireFiche(model) {
+    if (selected < 0) return null;
     const sb = dstats(model);
-    if (!sb.ok) { cardEl.hidden = true; return; }
-    const z = model.zones[selected], s = sb.data.stats[selected];
-    cardEl.hidden = false;
-    const head = document.createElement('div'); head.className = 'card-head';
-    const h = document.createElement('h3'); h.textContent = z.name;
-    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn small'; x.textContent = 'Fermer la fiche';
-    x.addEventListener('click', clearSelection);
-    head.append(h, x);
-    const sub = document.createElement('div'); sub.className = 'sub';
-    sub.textContent = `${DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (z.dept)] ?? 'Département'} (${z.dept})${z.code ? ' · code INSEE ' + z.code : ''}`;
-    const big = document.createElement('div'); big.className = 'big'; big.textContent = fmtPct(s.pct);
-    if (sb.withS) { const t = document.createElement('small'); t.className = 'avec-souv'; t.textContent = ' avec souvenirs'; big.appendChild(t); }
-    const lines = document.createElement('div'); lines.className = 'lines';
-    /** @param {string} t */
-    const line = (t) => { const d = document.createElement('div'); d.textContent = t; lines.appendChild(d); };
+    if (!sb.ok) return null;
+    const zi = selected, z = model.zones[zi], s = sb.data.stats[zi];
+    const dept = DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (z.dept)] ?? 'Département';
     // Mode libre : le numérateur comprend les souvenirs ; on le dit pour ne pas faire croire que ces cellules ont été parcourues.
-    line(`${fmtInt(s.explored)} cellules ${sb.withS ? 'explorées ou en souvenir' : 'explorées'} sur ${fmtInt(s.accessible)} accessibles`);
-    line(`Reste environ ${fmtKm2(s.accessible - s.explored, ctx.cellM)} à parcourir (cellules de ${ctx.cellM} m)`);
-    const svc = svZone(selected);
-    if (svc) line(`Souvenirs : ${svc} de la commune vue en photo ou déclarée (ne compte pas dans l'exploré)`);
-    if (sb.withS) line('Réglage personnel — sans effet en V2 : ce pourcentage compte aussi mes souvenirs.');
-    cardEl.append(head, sub, big, bar(s.pct), lines);
-    renderCardPois(model, selected);
-    const act = document.createElement('div'); act.className = 'btn-row';
-    const fit = document.createElement('button'); fit.type = 'button'; fit.className = 'btn small'; fit.textContent = 'Recadrer sur la zone';
-    fit.addEventListener('click', () => fitZone(model, selected));
-    act.appendChild(fit);
-    cardEl.appendChild(act);
+    const lignes = [
+      `${fmtInt(s.explored)} cellules ${sb.withS ? 'explorées ou en souvenir' : 'explorées'} sur ${fmtInt(s.accessible)} accessibles`,
+      `Reste environ ${fmtKm2(s.accessible - s.explored, ctx.cellM)} à parcourir (cellules de ${ctx.cellM} m)`,
+    ];
+    const svc = svZone(zi);
+    if (svc) lignes.push(`Souvenirs : ${svc} de la commune vue en photo ou déclarée (ne compte pas dans l'exploré)`);
+    if (sb.withS) lignes.push('Réglage personnel — sans effet en V2 : ce pourcentage compte aussi mes souvenirs.');
+    return {
+      zone: zi, nom: z.name, departement: { code: z.dept, nom: dept }, code: z.code || '',
+      sousTitre: `${dept} (${z.dept})${z.code ? ' · code INSEE ' + z.code : ''}`,
+      pct: fmtPct(s.pct), valeur: s.pct, avecSouvenirs: sb.withS, lignes,
+      lieux: decrireLieux(model, zi),
+      recadrer: () => fitZone(model, selected),
+      fermer: clearSelection,
+    };
+  }
+
+  /** La fiche pour le présentateur ; ne lève jamais. @returns {Fiche|null} */
+  function lireFiche() {
+    try { const m = ctx.getModel(); return m ? decrireFiche(m) : null; } catch (e) { console.error('zones-view | description de la fiche impossible | zone=%s', selected, e); return null; }
   }
 
   /**
    * Lieux de la zone dans la fiche : compteur « découverts / total », NOMS des seuls lieux découverts (jamais un nom ni une
    * catégorie de lieu non découvert), et le nombre de lieux restants.
-   * @param {ZonesModel} model @param {number} z
+   * @param {ZonesModel} model @param {number} z @returns {Fiche['lieux']}
    */
-  function renderCardPois(model, z) {
+  function decrireLieux(model, z) {
     const ps = model.getPoi();
-    if (!ps.ok) return;
+    if (!ps.ok) return null;
     const c = ps.data.counts[z];
-    if (c && c.total === 0) { const n = document.createElement('div'); n.className = 'poibox note'; n.textContent = 'Aucun lieu répertorié dans cette commune : elle ne peut pas être maîtrisée.'; cardEl.appendChild(n); return; }
-    if (!c) return;
-    const box = document.createElement('div'); box.className = 'poibox';
-    const t = document.createElement('div'); t.className = 'poi-count';
-    t.textContent = `Lieux découverts : ${c.found} / ${c.total}`;
-    box.appendChild(t);
+    if (c && c.total === 0) return { aucun: 'Aucun lieu répertorié dans cette commune : elle ne peut pas être maîtrisée.' };
+    if (!c) return null;
     // Maîtrise : date et sortie d'après le dernier rejeu d'XP ; « encore n lieux » sinon (noms toujours cachés).
     const ms = mstate.get(z) ?? (ctx.getMastery && ctx.getMastery() ? (ctx.getMastery().states() || [])[z] : null);
+    /** @type {{texte:string, gagnee:boolean}|null} */
+    let maitrise = null;
     if (ms && ms.state === 'mastered') {
       const info = ctx.getMasteryInfo ? ctx.getMasteryInfo(z) : null;
-      const m = document.createElement('div'); m.className = 'mastery-line mastered';
-      m.textContent = info ? `Maîtrisée le ${fmtDay(info.date)}${info.km !== null ? ' (sortie de ' + fmtKm(info.km * 1000) + ')' : ''}` : 'Maîtrisée (date en cours de calcul)';
-      box.appendChild(m);
+      maitrise = { gagnee: true, texte: info ? `Maîtrisée le ${fmtDay(info.date)}${info.km !== null ? ' (sortie de ' + fmtKm(info.km * 1000) + ')' : ''}` : 'Maîtrisée (date en cours de calcul)' };
     } else if (ms && ms.state === 'open') {
       const n = ms.total - ms.found;
-      const m = document.createElement('div'); m.className = 'mastery-line';
-      m.textContent = `Encore ${n} lieu${n > 1 ? 'x' : ''} pour maîtriser cette commune`;
-      box.appendChild(m);
-    } else if (ms && ms.state === 'none') {
-      const m = document.createElement('div'); m.className = 'mastery-line'; m.textContent = 'Pas assez de lieux répertoriés pour être maîtrisée.'; box.appendChild(m);
-    }
+      maitrise = { gagnee: false, texte: `Encore ${n} lieu${n > 1 ? 'x' : ''} pour maîtriser cette commune` };
+    } else if (ms && ms.state === 'none') maitrise = { gagnee: false, texte: 'Pas assez de lieux répertoriés pour être maîtrisée.' };
     const found = model.poisOfZone(z).filter((p) => ps.data.discovered.has(p.id));
-    if (found.length > 0) {
+    const n = c.total - c.found;
+    return {
+      compte: `Lieux découverts : ${c.found} / ${c.total}`, trouves: c.found, total: c.total, maitrise,
+      liste: found.slice(0, 40).map((p) => ({
+        nom: p.name + (CAT_LABELS[p.cat] ? ' (' + CAT_LABELS[p.cat] + ')' : ''),
+        description: poiDesc(p) || '',
+        voir: () => { try { const a = p.pts[0]; map.flyTo({ center: [a[1], a[0]], zoom: Math.max(map.getZoom(), 16), duration: 600 }); } catch (e) { warnOnce('lieu', e); } },
+      })),
+      autres: found.length > 40 ? `… et ${found.length - 40} autres lieux découverts.` : null,
+      reste: c.found < c.total ? `${n} lieu${n > 1 ? 'x' : ''} à découvrir : le nom n'apparaît qu'après votre passage.` : null,
+    };
+  }
+
+  /** Fiche de la zone sélectionnée : donnée au présentateur, sinon dessinée dans le panneau. @param {ZonesModel} model */
+  function renderCard(model) {
+    if (presentateur) { presente('fiche', lireFiche()); return; }
+    cardEl.replaceChildren();
+    const f = decrireFiche(model);
+    if (!f) { cardEl.hidden = true; return; }
+    cardEl.hidden = false;
+    const head = document.createElement('div'); head.className = 'card-head';
+    const h = document.createElement('h3'); h.textContent = f.nom;
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'btn small'; x.textContent = 'Fermer la fiche';
+    x.addEventListener('click', f.fermer);
+    head.append(h, x);
+    const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = f.sousTitre;
+    const big = document.createElement('div'); big.className = 'big'; big.textContent = f.pct;
+    if (f.avecSouvenirs) { const t = document.createElement('small'); t.className = 'avec-souv'; t.textContent = ' avec souvenirs'; big.appendChild(t); }
+    const lines = document.createElement('div'); lines.className = 'lines';
+    for (const t of f.lignes) { const d = document.createElement('div'); d.textContent = t; lines.appendChild(d); }
+    cardEl.append(head, sub, big, bar(f.valeur), lines);
+    dessinerLieux(f.lieux);
+    const act = document.createElement('div'); act.className = 'btn-row';
+    const fit = document.createElement('button'); fit.type = 'button'; fit.className = 'btn small'; fit.textContent = 'Recadrer sur la zone';
+    fit.addEventListener('click', f.recadrer);
+    act.appendChild(fit);
+    cardEl.appendChild(act);
+  }
+
+  /** @param {Fiche['lieux']} l */
+  function dessinerLieux(l) {
+    if (!l) return;
+    if ('aucun' in l) { const n = document.createElement('div'); n.className = 'poibox note'; n.textContent = l.aucun; cardEl.appendChild(n); return; }
+    const box = document.createElement('div'); box.className = 'poibox';
+    const t = document.createElement('div'); t.className = 'poi-count'; t.textContent = l.compte;
+    box.appendChild(t);
+    if (l.maitrise) { const m = document.createElement('div'); m.className = l.maitrise.gagnee ? 'mastery-line mastered' : 'mastery-line'; m.textContent = l.maitrise.texte; box.appendChild(m); }
+    if (l.liste.length > 0) {
       const ul = document.createElement('ul'); ul.className = 'poilist';
-      for (const p of found.slice(0, 40)) {
+      for (const p of l.liste) {
         const li = document.createElement('li');
         const b = document.createElement('button'); b.type = 'button'; b.className = 'poi-item';
-        b.textContent = p.name + (CAT_LABELS[p.cat] ? ' (' + CAT_LABELS[p.cat] + ')' : '');
-        b.addEventListener('click', () => {
-          try { const a = p.pts[0]; map.flyTo({ center: [a[1], a[0]], zoom: Math.max(map.getZoom(), 16), duration: 600 }); } catch (e) { warnOnce('lieu', e); }
-        });
+        b.textContent = p.nom;
+        b.addEventListener('click', p.voir);
         li.appendChild(b);
         // Description : seulement ici, dans la liste des lieux DÉCOUVERTS, en texte brut.
-        const desc = poiDesc(p);
-        if (desc) {
-          const d = document.createElement('p'); d.className = 'poi-desc'; d.textContent = desc; li.appendChild(d);
+        if (p.description) {
+          const d = document.createElement('p'); d.className = 'poi-desc'; d.textContent = p.description; li.appendChild(d);
           const more = document.createElement('button'); more.type = 'button'; more.className = 'desc-more'; li.appendChild(more);
           replierDescription(d, more);
         }
         ul.appendChild(li);
       }
       box.appendChild(ul);
-      if (found.length > 40) { const m = document.createElement('div'); m.className = 'note'; m.textContent = `… et ${found.length - 40} autres lieux découverts.`; box.appendChild(m); }
+      if (l.autres) { const m = document.createElement('div'); m.className = 'note'; m.textContent = l.autres; box.appendChild(m); }
     }
-    if (c.found < c.total) {
-      const r = document.createElement('div'); r.className = 'poi-rest';
-      const n = c.total - c.found;
-      r.textContent = `${n} lieu${n > 1 ? 'x' : ''} à découvrir : le nom n'apparaît qu'après votre passage.`;
-      box.appendChild(r);
-    }
+    if (l.reste) { const r = document.createElement('div'); r.className = 'poi-rest'; r.textContent = l.reste; box.appendChild(r); }
     cardEl.appendChild(box);
   }
 
@@ -640,57 +756,55 @@ export function setupZonesView(ctx) {
   }
 
   /**
-   * Construit une ligne de la liste.
+   * Ligne d'une commune.
    * @param {ZonesModel} model @param {import('../core/zones.js').ZoneStat} s @param {string} [extra] texte secondaire (distance…)
    * @param {{zone:number,total:number,found:number}[]|null} [poiCounts] compteurs de lieux par zone
+   * @returns {Ligne}
    */
-  function row(model, s, extra, poiCounts) {
+  function ligneCommune(model, s, extra, poiCounts) {
     const z = model.zones[s.zone];
-    const li = document.createElement('li');
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'zrow'; b.dataset.z = String(s.zone);
-    if (s.zone === selected) b.classList.add('sel');
-    const top = document.createElement('div'); top.className = 'ztop';
-    const nm = document.createElement('span'); nm.className = 'zname'; nm.textContent = z.name;
-    if (mstate.get(s.zone)?.state === 'mastered') { const bd = document.createElement('span'); bd.className = 'badge-m'; bd.textContent = 'Maîtrisée'; nm.append(' ', bd); }
-    const pc = document.createElement('span'); pc.className = 'zpct'; pc.textContent = fmtPct(s.pct);
-    top.append(nm, pc);
-    const svt = svZone(s.zone);
-    if (svt) { const t = document.createElement('span'); t.className = 'zsouv'; t.textContent = svt; t.title = 'Souvenirs : vus en photo ou déclarés, hors exploré'; t.setAttribute('aria-label', 'Souvenirs ' + svt); top.appendChild(t); }
-    const sub = document.createElement('div'); sub.className = 'zsub';
     const pcnt = poiCounts ? poiCounts[s.zone] : null;
-    sub.textContent = `reste ${fmtKm2(s.accessible - s.explored, ctx.cellM)}` + (pcnt && pcnt.total > 0 ? ` · lieux ${pcnt.found}/${pcnt.total}` : '') + (extra ? ' · ' + extra : '') + (freeNow ? ' · avec souvenirs' : '');
-    b.append(top, bar(s.pct), sub);
-    b.addEventListener('click', () => select(s.zone, true));
-    li.appendChild(b);
-    return li;
+    return {
+      type: 'commune', zone: s.zone, nom: z.name, pct: fmtPct(s.pct), valeur: s.pct, selectionnee: s.zone === selected,
+      maitrisee: mstate.get(s.zone)?.state === 'mastered', souvenirs: svZone(s.zone),
+      lieux: pcnt && pcnt.total > 0 ? { trouves: pcnt.found, total: pcnt.total } : null,
+      detail: `reste ${fmtKm2(s.accessible - s.explored, ctx.cellM)}` + (pcnt && pcnt.total > 0 ? ` · lieux ${pcnt.found}/${pcnt.total}` : '') + (extra ? ' · ' + extra : '') + (freeNow ? ' · avec souvenirs' : ''),
+      ouvrir: () => select(s.zone, true),
+    };
   }
 
   /**
-   * Fil d'Ariane : Île-de-France › Essonne › Paris-Saclay ; chaque ancêtre est un bouton (remonter), le nœud courant est un texte.
-   * @param {ZonesModel} model
+   * Description du fil d'Ariane : Île-de-France › Essonne › Paris-Saclay ; le dernier maillon est le nœud courant.
+   * @param {ZonesModel} model @returns {NonNullable<Liste['fil']>|null} null : pas de hiérarchie
    */
-  function renderCrumbs(model) {
+  function decrireFil(model) {
     const tree = model.tree;
-    if (!tree) { crumbsEl.hidden = true; crumbsEl.replaceChildren(); return; }
+    if (!tree) return null;
     /** @type {string[]} */
     const chain = [];
     for (let id = navId === ALL ? '' : navId; id; id = tree.nodes.get(id)?.parent ?? null) chain.unshift(id);
     // Département unique d'une région (DOM) : maillon sauté, « Régions › Guadeloupe › Cap Excellence ». Quand on EST sur ce département,
     // la région (maillon précédent) devient le maillon courant.
     for (let i = chain.length - 1; i >= 0; i--) if (isSoleDept(tree, chain[i])) chain.splice(i, 1);
-    const frag = document.createDocumentFragment();
     // Plusieurs régions : un maillon « Régions » au-dessus de la racine (bouton, ou texte courant au niveau des régions).
     if (tree.roots.length > 1) chain.unshift(ALL);
-    chain.forEach((id, i) => {
-      const label = id === ALL ? 'Régions' : nodeLabel(tree, id);
-      const go = () => { if (id === ALL) goRegions(); else goTo(id, true); };
+    return chain.map((id, i) => ({
+      id, libelle: id === ALL ? 'Régions' : nodeLabel(tree, id), courant: i === chain.length - 1,
+      aller: () => { if (id === ALL) goRegions(); else goTo(id, true); },
+    }));
+  }
+
+  /** Dessine le fil d'Ariane : chaque ancêtre est un bouton (remonter), le nœud courant est un texte. @param {NonNullable<Liste['fil']>} fil */
+  function dessinerFil(fil) {
+    const frag = document.createDocumentFragment();
+    fil.forEach((c, i) => {
       if (i > 0) { const sep = document.createElement('span'); sep.className = 'crumb-sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '›'; frag.appendChild(sep); }
-      if (i === chain.length - 1) {
-        const cur = document.createElement('span'); cur.className = 'crumb cur'; cur.setAttribute('aria-current', 'location'); cur.textContent = label;
+      if (c.courant) {
+        const cur = document.createElement('span'); cur.className = 'crumb cur'; cur.setAttribute('aria-current', 'location'); cur.textContent = c.libelle;
         frag.appendChild(cur);
       } else {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'crumb'; b.textContent = label;
-        b.addEventListener('click', go);
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'crumb'; b.textContent = c.libelle;
+        b.addEventListener('click', c.aller);
         frag.appendChild(b);
       }
     });
@@ -699,29 +813,51 @@ export function setupZonesView(ctx) {
   }
 
   /**
-   * Ligne d'un nœud (département ou groupe) : nom, %, barre, nombre de communes, lieux x / y, reste à parcourir, compteur
-   * « Villes maîtrisées X / Y » ou badge « Maîtrisée » ; toucher = descendre d'un niveau.
+   * Ligne d'un nœud (département ou groupe) : nom, %, nombre de communes, lieux x / y, reste à parcourir, compteur
+   * « Villes maîtrisées X / Y » ; toucher = descendre d'un niveau.
    * @param {ZonesModel} model @param {import('../core/areas.js').AreaChild} c @param {import('../core/areas.js').AreaAgg} a @param {string} [extra]
+   * @returns {Ligne}
    */
-  function nodeRow(model, c, a, extra) {
-    const li = document.createElement('li');
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'zrow znode'; b.dataset.node = c.id;
-    const top = document.createElement('div'); top.className = 'ztop';
-    const nm = document.createElement('span'); nm.className = 'zname'; nm.textContent = c.name;
-    if (a.golden) { const bd = document.createElement('span'); bd.className = 'badge-m'; bd.textContent = 'Maîtrisée'; nm.append(' ', bd); }
-    const pc = document.createElement('span'); pc.className = 'zpct'; pc.textContent = pctText(a.pct);
-    const go = document.createElement('span'); go.className = 'zgo'; go.setAttribute('aria-hidden', 'true'); go.textContent = '›';
-    top.append(nm, pc);
-    const svt = svNode(c.id);
-    if (svt) { const t = document.createElement('span'); t.className = 'zsouv'; t.textContent = svt; t.title = 'Souvenirs : vus en photo ou déclarés, hors exploré'; t.setAttribute('aria-label', 'Souvenirs ' + svt); top.appendChild(t); }
-    top.appendChild(go);
-    const sub = document.createElement('div'); sub.className = 'zsub';
+  function ligneNoeud(model, c, a, extra) {
     const leaves = model.tree?.nodes.get(c.id)?.leafCount ?? 0;
-    sub.textContent = `${leaves} commune${leaves > 1 ? 's' : ''}` + (a.poiTotal > 0 ? ` · lieux ${a.poiFound}/${a.poiTotal}` : '')
-      + ` · reste ${fmtKm2(a.accessible - a.explored, ctx.cellM)}` + (extra ? ' · ' + extra : '') + (freeNow ? ' · avec souvenirs' : '');
-    b.append(top, bar(a.pct ?? 0), sub);
-    if (a.masterable > 0) { const m = document.createElement('div'); m.className = 'zmast'; m.textContent = `Villes maîtrisées : ${a.mastered} / ${a.masterable}`; b.appendChild(m); }
-    b.addEventListener('click', () => goTo(c.id, true));
+    return {
+      type: 'noeud', id: c.id, nom: c.name, pct: pctText(a.pct), valeur: a.pct ?? 0, maitrisee: !!a.golden, souvenirs: svNode(c.id),
+      lieux: a.poiTotal > 0 ? { trouves: a.poiFound, total: a.poiTotal } : null,
+      detail: `${leaves} commune${leaves > 1 ? 's' : ''}` + (a.poiTotal > 0 ? ` · lieux ${a.poiFound}/${a.poiTotal}` : '')
+        + ` · reste ${fmtKm2(a.accessible - a.explored, ctx.cellM)}` + (extra ? ' · ' + extra : '') + (freeNow ? ' · avec souvenirs' : ''),
+      villes: a.masterable > 0 ? `Villes maîtrisées : ${a.mastered} / ${a.masterable}` : null,
+      ouvrir: () => goTo(c.id, true),
+    };
+  }
+
+  /** Élément de liste d'une ligne. @param {Ligne} l @returns {HTMLElement} */
+  function dessinerLigne(l) {
+    const li = document.createElement('li');
+    if (l.type === 'titre') { li.className = 'zlevel'; li.textContent = l.texte ?? ''; return li; }
+    if (l.type === 'section') { li.className = 'zsec'; li.textContent = l.texte ?? ''; return li; }
+    if (l.type === 'departement') {
+      li.className = 'zgroup';
+      const t = document.createElement('span'); t.textContent = l.nom ?? '';
+      const p = document.createElement('span'); p.textContent = l.pct ?? '';
+      if (l.maitrise) { const mm = document.createElement('span'); mm.className = 'zmast'; mm.textContent = l.maitrise; li.append(t, p, mm, bar(l.valeur ?? 0)); }
+      else li.append(t, p, bar(l.valeur ?? 0));
+      return li;
+    }
+    const noeud = l.type === 'noeud';
+    const b = document.createElement('button'); b.type = 'button';
+    if (noeud) { b.className = 'zrow znode'; b.dataset.node = l.id; }
+    else { b.className = 'zrow'; b.dataset.z = String(l.zone); if (l.selectionnee) b.classList.add('sel'); }
+    const top = document.createElement('div'); top.className = 'ztop';
+    const nm = document.createElement('span'); nm.className = 'zname'; nm.textContent = l.nom ?? '';
+    if (l.maitrisee) { const bd = document.createElement('span'); bd.className = 'badge-m'; bd.textContent = 'Maîtrisée'; nm.append(' ', bd); }
+    const pc = document.createElement('span'); pc.className = 'zpct'; pc.textContent = l.pct ?? '';
+    top.append(nm, pc);
+    if (l.souvenirs) { const t = document.createElement('span'); t.className = 'zsouv'; t.textContent = l.souvenirs; t.title = 'Souvenirs : vus en photo ou déclarés, hors exploré'; t.setAttribute('aria-label', 'Souvenirs ' + l.souvenirs); top.appendChild(t); }
+    if (noeud) { const go = document.createElement('span'); go.className = 'zgo'; go.setAttribute('aria-hidden', 'true'); go.textContent = '›'; top.appendChild(go); }
+    const sub = document.createElement('div'); sub.className = 'zsub'; sub.textContent = l.detail ?? '';
+    b.append(top, bar(l.valeur ?? 0), sub);
+    if (l.villes) { const m = document.createElement('div'); m.className = 'zmast'; m.textContent = l.villes; b.appendChild(m); }
+    if (l.ouvrir) b.addEventListener('click', l.ouvrir);
     li.appendChild(b);
     return li;
   }
@@ -760,28 +896,31 @@ export function setupZonesView(ctx) {
     } catch (e) { warnOnce('étiquettes de départements', e); }
   }
 
-  /** Recalcule (si besoin) et redessine la liste, le fil d'Ariane et le résumé. */
-  async function render() {
-    const token = ++renderToken;
-    if (mode !== 'communes') return; // bascule « Domaines skiables » ou « Itinéraires » affichée : le rendu des communes est suspendu (reprend au retour)
-    try {
-      const model = ctx.getModel();
-      if (!model) {
-        listEl.replaceChildren(); summaryEl.textContent = ''; summaryEl.removeAttribute('title'); crumbsEl.hidden = true;
-        say(ctx.getModelError() || 'Chargement des données de zones…', !!ctx.getModelError());
-        return;
-      }
-      if (!model.statsReady()) {
-        say('Calcul des pourcentages…');
-        // Laisse le navigateur afficher le message avant un calcul qui peut prendre ~1 s sur téléphone.
-        await new Promise((r) => setTimeout(r, 30));
-        if (token !== renderToken) return;
-      }
+  /** Description de départ : rien de neuf à montrer. @returns {Liste} */
+  function listeVide() {
+    return { etat: 'attente', message: '', erreur: false, libre: false, hierarchie: false, niveau: null, retour: null, synthese: null, proche: null, lignes: null, page: null,
+      tri: sortEl.value, filtre: mfilterEl.value, recherche: searchEl.value, brouillard: fogEl.checked };
+  }
+
+  /** Description interrompue par une erreur : la liste affichée reste. @param {Liste} d @param {string} message @returns {Liste} */
+  function echec(d, message) { d.etat = 'erreur'; d.message = message; d.erreur = true; return d; }
+
+  /** Change de page et remonte en haut de la liste. @param {number} n indice à partir de 0 */
+  function allerPage(n) {
+    page = Math.max(0, Math.trunc(n) || 0); void render(); scrollEl.scrollTop = 0;
+  }
+
+  /**
+   * Calcule la description de la liste au niveau courant (et repose au besoin les couleurs et étiquettes de la carte).
+   * @param {ZonesModel} model @returns {Liste}
+   */
+  function decrire(model) {
+    const d = listeVide();
       const sb = dstats(model);
-      if (!sb.ok) { say('Calcul impossible : ' + sb.error, true); return; }
+      if (!sb.ok) return echec(d, 'Calcul impossible : ' + sb.error);
       const b = sb.data;
       freeNow = sb.withS;
-      freeBanner.hidden = !freeNow;
+      d.libre = freeNow;
       const pst = model.getPoi();
       const pcounts = pst.ok ? pst.data.counts : null;
       // Maîtrise (second canal) : états, compteurs globaux / par département, filtre.
@@ -815,8 +954,8 @@ export function setupZonesView(ctx) {
       if (hier) setDeptLabels(model);
       if (tree && navId === ALL && tree.roots.length < 2) navId = landingNode(tree, tree.roots[0]);
       if (tree && navId !== ALL && (!navId || !tree.nodes.has(navId))) navId = landingNode(tree, tree.roots[0]);
-      { const gl = groupEl.closest('label'); if (gl) gl.style.display = hier ? 'none' : ''; } // « Par département » : remplacé par le niveau Départements
-      say(sortEl.value === 'near' ? locNote : '', !!locNote);
+      d.hierarchie = hier;
+      d.message = sortEl.value === 'near' ? locNote : ''; d.erreur = !!locNote;
 
       const key = sortEl.value;
       const q = norm(searchEl.value.trim());
@@ -826,9 +965,11 @@ export function setupZonesView(ctx) {
       let grouped = false;
       /** @type {string} titre de la liste (niveau courant) */
       let levelTitle = '';
-      nearBox.hidden = key !== 'near';
+      d.proche = { visible: key === 'near', reference: null };
       if (hier && tree && agg) {
-        renderCrumbs(model);
+        d.fil = decrireFil(model);
+        const haut = d.fil && d.fil.length > 1 ? d.fil[d.fil.length - 2] : null;
+        d.retour = haut ? { id: haut.id, libelle: haut.libelle, aller: haut.aller } : null;
         /** Niveau « Régions » : somme des racines (Σ explorées / Σ accessibles, jamais une moyenne de pourcentages). */
         const rootsAgg = () => {
           let e = 0, a = 0, m = 0, mm = 0;
@@ -838,15 +979,17 @@ export function setupZonesView(ctx) {
         const cur = navId === ALL ? rootsAgg() : agg.get(navId);
         // Une ligne (visible aussi feuille réduite) ; le détail (cellules) est dans l'infobulle.
         const svSum = navId === ALL ? '' : svNode(navId);
-        summaryEl.classList.toggle('wrap', !!svSum || freeNow); // deux lignes autorisées quand la mention souvenirs s'ajoute
-        summaryEl.textContent = `${navId === ALL ? 'Toutes les régions' : nodeLabel(tree, navId)} : ${cur ? pctText(cur.pct) : '—'} découvert` + (freeNow ? ' avec souvenirs' : '') + (svSum ? ` · souvenirs ${svSum}` : '') + (cur && mlist ? ` · ${cur.mastered} / ${cur.masterable} villes maîtrisées` : '');
-        summaryEl.title = cur ? `${fmtInt(cur.explored)} / ${fmtInt(cur.accessible)} cellules accessibles explorées` : '';
+        d.synthese = {
+          large: !!svSum || freeNow, // deux lignes autorisées quand la mention souvenirs s'ajoute
+          texte: `${navId === ALL ? 'Toutes les régions' : nodeLabel(tree, navId)} : ${cur ? pctText(cur.pct) : '—'} découvert` + (freeNow ? ' avec souvenirs' : '') + (svSum ? ` · souvenirs ${svSum}` : '') + (cur && mlist ? ` · ${cur.mastered} / ${cur.masterable} villes maîtrisées` : ''),
+          detail: cur ? `${fmtInt(cur.explored)} / ${fmtInt(cur.accessible)} cellules accessibles explorées` : '',
+        };
         /** @type {import('../core/areas.js').AreaChild[]} */
         let base;
         if (q) base = candidates(model);
         else {
           const ch = childrenOf(tree, navId === ALL ? null : navId);
-          if (!ch.ok) { say('Niveau illisible : ' + ch.error, true); return; }
+          if (!ch.ok) return echec(d, 'Niveau illisible : ' + ch.error);
           // Noms courts à l'écran, y compris pour le tri par nom (l'ordre affiché est l'ordre alphabétique affiché).
           base = ch.data.map((c) => (c.zone === null ? { ...c, name: nodeLabel(tree, c.id) } : c));
         }
@@ -875,20 +1018,20 @@ export function setupZonesView(ctx) {
           return par ? nodeLabel(tree, par) : '';
         };
         if (key === 'near') {
-          if (!nearRef) { const c = map.getCenter(); nearRef = { lat: c.lat, lon: c.lng, source: 'center' }; }
-          refEl.textContent = refText();
+          if (!nearRef) nearRef = { ...centreRef(), source: 'center' };
+          if (d.proche) d.proche.reference = refText();
           const r = rankNearNodes(tree, items, agg, nearRef.lat, nearRef.lon, model.cfg);
-          if (!r.ok) { say('Classement impossible : ' + r.error, true); return; }
+          if (!r.ok) return echec(d, 'Classement impossible : ' + r.error);
           const byId = new Map(items.map((c) => [c.id, c]));
           for (const it of r.data) {
             const c = byId.get(it.id);
             if (c) entries.push({ child: c, extra: [where(c), `à ${it.distKm < 0.05 ? '0' : it.distKm.toFixed(1).replace('.', ',')} km`].filter(Boolean).join(' · ') });
           }
-          if (r.data.length === 0 && items.length > 0) say(`Aucune zone à moins de ${model.cfg.zones.nearKm} km de ce point (hors des régions couvertes ?).`);
+          if (r.data.length === 0 && items.length > 0) { d.message = `Aucune zone à moins de ${model.cfg.zones.nearKm} km de ce point (hors des régions couvertes ?).`; d.erreur = false; }
         } else {
           const sortKey = /** @type {'pctAsc'|'pctDesc'|'remainingDesc'|'poiRemainingAsc'|'name'} */ (key === 'poiRemaining' ? 'poiRemainingAsc' : key);
           const so = sortNodes(items, agg, sortKey);
-          if (!so.ok) { say('Tri impossible : ' + so.error, true); return; }
+          if (!so.ok) return echec(d, 'Tri impossible : ' + so.error);
           for (const c of so.data) entries.push({ child: c, extra: where(c) });
         }
         if (q) levelTitle = `Résultats de la recherche · ${entries.length}`;
@@ -899,19 +1042,22 @@ export function setupZonesView(ctx) {
         }
       } else {
         // Repli : liste plate des communes (hiérarchie indisponible), comme avant le Lot 1.
-        crumbsEl.hidden = true; crumbsEl.replaceChildren();
+        d.fil = null;
         // Une seule ligne (visible aussi feuille réduite) ; le détail (cellules) est dans l'infobulle.
-        summaryEl.textContent = `${model.packs && model.packs.ids && model.packs.ids.length > 0 ? 'Régions installées' : 'Île-de-France'} : ${fmtPct(b.total.pct)} découvert` + (freeNow ? ' avec souvenirs' : '') + (msum ? ` · ${msum.mastered} / ${msum.masterable} villes maîtrisées` : '');
-        summaryEl.title = `${fmtInt(b.total.explored)} / ${fmtInt(b.total.accessible)} cellules accessibles explorées`;
+        d.synthese = {
+          large: null, // liste plate : la classe de la synthèse n'est pas touchée
+          texte: `${model.packs && model.packs.ids && model.packs.ids.length > 0 ? 'Régions installées' : 'Île-de-France'} : ${fmtPct(b.total.pct)} découvert` + (freeNow ? ' avec souvenirs' : '') + (msum ? ` · ${msum.mastered} / ${msum.masterable} villes maîtrisées` : ''),
+          detail: `${fmtInt(b.total.explored)} / ${fmtInt(b.total.accessible)} cellules accessibles explorées`,
+        };
         const add = (/** @type {any} */ st, /** @type {string} */ extra) => { entries.push({ s: st, extra }); };
         if (key === 'near') {
-          if (!nearRef) { const c = map.getCenter(); nearRef = { lat: c.lat, lon: c.lng, source: 'center' }; }
-          refEl.textContent = refText();
+          if (!nearRef) nearRef = { ...centreRef(), source: 'center' };
+          if (d.proche) d.proche.reference = refText();
           const r = model.rankNear(nearRef.lat, nearRef.lon);
-          if (!r.ok) { say('Classement impossible : ' + r.error, true); return; }
+          if (!r.ok) return echec(d, 'Classement impossible : ' + r.error);
           const items = r.data.filter((it) => (!q || norm(it.name).includes(q)) && pass(it.zone));
           for (const it of items) add(b.stats[it.zone], `à ${it.distKm < 0.05 ? '0' : it.distKm.toFixed(1).replace('.', ',')} km`);
-          if (r.data.length === 0) say(`Aucune zone à moins de ${model.cfg.zones.nearKm} km de ce point (hors des régions couvertes ?).`);
+          if (r.data.length === 0) { d.message = `Aucune zone à moins de ${model.cfg.zones.nearKm} km de ce point (hors des régions couvertes ?).`; d.erreur = false; }
         } else {
           /** @type {{ok:boolean, error?:string, data:any[]}} */
           let sorted;
@@ -922,7 +1068,7 @@ export function setupZonesView(ctx) {
           } else {
             sorted = model.sorted(/** @type {'pctAsc'|'pctDesc'|'name'|'remainingDesc'} */ (key === 'poiRemaining' ? 'remainingDesc' : key));
           }
-          if (!sorted.ok) { say('Tri impossible : ' + sorted.error, true); return; }
+          if (!sorted.ok) return echec(d, 'Tri impossible : ' + sorted.error);
           const items = sorted.data.filter((s) => (!q || norm(model.zones[s.zone].name).includes(q)) && pass(s.zone));
           if (groupEl.checked) {
             // Regroupement par département, % départemental en en-tête ; l'ordre dans le groupe suit le tri choisi.
@@ -960,8 +1106,9 @@ export function setupZonesView(ctx) {
       const count = entries.length;
       const pages = Math.max(1, Math.ceil(count / PAGE));
       if (page >= pages) page = pages - 1;
-      const frag = document.createDocumentFragment();
-      if (levelTitle) { const h = document.createElement('li'); h.className = 'zlevel'; h.textContent = levelTitle; frag.appendChild(h); }
+      /** @type {Ligne[]} */
+      const lignes = [];
+      if (levelTitle) lignes.push({ type: 'titre', texte: levelTitle });
       /** @type {string|null} */
       let curDept = null;
       /** @type {string|null} */
@@ -969,42 +1116,85 @@ export function setupZonesView(ctx) {
       for (const e of entries.slice(page * PAGE, (page + 1) * PAGE)) {
         if (e.child && secOf.size) {
           const sc = secOf.get(e.child.id) ?? null;
-          if (sc && sc !== curSec) { curSec = sc; const hd = document.createElement('li'); hd.className = 'zsec'; hd.textContent = sc; frag.appendChild(hd); }
+          if (sc && sc !== curSec) { curSec = sc; lignes.push({ type: 'section', texte: sc }); }
         }
         if (e.child && agg) {
-          frag.appendChild(e.child.zone !== null ? row(model, b.stats[e.child.zone], e.extra, pcounts) : nodeRow(model, e.child, /** @type {any} */ (agg.get(e.child.id)), e.extra));
+          lignes.push(e.child.zone !== null ? ligneCommune(model, b.stats[e.child.zone], e.extra, pcounts) : ligneNoeud(model, e.child, /** @type {any} */ (agg.get(e.child.id)), e.extra));
           continue;
         }
         const dept = model.zones[e.s.zone].dept;
         if (grouped && dept !== curDept) {
           curDept = dept;
-          const d = b.byDept.find((x) => x.dept === dept);
-          if (d) {
-            const hd = document.createElement('li'); hd.className = 'zgroup';
-            const t = document.createElement('span'); t.textContent = `${DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (d.dept)] ?? 'Département'} (${d.dept})`;
-            const p = document.createElement('span'); p.textContent = fmtPct(d.pct);
-            const md = mdept.get(d.dept);
-            if (md) { const mm = document.createElement('span'); mm.className = 'zmast'; mm.textContent = `Villes maîtrisées : ${md.mastered} / ${md.masterable}`; hd.append(t, p, mm, bar(d.pct)); }
-            else hd.append(t, p, bar(d.pct));
-            frag.appendChild(hd);
+          const dp = b.byDept.find((x) => x.dept === dept);
+          if (dp) {
+            const md = mdept.get(dp.dept);
+            lignes.push({
+              type: 'departement', dept: dp.dept, nom: `${DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (dp.dept)] ?? 'Département'} (${dp.dept})`, pct: fmtPct(dp.pct), valeur: dp.pct,
+              maitrise: md ? `Villes maîtrisées : ${md.mastered} / ${md.masterable}` : null,
+            });
           }
         }
-        frag.appendChild(row(model, e.s, e.extra, pcounts));
+        lignes.push(ligneCommune(model, e.s, e.extra, pcounts));
       }
-      if (pages > 1) {
-        const li = document.createElement('li'); li.className = 'zmore';
-        const mk = (/** @type {string} */ label, /** @type {number} */ to, /** @type {boolean} */ off) => {
-          const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; bt.textContent = label; bt.disabled = off;
-          bt.addEventListener('click', () => { page = to; void render(); scrollEl.scrollTop = 0; });
-          return bt;
-        };
-        const lab = document.createElement('span'); lab.className = 'zpage'; lab.textContent = `Page ${page + 1} / ${pages}`;
-        li.append(mk('Précédent', page - 1, page === 0), lab, mk('Suivant', page + 1, page >= pages - 1));
-        frag.appendChild(li);
+      d.lignes = lignes;
+      if (pages > 1) d.page = { num: page + 1, total: pages, aller: allerPage };
+      d.niveau = { id: hier ? navId : '', titre: levelTitle };
+      if (count === 0 && !d.message) { d.message = q ? 'Aucune zone ne correspond à la recherche.' : mfilterEl.value !== 'all' ? 'Aucune zone à ce niveau ne correspond au filtre.' : 'Aucune zone.'; d.erreur = false; }
+      d.etat = 'ok';
+      return d;
+  }
+
+  /** Dessine la description dans le panneau. @param {Liste} d */
+  function dessiner(d) {
+    if (d.niveau || d.synthese) freeBanner.hidden = !d.libre;
+    if (d.lignes) { const gl = groupEl.closest('label'); if (gl) gl.style.display = d.hierarchie ? 'none' : ''; } // « Par département » : remplacé par le niveau Départements
+    if (d.proche) { nearBox.hidden = !d.proche.visible; if (d.proche.reference !== null) refEl.textContent = d.proche.reference; }
+    if (d.fil === null) { crumbsEl.hidden = true; crumbsEl.replaceChildren(); } else if (d.fil) dessinerFil(d.fil);
+    if (d.synthese) {
+      if (d.synthese.large !== null) summaryEl.classList.toggle('wrap', d.synthese.large);
+      summaryEl.textContent = d.synthese.texte; summaryEl.title = d.synthese.detail;
+    }
+    say(d.message, d.erreur);
+    if (!d.lignes) return;
+    const frag = document.createDocumentFragment();
+    for (const l of d.lignes) frag.appendChild(dessinerLigne(l));
+    if (d.page) {
+      const pg = d.page;
+      const li = document.createElement('li'); li.className = 'zmore';
+      const mk = (/** @type {string} */ label, /** @type {number} */ to, /** @type {boolean} */ off) => {
+        const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn small'; bt.textContent = label; bt.disabled = off;
+        bt.addEventListener('click', () => pg.aller(to));
+        return bt;
+      };
+      const lab = document.createElement('span'); lab.className = 'zpage'; lab.textContent = `Page ${pg.num} / ${pg.total}`;
+      li.append(mk('Précédent', pg.num - 2, pg.num === 1), lab, mk('Suivant', pg.num, pg.num >= pg.total));
+      frag.appendChild(li);
+    }
+    listEl.replaceChildren(frag);
+  }
+
+  /** Recalcule (si besoin) la liste, le fil d'Ariane et le résumé, puis les donne au présentateur ou les dessine. */
+  async function render() {
+    const token = ++renderToken;
+    if (mode !== 'communes') return; // bascule « Domaines skiables » ou « Itinéraires » affichée : le rendu des communes est suspendu (reprend au retour)
+    try {
+      const model = ctx.getModel();
+      if (!model) {
+        const message = ctx.getModelError() || 'Chargement des données de zones…', erreur = !!ctx.getModelError();
+        if (presentateur) { presente('liste', { ...listeVide(), etat: erreur ? 'erreur' : 'attente', message, erreur, lignes: [] }); return; }
+        listEl.replaceChildren(); summaryEl.textContent = ''; summaryEl.removeAttribute('title'); crumbsEl.hidden = true;
+        say(message, erreur);
+        return;
       }
-      listEl.replaceChildren(frag);
-      if (count === 0 && !msgEl.textContent) say(q ? 'Aucune zone ne correspond à la recherche.' : mfilterEl.value !== 'all' ? 'Aucune zone à ce niveau ne correspond au filtre.' : 'Aucune zone.');
-      if (selected >= 0) renderCard(model);
+      if (!model.statsReady()) {
+        say('Calcul des pourcentages…');
+        // Laisse le navigateur afficher le message avant un calcul qui peut prendre ~1 s sur téléphone.
+        await new Promise((r) => setTimeout(r, 30));
+        if (token !== renderToken) return;
+      }
+      const d = decrire(model);
+      if (presentateur) presente('liste', d); else dessiner(d);
+      if (d.lignes && selected >= 0) renderCard(model);
     } catch (e) {
       console.error('zones-view | affichage de la liste impossible', e);
       say('Affichage impossible : ' + (e instanceof Error ? e.message : String(e)), true);
@@ -1105,21 +1295,28 @@ export function setupZonesView(ctx) {
       if (popOpen) { const b = pops[popOpen].btn; closePop(); b.focus(); } else if (!searchBar.hidden) { setSearch(false); searchBtn.focus(); }
     } catch (e) { warnOnce('touche Échap', e); }
   });
-  sortEl.addEventListener('change', () => {
+  /** Le tri vient de changer (menu ou présentateur). */
+  function triChange() {
     page = 0;
     updateTools();
     if (sortEl.value !== 'near') closePop(); // « près de moi » garde le menu ouvert (position, centre de la carte)
-    if (sortEl.value === 'near') { const c = map.getCenter(); if (!nearRef || nearRef.source === 'center') nearRef = { lat: c.lat, lon: c.lng, source: 'center' }; }
+    if (sortEl.value === 'near' && (!nearRef || nearRef.source === 'center')) nearRef = { ...centreRef(), source: 'center' };
     void render();
-  });
-  groupEl.addEventListener('change', () => { page = 0; void render(); });
-  mfilterEl.addEventListener('change', () => { page = 0; updateTools(); void render(); });
-  fogEl.addEventListener('change', () => { updateTools(); const fog = ctx.getFog(); if (fog && opened) fog.setVisible(fogEl.checked); });
+  }
+  const grouperChange = () => { page = 0; void render(); };
+  const filtreChange = () => { page = 0; updateTools(); void render(); };
+  const brouillardChange = () => { updateTools(); const fog = ctx.getFog(); if (fog && opened) fog.setVisible(fogEl.checked); };
+  sortEl.addEventListener('change', triChange);
+  groupEl.addEventListener('change', grouperChange);
+  mfilterEl.addEventListener('change', filtreChange);
+  fogEl.addEventListener('change', brouillardChange);
   updateTools();
   let searchTimer = /** @type {ReturnType<typeof setTimeout>|null} */ (null);
   searchEl.addEventListener('input', () => { if (snapSheet.get() === 'peek' && window.innerWidth < 700) snapSheet.set('half'); if (searchTimer) clearTimeout(searchTimer); searchTimer = setTimeout(() => { page = 0; void render(); }, 150); });
   $('zones-locate').addEventListener('click', locate);
-  $('zones-center').addEventListener('click', () => { const c = map.getCenter(); nearRef = { lat: c.lat, lon: c.lng, source: 'center' }; locNote = ''; page = 0; void render(); });
+  /** « Centre de la carte » : référence du tri « près de moi ». */
+  function centrer() { nearRef = { ...centreRef(), source: 'center' }; locNote = ''; page = 0; void render(); }
+  $('zones-center').addEventListener('click', centrer);
   $('zs-more').addEventListener('click', () => { open(); });
   $('zs-close').addEventListener('click', clearSelection);
   // Clic sur la carte : fiche de la zone touchée (zone déterminée par le raster précis, pas par les tuiles).
@@ -1130,6 +1327,7 @@ export function setupZonesView(ctx) {
     try {
       if (!opened && document.body.classList.contains('panel-open')) return;
       if (opened && mode !== 'communes') return; // domaines ou itinéraires affichés : un toucher de carte ne choisit pas de commune
+      if (!opened && ctx.carteOccupee?.()) return; // idem pour les écrans ski et itinéraires de la nouvelle interface
       if (!opened && ctx.poiHit && ctx.poiHit(ev.point)) return; // carte d'accueil : toucher d'un repère de lieu => sa feuille s'ouvre (poi-ui.js), pas de zone choisie
       const model = ctx.getModel();
       if (!model) return;
@@ -1246,6 +1444,56 @@ export function setupZonesView(ctx) {
   try { modeBtns.routes.addEventListener('click', () => setMode('routes')); } catch (e) { console.error('zones-view | bascule des itinéraires indisponible (élément absent)', e); rv = null; }
   panel.dataset.mode = 'communes';
 
-  return { open, close, isOpen: () => opened, refresh: () => void render(), select, notifyChanged, restyle, domainsChanged, routesChanged, syncMapStates: () => { if (mapSyncTimer) { clearTimeout(mapSyncTimer); mapSyncTimer = null; } scheduleMapSync(50); }, // syncMapStates : demande explicite (démarrage), sans attendre le délai de limitation
+  // --- Prises de la nouvelle interface (lot L1). Mêmes états et mêmes effets que les commandes du panneau.
+  /**
+   * Branche (ou retire, avec null) un présentateur. La vue ouverte est aussitôt redonnée ou redessinée.
+   * @param {Presentateur|null} p
+   * @returns {{ok:boolean, error:string|null, data:null}}
+   */
+  function presenter(p) {
+    try {
+      presentateur = p || null;
+      if (opened) void render(); else renderSheet();
+      return { ok: true, error: null, data: null };
+    } catch (e) {
+      console.error('zones-view | présentateur non branché', e);
+      return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+    }
+  }
+  /** Contient toute erreur d'une prise. @param {string} nom @param {()=>void} fn */
+  function prise(nom, fn) { try { fn(); } catch (e) { console.error('zones-view | action impossible | prise=%s', nom, e); } }
+  /** Valeur d'un menu, ignorée si le menu ne la propose pas. @param {HTMLSelectElement} el @param {string} v @param {()=>void} suite */
+  function choisir(el, v, suite) {
+    if (![...el.options].some((o) => o.value === v)) { console.error('zones-view | choix inconnu | menu=%s valeur=%s', el.id, v); return; }
+    el.value = v; suite();
+  }
+  const prises = {
+    presenter,
+    /** Descend (ou remonte) sur un nœud de la hiérarchie. */
+    aller: (/** @type {string} */ id) => prise('aller', () => goTo(id, true)),
+    regions: () => prise('regions', goRegions),
+    /** `n` : indice de page à partir de 0 (la première page est 0). */
+    page: (/** @type {number} */ n) => prise('page', () => allerPage(n)),
+    trier: (/** @type {string} */ v) => prise('trier', () => choisir(sortEl, v, triChange)),
+    filtrer: (/** @type {string} */ v) => prise('filtrer', () => choisir(mfilterEl, v, filtreChange)),
+    rechercher: (/** @type {string} */ q) => prise('rechercher', () => { searchEl.value = String(q ?? ''); page = 0; void render(); }),
+    grouper: (/** @type {boolean} */ on) => prise('grouper', () => { groupEl.checked = !!on; grouperChange(); }),
+    brouillard: (/** @type {boolean} */ on) => prise('brouillard', () => { fogEl.checked = !!on; brouillardChange(); }),
+    /** « Mode carte » : l'aspect « avant découverte » de la carte (voile, contours), sans ouvrir ni fermer la vue. */
+    modeCarte: (/** @type {boolean} */ on) => prise('modeCarte', () => {
+      setLayers(!!on);
+      const fog = ctx.getFog();
+      if (fog) fog.setVisible(on ? fogEl.checked : true);
+    }),
+    affichage: (/** @type {'communes'|'domains'|'routes'} */ m) => prise('affichage', () => {
+      if (!['communes', 'domains', 'routes'].includes(m)) { console.error('zones-view | mode inconnu | mode=%s', m); return; }
+      setMode(m);
+    }),
+    deselectionner: () => prise('deselectionner', clearSelection),
+    localiser: () => prise('localiser', locate),
+    centrer: () => prise('centrer', centrer),
+  };
+
+  return { ...prises, open, close, isOpen: () => opened, refresh: () => void render(), select, notifyChanged, restyle, domainsChanged, routesChanged, syncMapStates: () => { if (mapSyncTimer) { clearTimeout(mapSyncTimer); mapSyncTimer = null; } scheduleMapSync(50); }, // syncMapStates : demande explicite (démarrage), sans attendre le délai de limitation
      mode: () => mode };
 }

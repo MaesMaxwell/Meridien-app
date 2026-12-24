@@ -1,0 +1,97 @@
+/*
+ * Nouvelle interface : styles du lot L3 (accueil, Chercher, communes, lieux), d'après design/maquettes/nouvelle-interface.html.
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"] ; aucune règle « @ ».
+ * [data-skin][data-skin] : passe devant l'habillage sans « !important ».
+ */
+
+/* ---- Accueil : panneau court, textes petits, liens au lieu de boutons pleine largeur, croix nue. ---- */
+html[data-ui="nouvelle"][data-skin] { --n2-t2: 21px; --n2-t3: 19px; --n2-t4: 17px; }
+html[data-ui="nouvelle"][data-skin][data-skin].n2-pret #n2-home {
+  position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 22px; row-gap: 2px;
+  padding: 10px calc(16px + var(--safe-right)) 6px calc(16px + var(--safe-left)); border-top: 3px double var(--n2-trait);
+  max-height: min(240px, calc(100vh - var(--dock-h) - var(--safe-top) - 128px));
+}
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home[hidden] { display: none !important; }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home > p, html[data-ui="nouvelle"][data-skin][data-skin] #n2-home > h2 { flex: 0 0 100%; min-width: 0; }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home-kicker { padding-right: 36px; color: var(--ink-soft); font: 500 13px/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home-name { font: 600 var(--n2-t2)/1.15 var(--n2-titre); padding-right: 36px; }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home #n2-home-ville { min-height: 32px; margin: 0; }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home-line { font: 600 16px/1.3 var(--n2-titre); }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home-places, html[data-ui="nouvelle"][data-skin][data-skin] #n2-home-note { color: var(--ink-soft); font: 500 13px/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home button {
+  display: inline-block; width: auto; min-height: 44px; margin: 0; padding: 0; border: 0; background: transparent; color: var(--n2-texte);
+  font: 600 14px/1.2 var(--n2-corps); text-align: left; text-transform: none; text-decoration: underline; text-underline-offset: 3px;
+}
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home #n2-home-ville { display: block; width: max-content; min-width: 0; min-height: 32px; font: inherit; text-decoration: none; }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home .n2-long #n2-home-ville { width: 100%; }
+/* Un seul bouton plein : dessin de 32 px, cible de 44 (bandes transparentes). */
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home #n2-home-localiser, html[data-ui="nouvelle"][data-skin][data-skin] #n2-home #n2-home-regions {
+  padding: 0 14px; border-block: 6px solid transparent; background: var(--n2-trait) padding-box; color: #FFF; text-decoration: none;
+}
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home #n2-home-fermer {
+  position: absolute; top: 0; right: calc(4px + var(--safe-right)); width: 44px; height: 44px; color: var(--ink-soft);
+  font: 400 24px/44px var(--n2-corps); text-align: center; text-decoration: none;
+}
+/* Fermé : la seule étiquette, posée sur la carte. */
+html[data-ui="nouvelle"][data-skin][data-skin].n2-pret #n2-home.n2-etiquette { border: 0; background: transparent; padding-block: 0 4px; pointer-events: none; }
+html[data-ui="nouvelle"][data-skin][data-skin] #n2-home #n2-home-rouvrir {
+  pointer-events: auto; min-height: 44px; border-block: 7px solid transparent; padding: 0 10px; background: var(--n2-fond) padding-box;
+  font: 600 13px/30px var(--n2-corps); text-decoration: none;
+}
+html[data-ui="nouvelle"] #n2-home-rouvrir::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 2px solid var(--n2-trait); background: #FF5A1F; }
+
+/* Suggestion fermée : le bas d'écran n'a plus de fond. Ouverte : elle remplace la pastille (pas de doublon en haut). */
+html[data-ui="nouvelle"][data-skin].n2-pret #dock:has(> #n2-home.n2-etiquette:not([hidden])) { background: transparent; border: 0; }
+html[data-ui="nouvelle"][data-skin].n2-pret:has(#n2-home:not([hidden]):not(.n2-etiquette)) #zone-chip { display: none; }
+/* Pastille : petite, comme sur la maquette ; la cible reste de 44 px. */
+html[data-ui="nouvelle"][data-skin="surimpression"].n2-pret #zone-chip { font: 600 13px/1.2 var(--n2-corps); }
+
+/* Le bouton « Métropole » quitte la carte : ligne « Carte affichée » de Chercher. */
+html[data-ui="nouvelle"][data-skin].n2-pret #territory { display: none; }
+
+/* Contour de la commune choisie (ui2/contour.js) : même plan que le brouillard, placé après lui, sous les lieux. */
+html[data-ui="nouvelle"] .n2-contour { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+
+/* ---- Chercher et listes. ---- */
+html[data-ui="nouvelle"][data-skin] #n2-ecran #n2-chercher-champ { box-sizing: border-box; width: 100%; height: 44px; padding: 0 10px; border: 5px solid transparent; border-inline-width: 0; background: #F5F1F6 padding-box; color: var(--n2-texte); }
+html[data-ui="nouvelle"] #n2-ecran .n2-onglets { display: flex; justify-content: space-between; gap: 6px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+html[data-ui="nouvelle"] #n2-ecran .n2-onglet { flex: none; min-width: 32px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-soft); font: 500 14px/1.2 var(--n2-corps); cursor: pointer; }
+html[data-ui="nouvelle"][data-skin="surimpression"] #n2-ecran .n2-onglet[aria-selected="true"] { color: var(--n2-texte); font-weight: 600; box-shadow: inset 0 -2px 0 var(--n2-trait) !important; }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 48px; padding: 4px 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--n2-texte); font: 500 15px/1.25 var(--n2-corps); text-align: left; }
+html[data-ui="nouvelle"] #n2-ecran button.n2-rang { cursor: pointer; }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang-t { flex: 1; min-width: 0; }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang-t b, html[data-ui="nouvelle"] #n2-ecran .n2-rang-t small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang-t b { font-weight: 600; }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang-t small { font-size: 13px; color: var(--ink-soft); }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang-n { flex: none; font-weight: 600; }
+html[data-ui="nouvelle"] #n2-ecran .n2-rang-c { flex: none; color: var(--ink-soft); font-size: 14px; }
+/* Progression en prune : le vert ne veut dire que « piste verte ». */
+html[data-ui="nouvelle"] #n2-ecran .n2-barre { display: block; height: 3px; margin-top: 3px; background: var(--line); }
+html[data-ui="nouvelle"] #n2-ecran .n2-barre i { display: block; height: 3px; background: var(--n2-trait); }
+html[data-ui="nouvelle"] #n2-ecran .n2-kicker { margin: 12px 0 2px; color: var(--ink-soft); font-size: 13px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fort { margin: 8px 0 4px; font-size: 16px; font-weight: 600; }
+html[data-ui="nouvelle"] #n2-ecran .n2-grand { margin: 0; font: 600 28px/1.15 var(--n2-titre); }
+html[data-ui="nouvelle"] #n2-ecran .n2-grand small { font: 500 13px/1.3 var(--n2-corps); color: var(--ink-soft); }
+html[data-ui="nouvelle"] #n2-ecran .n2-liens { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; }
+/* Actions de la fiche : toujours à l'écran, même quand le contenu dépasse (320 x 568). */
+html[data-ui="nouvelle"] #n2-ecran .n2-actions { position: sticky; bottom: 0; background: var(--n2-fond); }
+html[data-ui="nouvelle"] #n2-ecran .n2-outil { display: flex; justify-content: flex-end; }
+html[data-ui="nouvelle"] #n2-ecran .n2-outil .n2-lien { font-size: 13px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-pages { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); }
+html[data-ui="nouvelle"] #n2-ecran .n2-lien:disabled { opacity: .35; }
+/* Choix : puce ronde à droite, sans cadre. */
+html[data-ui="nouvelle"] #n2-ecran .n2-choix { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--n2-texte); font: 500 15px/1.25 var(--n2-corps); text-align: left; cursor: pointer; }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-choix::after { content: ""; flex: none; box-sizing: border-box; width: 14px; height: 14px; border-radius: 50% !important; border: 1.5px solid var(--n2-trait); }
+html[data-ui="nouvelle"][data-skin] #n2-ecran .n2-choix[aria-checked="true"]::after { border-width: 4.5px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-desc { white-space: pre-line; }
+html[data-ui="nouvelle"] #n2-ecran .n2-replie { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+/* ---- Légende. ---- */
+html[data-ui="nouvelle"] #n2-ecran .n2-entree { display: flex; align-items: center; gap: 12px; min-height: 36px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-entree canvas, html[data-ui="nouvelle"] #n2-ecran .n2-entree i { flex: none; width: 30px; height: 30px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fond-rocher { box-sizing: border-box; border: 1px solid #7D7263; background: repeating-linear-gradient(45deg, transparent 0 6px, #7D7263 6px 7px), #CFC5B4; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fond-eboulis { background: radial-gradient(#8E8373 1.5px, transparent 2px) 0 0 / 8px 8px, #E3DCCF; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fond-glacier { box-sizing: border-box; border: 1px dashed #4F93BD; background: repeating-linear-gradient(45deg, transparent 0 5px, #4F93BD 5px 6px), #EAF6FC; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fond-bois { background: radial-gradient(#7FA362 2px, transparent 2.5px) 0 0 / 10px 10px, #C6DAAD; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fond-eau { box-sizing: border-box; border: 1.5px solid #3B7FB2; background: #9DCBE9; }
+html[data-ui="nouvelle"] #n2-ecran .n2-fond-inconnu { background: #BAB4C2; }

@@ -5,6 +5,9 @@
  * sortie en direct, correction de mode, réimport, recalcul de configuration, lancement) et compare le résultat à
  * l'état précédent pour annoncer un gain. Le calcul et la base passent par progress-service.js (jamais d'accès direct).
  *
+ * Présentateur (nouvelle interface, lot L1) : `presenter(p)` reçoit le résumé du profil au lieu qu'il soit dessiné ; le détail (niveau et
+ * XP, temps forts, bonus, villes) se construit dans un hôte fourni, par `remplir(nom, hote)`. `nomDepartement(fn)` donne les noms.
+ *
  * Tout texte affiché passe par `textContent`. Aucune exception ne sort de ce module : erreurs loguées, message affiché.
  */
 import { thresholds, levelFromXp } from '../core/progress.js';
@@ -33,6 +36,22 @@ import { setupProfileSheet } from './profile-sheet.js';
  * @property {(on:boolean)=>Promise<{ok:boolean,error:string|null}>} [setExplorerView]  interrupteur « Vue d'explorateur » (AFFICHAGE seulement)
  */
 
+/**
+ * Résumé du profil donné au présentateur. `niveau` null : rien à montrer (voir `vide`).
+ * @typedef {Object} ResumeProfil
+ * @property {string} statut         « Mise à jour… », erreur ou note ; '' sinon
+ * @property {boolean} erreur
+ * @property {string} vide
+ * @property {{niveau:number, xp:number, progres:number, prochainXp:number|null, max:boolean}|null} niveau  progres : 0..1
+ * @property {{maitrisees:number, total:number|null}|null} villes
+ * @property {number} lieux
+ * @property {{nombre:number, dernier:string}|null} tempsForts
+ * @property {string} titre          titre du joueur ; '' s'il n'y en a pas
+ * @property {string} souvenirs      ligne des souvenirs ; '' sans le module
+ * @property {(()=>void)|null} rejouer
+ */
+/** @typedef {{profil?:(r:ResumeProfil)=>void}} PresentateurProfil */
+
 /** Activité -> locution de distance (« 340 km à vélo ») et nom court. */
 const ACT_PHRASE = /** @type {Record<string,string>} */ ({ marche: 'à pied', course: 'en courant', velo: 'à vélo', randonnee: 'en randonnée', ski: 'de ski' });
 const ACT_NAME = /** @type {Record<string,string>} */ ({ marche: 'marche', course: 'course', velo: 'vélo', randonnee: 'randonnée', ski: 'ski' });
@@ -51,6 +70,15 @@ function el(/** @type {string} */ tag, /** @type {string} */ cls, /** @type {str
 }
 
 /**
+ * Prises données à la nouvelle interface (parmi les fonctions rendues par setupProgressUi).
+ * @typedef {Object} ProgressPresentation
+ * @property {(p:PresentateurProfil|null)=>{ok:boolean,error:string|null,data:null}} presenter  branche (ou retire, null) la nouvelle interface
+ * @property {(nom:string, hote:HTMLElement|null)=>{ok:boolean,error:string|null,data:null}} remplir  détail 'niveau', 'temps', 'bonus' ou 'villes'
+ * @property {(fn:((code:string)=>(string|null|undefined))|null)=>void} nomDepartement
+ */
+
+/**
+ * Branche le niveau, le profil, la révélation et le rejeu.
  * @param {ProgressUiCtx} ctx
  */
 export function setupProgressUi(ctx) {
@@ -71,6 +99,32 @@ export function setupProgressUi(ctx) {
   /** Constructeur de la feuille actuellement ouverte (Temps forts, Bonus, Niveau et XP, Villes) : sert à la redessiner quand le résultat change. */
   /** @type {((host:HTMLElement)=>void)|null} */
   let sheetBuild = null;
+  /** Présentateur de la nouvelle interface ; null : ce module dessine. @type {PresentateurProfil|null} */
+  let presentateur = null;
+  /** Détail affiché dans un hôte du présentateur. @type {{hote:HTMLElement, build:(h:HTMLElement)=>void}|null} */
+  let externe = null;
+  /** Nom d'un département d'après son code ; null : la table d'Île-de-France. @type {((code:string)=>(string|null|undefined))|null} */
+  let nomDept = null;
+  /** @param {string} code */
+  function departement(code) {
+    try { const n = nomDept?.(code); if (n) return n; } catch (e) { console.error('progress-ui | nom de département illisible | code=%s', code, e); }
+    return DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (code)] ?? 'Département';
+  }
+  /** (Re)construit le détail dans l'hôte du présentateur ; ne lève jamais. @returns {{ok:boolean, error:string|null, data:null}} */
+  function remplirExterne() {
+    if (!externe) return { ok: true, error: null, data: null };
+    try {
+      externe.hote.replaceChildren(); externe.build(externe.hote);
+      return { ok: true, error: null, data: null };
+    } catch (e) {
+      console.error('progress-ui | détail non construit', e);
+      return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+    }
+  }
+  /** Redessine le détail là où il est : hôte du présentateur, sinon feuille du Profil. @param {HTMLElement} host @param {(h:HTMLElement)=>void} build */
+  function redessiner(host, build) {
+    if (externe && externe.hote === host) remplirExterne(); else if (sheet) sheet.refresh(build);
+  }
   /** Une seule fonction pour ouvrir une feuille quelconque (le mécanisme de P3-1 est réutilisé tel quel). @param {string} title @param {(host:HTMLElement)=>void} build */
   function openSheet(title, build) {
     try { if (!sheet) return; sheetBuild = build; sheet.open(title, build); } catch (e) { console.error('progress-ui | ouverture de la feuille', e); }
@@ -143,9 +197,42 @@ export function setupProgressUi(ctx) {
   }
 
   // ------------------------------------------------------------------ profil
+  /** Résumé du profil (sans DOM). @returns {ResumeProfil} */
+  function decrireProfil() {
+    const statut = updating ? 'Mise à jour…' : (lastError ? 'Calcul impossible : ' + lastError : note);
+    const d = /** @type {ResumeProfil} */ ({ statut, erreur: !!lastError, vide: '', niveau: null, villes: null, lieux: 0, tempsForts: null, titre: '', souvenirs: '', rejouer: null });
+    if (!result) { d.vide = updating ? 'Calcul de ta progression…' : (lastError ? '' : 'Pas encore de progression à afficher.'); return d; }
+    const r = result, lv = r.level;
+    const ms = ctx.getMasterySummary ? ctx.getMasterySummary() : null;
+    d.niveau = { niveau: lv.level, xp: r.totalXp, progres: lv.isMax ? 1 : lv.progress, prochainXp: lv.isMax ? null : lv.nextXp, max: lv.isMax };
+    d.villes = { maitrisees: ms ? ms.mastered : r.masteredZones.length, total: ms ? ms.masterable : null };
+    d.lieux = r.discoveredPoiCount ?? 0;
+    if (r.events.length > 0 || lv.level > 1 || r.perSortie.length > 0) {
+      d.tempsForts = { nombre: r.events.length, dernier: r.events.length ? eventText(r.events[r.events.length - 1], sortieMapCached()) : '' };
+    }
+    d.titre = r.titles && r.titles.hasData ? r.titles.label : '';
+    d.souvenirs = ligneSouvenirs();
+    if (lv.level > 1 || r.perSortie.length > 0) d.rejouer = () => showReveal({ replay: true });
+    return d;
+  }
+
+  /** Ligne des souvenirs (compteur à part) ; '' si le module est absent. */
+  function ligneSouvenirs() {
+    const sv = ctx.getSouvenirSummary ? ctx.getSouvenirSummary() : null;
+    if (!sv) return '';
+    return sv.points > 0
+      ? `Souvenirs : ${fmtInt(sv.points)} point${sv.points > 1 ? 's' : ''} · ${fmtInt(sv.communes)} commune${sv.communes > 1 ? 's' : ''} · +${fmtPct(sv.pctTotal)} ${scopeOfText(ctx.getModel ? ctx.getModel() : null)}` + (sv.outside > 0 ? ` · ${fmtInt(sv.outside)} hors carte` : '')
+      : 'Souvenirs : aucun pour l\'instant';
+  }
+
   /** Fiche de synthèse + frise. */
   function renderPanel() {
     try {
+      if (presentateur) {
+        try { presentateur.profil?.(decrireProfil()); } catch (e) { console.error('progress-ui | présentateur en échec', e); }
+        remplirExterne();
+        return;
+      }
       const status = $('profile-status');
       status.textContent = updating ? 'Mise à jour…' : (lastError ? 'Calcul impossible : ' + lastError : note);
       status.className = lastError ? 'err' : 'note';
@@ -196,12 +283,9 @@ export function setupProgressUi(ctx) {
       frag.appendChild(tiles);
 
       // Souvenirs (photos, lieux déclarés) : compteur À PART, qui n'entre dans aucun calcul d'XP, de lieu ni de maîtrise.
-      const sv = ctx.getSouvenirSummary ? ctx.getSouvenirSummary() : null;
-      if (sv) {
+      const line = ligneSouvenirs();
+      if (line) {
         const sc = el('div', 'souv-tile');
-        const line = sv.points > 0
-          ? `Souvenirs : ${fmtInt(sv.points)} point${sv.points > 1 ? 's' : ''} · ${fmtInt(sv.communes)} commune${sv.communes > 1 ? 's' : ''} · +${fmtPct(sv.pctTotal)} ${scopeOfText(ctx.getModel ? ctx.getModel() : null)}` + (sv.outside > 0 ? ` · ${fmtInt(sv.outside)} hors carte` : '')
-          : 'Souvenirs : aucun pour l\'instant';
         sc.appendChild(el('p', 'note', line));
         // Le bouton « Mes souvenirs » est la tuile #btn-souvenirs du pied de page (P3-3) : pas de doublon ici.
         frag.appendChild(sc);
@@ -235,9 +319,9 @@ export function setupProgressUi(ctx) {
     sel.setAttribute('aria-label', 'Filtrer les temps forts');
     for (const [v, t] of [['levels', 'Niveaux'], ['cities', 'Villes'], ['all', 'Tout']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
     sel.value = filter;
-    sel.addEventListener('change', () => { filter = /** @type {any} */ (sel.value); monthsShown = MONTHS_STEP; if (sheet) sheet.refresh(renderSheetTempsForts); });
+    sel.addEventListener('change', () => { filter = /** @type {any} */ (sel.value); monthsShown = MONTHS_STEP; redessiner(host, renderSheetTempsForts); });
     host.appendChild(sel);
-    host.appendChild(timeline(r, sortieMapCached()));
+    host.appendChild(timeline(r, sortieMapCached(), host));
   }
 
 
@@ -298,11 +382,13 @@ export function setupProgressUi(ctx) {
     if (depts.length) {
       host.appendChild(el('div', 'kicker', 'Par département'));
       const dl = el('dl', 'counts');
-      for (const d of depts) dl.append(el('dt', '', `${DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (d.dept)] ?? 'Département'} (${d.dept})`), el('dd', '', `${d.mastered} / ${d.masterable}`));
+      for (const d of depts) dl.append(el('dt', '', `${departement(d.dept)} (${d.dept})`), el('dd', '', `${d.mastered} / ${d.masterable}`));
       host.appendChild(dl);
     }
     if (ctx.openZones) {
       const zb = el('button', 'btn primary', 'Voir dans Zones'); zb.type = 'button'; zb.id = 'btn-villes-zones';
+      // Nouvelle interface : il n'y a plus d'écran « Zones », le bouton mène à la liste des communes.
+      if (presentateur) zb.textContent = 'Voir les communes';
       zb.addEventListener('click', () => { try { ctx.openZones?.(); } catch (e) { console.error('progress-ui | ouverture de Zones', e); } });
       host.appendChild(zb);
     }
@@ -419,7 +505,7 @@ export function setupProgressUi(ctx) {
   function sortieMapCached() { if (!smCache || smCache.r !== result) smCache = { r: result, m: sortieMap(result) }; return smCache.m; }
 
   /** Frise groupée par année / mois (récent d'abord), filtrée, limitée aux `monthsShown` mois les plus récents. */
-  function timeline(/** @type {any} */ r, /** @type {Map<string, any>} */ sm) {
+  function timeline(/** @type {any} */ r, /** @type {Map<string, any>} */ sm, /** @type {HTMLElement} */ host) {
     const wrap = el('div', 'frise');
     const evs = r.events.filter((/** @type {any} */ e) => filter === 'all' || (filter === 'levels' ? e.type === 'level' : (e.type === 'zone' || e.type === 'mastery')));
     if (evs.length === 0) { wrap.appendChild(el('p', 'note', 'Rien à afficher pour ce filtre.')); return wrap; }
@@ -446,7 +532,7 @@ export function setupProgressUi(ctx) {
     }
     if (keys.length > monthsShown) {
       const more = el('button', 'btn fr-more', 'Mois précédents'); more.type = 'button';
-      more.addEventListener('click', () => { monthsShown += MONTHS_STEP; if (sheet) sheet.refresh(renderSheetTempsForts); });
+      more.addEventListener('click', () => { monthsShown += MONTHS_STEP; redessiner(host, renderSheetTempsForts); });
       wrap.appendChild(more);
     }
     return wrap;
@@ -641,7 +727,50 @@ export function setupProgressUi(ctx) {
   $('reveal-replay').addEventListener('click', () => showReveal({ replay: true }));
   $('reveal-box').addEventListener('click', (ev) => { const t = /** @type {HTMLElement} */ (ev.target); if (skipFn && !t.closest('button')) { const f = skipFn; f(); } });
 
+  // ------------------------------------------------------------------ prises de la nouvelle interface (lot L1)
+  /** Contenus détaillés, constructibles dans n'importe quel hôte. */
+  const CONTENUS = /** @type {Record<string,(h:HTMLElement)=>void>} */ ({ niveau: renderSheetNiveau, temps: renderSheetTempsForts, bonus: renderSheetBonus, villes: renderSheetVilles });
+
+  /**
+   * Branche (ou retire, avec null) un présentateur ; Profil ouvert : il est aussitôt redonné ou redessiné.
+   * @param {PresentateurProfil|null} p
+   * @returns {{ok:boolean, error:string|null, data:null}}
+   */
+  function presenter(p) {
+    try {
+      presentateur = p || null;
+      if (!presentateur) externe = null;
+      if (opened) renderPanel();
+      return { ok: true, error: null, data: null };
+    } catch (e) {
+      console.error('progress-ui | présentateur non branché', e);
+      return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+    }
+  }
+
+  /**
+   * Construit un détail ('niveau', 'temps', 'bonus', 'villes') dans l'hôte et le tient à jour avec le Profil ; `hote` null : on arrête.
+   * @param {string} nom @param {HTMLElement|null} hote
+   * @returns {{ok:boolean, error:string|null, data:null}}
+   */
+  function remplir(nom, hote) {
+    try {
+      if (!hote) { externe = null; return { ok: true, error: null, data: null }; }
+      const build = CONTENUS[nom];
+      if (!build) { console.error('progress-ui | contenu inconnu | nom=%s', nom); return { ok: false, error: 'contenu inconnu : ' + nom, data: null }; }
+      if (nom === 'temps') monthsShown = MONTHS_STEP;
+      externe = { hote, build };
+      return remplirExterne();
+    } catch (e) {
+      console.error('progress-ui | détail impossible | nom=%s', nom, e);
+      return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+    }
+  }
+
   return {
+    presenter, remplir,
+    /** Source des noms de département (null : table d'Île-de-France). @param {((code:string)=>(string|null|undefined))|null} fn */
+    nomDepartement(fn) { nomDept = typeof fn === 'function' ? fn : null; },
     open, close, isOpen: () => opened, schedule, start, showReveal, closeReveal,
     /** Redessine le panneau s'il est ouvert (ex. synthèse des souvenirs changée) sans recalculer la progression. */
     rerender() { try { if (opened) renderPanel(); } catch (e) { console.error('progress-ui | redessin', e); } },

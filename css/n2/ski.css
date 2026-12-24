@@ -1,0 +1,17 @@
+/*
+ * Nouvelle interface : styles du lot L4 (ski et itinéraires), d'après les maquettes 7 à 10.
+ * RÈGLE : chaque sélecteur commence par html[data-ui="nouvelle"] ; aucune règle « @ ».
+ */
+/* Les lignes de ces écrans disent beaucoup : la seconde ligne passe à la ligne au lieu d'être coupée. */
+html[data-ui="nouvelle"] #n2-ecran .n2-l4 .n2-rang-t b, html[data-ui="nouvelle"] #n2-ecran .n2-l4 .n2-rang-t small { white-space: normal; overflow-wrap: anywhere; }
+html[data-ui="nouvelle"] #n2-ecran .n2-pct { color: var(--n2-texte); }
+html[data-ui="nouvelle"][data-skin] #n2-ecran #n2-ski-champ { box-sizing: border-box; width: 100%; height: 44px; padding: 0 10px; border: 5px solid transparent; border-inline-width: 0; background: #F5F1F6 padding-box; color: var(--n2-texte); }
+html[data-ui="nouvelle"] #n2-ecran #n2-ski-champ[hidden] { display: none; }
+html[data-ui="nouvelle"] #n2-ecran .n2-l4 progress { display: block; width: 100%; height: 4px; accent-color: var(--n2-trait); }
+/* Secteurs : onglets pressés. */
+html[data-ui="nouvelle"] #n2-ecran .n2-onglet[aria-pressed="true"] { color: var(--n2-texte); font-weight: 600; box-shadow: inset 0 -2px 0 var(--n2-trait) !important; }
+/* Les quatre couleurs tiennent ensemble : lignes de 44 px, la cible minimale. */
+html[data-ui="nouvelle"] #n2-ecran .n2-couleur { min-height: 44px; padding: 0; }
+html[data-ui="nouvelle"] #n2-ecran .n2-km { flex: none; min-width: 48px; color: var(--ink-soft); font-size: 13px; }
+html[data-ui="nouvelle"] #n2-ecran .n2-l4 .dg { margin: 0 3px; }
+html[data-ui="nouvelle"] #n2-ecran a.n2-lien { display: inline-flex; align-items: center; }
