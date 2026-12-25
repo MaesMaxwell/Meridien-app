@@ -44,7 +44,8 @@ export function prochaine(app) {
   try {
     const pos = position(app), model = app.zones;
     if (!pos || !model) return null;
-    const r = findBlanks({ grid: model.grid, accessible: model.accessible, explored: model.planes.explored, pos,
+    // Les communes offertes par une récompense ne sont pas suggérées.
+    const r = findBlanks({ grid: model.grid, accessible: model.accessible, explored: model.planOffert ? [model.planes.explored, model.planOffert] : model.planes.explored, pos,
       zoneAt: (lat, lon) => model.zoneAt(lat, lon), zoneName: (z) => model.zones[z]?.name ?? null, minCells: app.cfg.compass.minCells });
     if (!r.ok) { console.error('ui2/destination | blancs illisibles | %s', r.error); return null; }
     const b = r.data.blanks[0];

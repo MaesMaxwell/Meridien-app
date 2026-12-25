@@ -1,11 +1,11 @@
 {
- "version": "1e37c5edc4df9bc9",
- "totalBytes": 34755666,
+ "version": "0abd2c5df9c92cc7",
+ "totalBytes": 34831113,
  "files": [
   {
    "url": "config.json",
-   "size": 6135,
-   "sha256": "cf138f3de208467c8dd89d6a5bd3b181074a585678cf972d4683369d70930e8b"
+   "size": 6199,
+   "sha256": "145721345a1f4e4796f3a05af8f3843a22643b9d9604ac91dedfa1de94f277f3"
   },
   {
    "url": "css/app.css",
@@ -24,8 +24,8 @@
   },
   {
    "url": "css/n2/divers.css",
-   "size": 5495,
-   "sha256": "4afb2ea9c7be5fca261966e7160877e6c327ba0522c662302d1b3556209939a8"
+   "size": 8509,
+   "sha256": "6dce759eb1e51ba6c49563df651f8d183f46008bb338c6c79810d8540e4a623e"
   },
   {
    "url": "css/n2/gabarit.css",
@@ -174,8 +174,8 @@
   },
   {
    "url": "js/app/backup.js",
-   "size": 11039,
-   "sha256": "c81229ca5ef3394f4556884ae231ae336d05e4821f0e19411ddde9ade1c25211"
+   "size": 11802,
+   "sha256": "e53fdfbcc9301cb5597f5e5726d9aca895f2e0045bbd45711e4c7e03003c9ad9"
   },
   {
    "url": "js/app/busy.js",
@@ -184,13 +184,13 @@
   },
   {
    "url": "js/app/compass-ui.js",
-   "size": 28034,
-   "sha256": "64896529101c77324cd4b87c387b8439702878c4e50e64b71ece1f3806cbb11c"
+   "size": 28112,
+   "sha256": "426026805746f788672a8f607a00b28777042967117d6c06448fdfebb4d34430"
   },
   {
    "url": "js/app/data-ui.js",
-   "size": 19037,
-   "sha256": "c35acef52a2e63f06dcc0224c40c2968c343d3004e86cd643381d77ccccd34dd"
+   "size": 20667,
+   "sha256": "e53137c3e17af34c6d3812ec0eef489bdd387d3d2b65e71c3ba4b03a0f91ba13"
   },
   {
    "url": "js/app/demo-planes.js",
@@ -239,8 +239,8 @@
   },
   {
    "url": "js/app/fog-layer.js",
-   "size": 58653,
-   "sha256": "9cde3b25fc9ecec4763415d05ea33fc456a20c8421f533bae91d5862729985b8"
+   "size": 63642,
+   "sha256": "3a59895264dc93da9cac7383f4f29f0652442120d93e91dc3f5723dce5d1152c"
   },
   {
    "url": "js/app/follow-route.js",
@@ -289,8 +289,8 @@
   },
   {
    "url": "js/app/main.js",
-   "size": 76624,
-   "sha256": "e55f6f30ba46ff9b9aa729fcd53932930bb22688dbccae4477823d35c580c7a9"
+   "size": 79825,
+   "sha256": "39141081b54227571c130bd0a82ce244598de68558a51d441da32e6200b273b0"
   },
   {
    "url": "js/app/maj-rappel.js",
@@ -304,8 +304,8 @@
   },
   {
    "url": "js/app/mastery-view.js",
-   "size": 10468,
-   "sha256": "ceb0297d682e630c53328d128155461cc54b092490d6dcaa545e13dbbde3692f"
+   "size": 10775,
+   "sha256": "8a102fad5f9381c70055fd8cc6fea6d4a368ff47b95d5a378744e9d48e049613"
   },
   {
    "url": "js/app/migration-flow.js",
@@ -384,13 +384,13 @@
   },
   {
    "url": "js/app/progress-service.js",
-   "size": 24123,
-   "sha256": "ec52a3b90b0c3db201d238f2dfc8892a00cd7fd0fc54b53a333bbbe61259b203"
+   "size": 25646,
+   "sha256": "8604d72422ef805c09e5360d570276293dabe407c83902c239e885cb8a25ea3a"
   },
   {
    "url": "js/app/progress-ui.js",
-   "size": 51088,
-   "sha256": "315f9ab58234895efa61c130bb0166d12810abd049cf78e3489cbe1bd98fa447"
+   "size": 51520,
+   "sha256": "086a99aa167b819337e496b9bcc270d575485616f91ea61c5a3acd8bdc2c7b99"
   },
   {
    "url": "js/app/progress-worker.js",
@@ -401,6 +401,11 @@
    "url": "js/app/recenter-ui.js",
    "size": 6256,
    "sha256": "2bffcc5d6b35cfa4fcee0097a011f2cb68e87c045e14c8f1813e2924fd57d7c4"
+  },
+  {
+   "url": "js/app/recompenses-state.js",
+   "size": 8827,
+   "sha256": "e46d9220e549a90af91bb7a97a12b46d8aead433c3ea7dd33ea2e7fe7442df7d"
   },
   {
    "url": "js/app/recompute-flow.js",
@@ -494,8 +499,8 @@
   },
   {
    "url": "js/app/store-idb.js",
-   "size": 39316,
-   "sha256": "d13ea0c55acc7085cb2cd99d2212376da3628148ab77c4b1709fc50bc05416f6"
+   "size": 43072,
+   "sha256": "7a9d62c1d7f0d6053b3745901a0ae1f0b041849f74287309c29011cb80500be1"
   },
   {
    "url": "js/app/territory-ui.js",
@@ -529,8 +534,8 @@
   },
   {
    "url": "js/app/ui2/destination.js",
-   "size": 8257,
-   "sha256": "0b271751597a8f0c8d9fe8c707c7ef825cfb8eb9dd846191ad911af13d37a4fe"
+   "size": 8394,
+   "sha256": "74fa703df74d7115a048598ccec4abf09519a095b69abcb880b9512a595f2eec"
   },
   {
    "url": "js/app/ui2/ecran.js",
@@ -559,8 +564,8 @@
   },
   {
    "url": "js/app/ui2/ecrans/commune.js",
-   "size": 9489,
-   "sha256": "0cd613d41d9bde53795c9f763c238c4ee0af574f96571711895c25e367a03905"
+   "size": 9747,
+   "sha256": "50055efbede1d8c20a2c7262be655e870db26f75c4358b7b918f58fa14d1499d"
   },
   {
    "url": "js/app/ui2/ecrans/communes.js",
@@ -589,13 +594,13 @@
   },
   {
    "url": "js/app/ui2/ecrans/itineraire.js",
-   "size": 6434,
-   "sha256": "ac4b41099292ea8180e49ecbcd2f82ab123eb56e6ee406a84e9f49e8f66e4206"
+   "size": 7981,
+   "sha256": "029018e33b11ff636df224242c06cbb0ea51e3fb8b65056ae137a1fcd2acc67e"
   },
   {
    "url": "js/app/ui2/ecrans/itineraires-etat.js",
-   "size": 5410,
-   "sha256": "64287c89a895e2d214a08a8912131cb41e764abc598fc663a0a20486872581af"
+   "size": 5431,
+   "sha256": "e3317f6c95b19a69fcdad2a9b5cef14024e0ade1fa719e8e7dd85f37787f6a66"
   },
   {
    "url": "js/app/ui2/ecrans/itineraires.js",
@@ -684,8 +689,8 @@
   },
   {
    "url": "js/app/ui2/home.js",
-   "size": 26035,
-   "sha256": "f3b65ce0fba233fdf5a253383dffb26f991b39e0964e118ca1e8ab79128fa4c0"
+   "size": 26176,
+   "sha256": "2149fafa6af1db8f54e18c0912f0b55618595939cb4330a58292e028de86b012"
   },
   {
    "url": "js/app/ui2/mesures.js",
@@ -698,14 +703,19 @@
    "sha256": "aac0c11bd005d62f1e4fe719e629ebbeadf8375a7519c1be49e13d8a0b9b630f"
   },
   {
+   "url": "js/app/ui2/recompense.js",
+   "size": 20044,
+   "sha256": "aa31aa5c3f1d493723cb2f4f877c9baf22fa67638a2c8a7425106b89bbc40b68"
+  },
+  {
    "url": "js/app/ui2/routeur.js",
    "size": 11841,
    "sha256": "90f61baeccec12310e099b43a9439255ff41be66993a9dade4096170826ba4da"
   },
   {
    "url": "js/app/ui2/shell.js",
-   "size": 7871,
-   "sha256": "fbf8ee79b1311d1349c8c99d249300ce7beac9c69eb9422a230ef29ace7e475d"
+   "size": 8361,
+   "sha256": "9b4a06f6b567be8324eae2fc6c49486b688ad4652efc52f4225ca0ac2f46b1be"
   },
   {
    "url": "js/app/ui2/zones-pont.js",
@@ -729,8 +739,8 @@
   },
   {
    "url": "js/app/zones-data.js",
-   "size": 40513,
-   "sha256": "b182e5c5e243a51f99bb0d7e06f2a190316b33d4dcd79ca9ee816ca55ba33fe0"
+   "size": 43912,
+   "sha256": "ea341c925f85b388897255ef11747c9af7b91ef9b546f1541aec77c7b50ce357"
   },
   {
    "url": "js/app/zones-mosaic.js",
@@ -739,8 +749,8 @@
   },
   {
    "url": "js/app/zones-view.js",
-   "size": 87208,
-   "sha256": "f398e4efb0aeefdf99a59dd5a7d74cce92dda8790b0e524e7079af6981765692"
+   "size": 88991,
+   "sha256": "d244e4a92da7f5fb1d3bcbce4c47330ea573079a773178f984050aaee70373c3"
   },
   {
    "url": "js/core/areas.js",
@@ -769,8 +779,8 @@
   },
   {
    "url": "js/core/config.js",
-   "size": 57154,
-   "sha256": "9ebce7247aeca728dd50aaa5f6cacbf9013db65a305626448feb6c32b1bace9a"
+   "size": 57740,
+   "sha256": "37f9d9411a9c75bd5f95831b8509dfaacca6e826b37210578c03d714e5e8dbfb"
   },
   {
    "url": "js/core/coverage.js",
@@ -839,8 +849,8 @@
   },
   {
    "url": "js/core/mastery.js",
-   "size": 8225,
-   "sha256": "9c7ae1cf930aa757604ac9b9fab69719222773012bed9df7c3ed50b1ebe20005"
+   "size": 8827,
+   "sha256": "c268e1a4515a76aae4dd984ac81d2fa2ad91113a01ccf1d6502dd1f397446196"
   },
   {
    "url": "js/core/parse/activity-types.js",
@@ -921,6 +931,11 @@
    "url": "js/core/recenter.js",
    "size": 2115,
    "sha256": "b06428b6a8fb703bf0fad76447d2dc8daf408cdbd240ad76089f4a1cbcdaa89b"
+  },
+  {
+   "url": "js/core/recompenses.js",
+   "size": 14519,
+   "sha256": "c41250f4054a421c844975551ae7263d2e3da6789d993cbb07fcf3958b3903d6"
   },
   {
    "url": "js/core/route-follow.js",
@@ -1009,13 +1024,18 @@
   },
   {
    "url": "js/core/zones.js",
-   "size": 27228,
-   "sha256": "01e25ecdba26e8b34682264bd12ee6f5bab4b0cf36c297267c2685acd868ea32"
+   "size": 27359,
+   "sha256": "11fabdaec99a767e109d8f3b26c70d544437d7e539a1e861959404a5a7996707"
   },
   {
    "url": "manifest.webmanifest",
    "size": 651,
    "sha256": "cf596578c9b032c7e7e7fbce36e55887b342f02c2c5bbd18df52984971dcc40e"
+  },
+  {
+   "url": "recompenses.json",
+   "size": 3205,
+   "sha256": "1788e2599b7af4690773700746de39e36cf13cb1048deee91e6ab389f75461ed"
   },
   {
    "url": "vendor/LICENSES.md",

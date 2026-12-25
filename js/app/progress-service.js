@@ -13,6 +13,9 @@
  * seul) n'y figure PAS : le halo a sa propre clé (halo-service.js). Les champs `titles` / `streak` / `week` sont FACULTATIFS :
  * absents, la clé est identique à celle d'avant le Lot 2.
  *
+ * Récompenses d'itinéraire : leur bonus (`ctx.getBonus`) est AJOUTÉ au total et au niveau des résultats rendus, jamais mis en cache
+ * ni mêlé à l'XP des sorties (`bySource`, `perSortie`, records inchangés). Sans bonus, les résultats sont ceux du rejeu.
+ *
  * Lot 3 (photos comptées comme des traces) : si le réglage est actif, les « sorties photo » dérivées (core/photo-trace.js, jamais stockées) sont
  * rejouées avec les sorties ; la clé de cache couvre alors la signature des photos (rayon + empreintes ; champ `ph` absent quand le réglage est
  * coupé : clé identique à celle d'avant). `estimatePhotoGain` fait un REJEU À BLANC (aucune écriture) pour l'écran de migration et la revue d'import.
@@ -24,7 +27,7 @@
  */
 import { contentHash } from '../core/dedup.js';
 import { configGridKey } from '../core/config.js';
-import { replayProgress, weekKey } from '../core/progress.js';
+import { replayProgress, weekKey, levelFromXp } from '../core/progress.js';
 import { photoSorties } from '../core/photo-trace.js';
 import { loadPhotoInput } from './photo-service.js';
 
@@ -138,6 +141,7 @@ function validSlim(/** @type {any} */ r) {
  * @property {()=>any} getStore  Store ouvert ou null
  * @property {any} cfg
  * @property {()=>any} getModel  ZonesModel ou null (poi.json, raster) : requis pour calculer
+ * @property {()=>({xp:number, portions:number, parcs:number}|null)} [getBonus]  bonus des récompenses actives (absent / null : aucun)
  * @property {()=>number} [nowS]  horloge INJECTÉE (secondes Unix) : date du jour des titres et semaine de la clé de cache (défaut : Date.now)
  */
 
@@ -155,6 +159,19 @@ export function createProgressService(ctx) {
   /** Date du jour (secondes Unix) : horloge injectée ou système. */
   function nowSec() { try { return ctx.nowS ? ctx.nowS() : Math.floor(Date.now() / 1000); } catch (e) { console.error('progress-service | horloge injectée en échec', e); return Math.floor(Date.now() / 1000); } }
 
+  /**
+   * Résultat augmenté du bonus des récompenses (copie ; `recompenses` = détail). Sans bonus, ou s'il est illisible, résultat rendu tel quel.
+   * @param {any} result @returns {any}
+   */
+  function avecBonus(result) {
+    try {
+      const b = ctx.getBonus ? ctx.getBonus() : null;
+      if (!b || !(Number.isFinite(b.xp) && b.xp > 0)) return result;
+      const totalXp = result.totalXp + b.xp;
+      return { ...result, totalXp, level: levelFromXp(totalXp, ctx.cfg), recompenses: { xp: b.xp, portions: b.portions, parcs: b.parcs } };
+    } catch (e) { console.error('progress-service | bonus des récompenses non ajouté', e); return result; }
+  }
+
   /** Message du Worker de rejeu (sorties avec type d'activité et durée, département de chaque zone, date du jour). */
   function replayPayload(/** @type {any} */ model, /** @type {any[]} */ sorties, /** @type {number} */ nowS, /** @type {any[]} */ photoSort = []) {
     return {
@@ -168,8 +185,14 @@ export function createProgressService(ctx) {
     };
   }
 
-  /** Lit le cache sans rien calculer. @returns {Promise<{ok:true,error:null,data:{key:string,result:any}|null}|{ok:false,error:string,data:null}>} */
+  /** Lit le cache sans rien calculer (bonus des récompenses compris). @returns {Promise<{ok:true,error:null,data:{key:string,result:any}|null}|{ok:false,error:string,data:null}>} */
   async function readCache() {
+    const c = await readRawCache();
+    return c.ok && c.data ? { ok: true, error: null, data: { key: c.data.key, result: avecBonus(c.data.result) } } : c;
+  }
+
+  /** Cache tel qu'enregistré (rejeu seul). @returns {Promise<{ok:true,error:null,data:{key:string,result:any}|null}|{ok:false,error:string,data:null}>} */
+  async function readRawCache() {
     try {
       const st = ctx.getStore();
       if (!st) return { ok: true, error: null, data: null };
@@ -257,9 +280,9 @@ export function createProgressService(ctx) {
       });
       if (!k.ok) return bad(k.error);
       if (!opts.force) {
-        const c = await readCache();
+        const c = await readRawCache();
         if (c.ok && c.data && c.data.key === k.data) {
-          return { ok: true, error: null, data: { result: c.data.result, fromCache: true, key: k.data, nSorties: sorties.length, ms: performance.now() - t0 } };
+          return { ok: true, error: null, data: { result: avecBonus(c.data.result), fromCache: true, key: k.data, nSorties: sorties.length, ms: performance.now() - t0 } };
         }
       }
       const rr = await runReplay(replayPayload(model, sorties, nowS, ph.data.sorties));
@@ -268,7 +291,7 @@ export function createProgressService(ctx) {
       // L'écriture du cache est utile mais pas indispensable : un échec est loggé, le résultat reste utilisable.
       const w = await st.setProgress({ key: k.data, savedAt: new Date().toISOString(), result: slim });
       if (!w.ok) console.error('progress-service | écriture du cache impossible | %s', w.error);
-      return { ok: true, error: null, data: { result: slim, fromCache: false, key: k.data, nSorties: sorties.length, ms: performance.now() - t0 } };
+      return { ok: true, error: null, data: { result: avecBonus(slim), fromCache: false, key: k.data, nSorties: sorties.length, ms: performance.now() - t0 } };
     } catch (e) {
       console.error('progress-service | calcul impossible', e);
       return bad('calcul de la progression impossible : ' + msg(e));
@@ -372,10 +395,10 @@ export function createProgressService(ctx) {
       const b = await runReplay(replayPayload(model, l.data, nowS, photoSorties(all, ctx.cfg)));
       if (!b.ok) return bad(b.error);
       /** @param {any} r */
-      const sum = (r) => ({
-        totalXp: r.totalXp, level: r.level, explored: r.finalExploredCount, pois: r.discoveredPoiCount, masteries: r.masteredZones.length,
+      const sum = (r) => { const t = avecBonus(r); return {
+        totalXp: t.totalXp, level: t.level, explored: r.finalExploredCount, pois: r.discoveredPoiCount, masteries: r.masteredZones.length,
         zonesEntered: r.perSortie.reduce((/** @type {number} */ n, /** @type {any} */ s) => n + s.zonesFirst.length, 0),
-      });
+      }; };
       const A = sum(a.data), B = sum(b.data);
       // Communes touchées : zones qui reçoivent au moins une cellule explorée de plus avec ces photos.
       let touched = 0;

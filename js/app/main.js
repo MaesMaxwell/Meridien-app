@@ -50,6 +50,7 @@ import { setupDomainsLayer } from './domains-layer.js';
 import { createRoutesService } from './routes-service.js';
 import { createRoutesState } from './routes-state.js';
 import { setupRoutesLayer } from './routes-layer.js';
+import { createRecompensesState } from './recompenses-state.js';
 import { setupProgressUi } from './progress-ui.js';
 import { setupNav } from './nav-ui.js';
 import { setupRecenter } from './recenter-ui.js';
@@ -479,7 +480,7 @@ async function start() {
       cfg, getStore: () => app.store || null, getFog: () => app.fog || null,
       onChange: () => { try { if (app.progress) app.progress.rerender(); } catch (e) { console.error('main | profil non mis à jour (vue d\'explorateur)', e); } },
     });
-    app.progressService = createProgressService({ getStore: () => app.store || null, cfg, getModel: () => app.zones || null });
+    app.progressService = createProgressService({ getStore: () => app.store || null, cfg, getModel: () => app.zones || null, getBonus: () => app.recompenses?.bonus() ?? null });
     app.progress = setupProgressUi({
       cfg, map, service: app.progressService,
       getModel: () => app.zones || null, getStore: () => app.store || null,
@@ -530,9 +531,21 @@ async function start() {
         try { if (app.zonesView && app.zonesView.routesChanged) app.zonesView.routesChanged(s); } catch (e) { console.error('main | vue des itinéraires non mise à jour', e); }
         try { if (app.routesLayer) app.routesLayer.refresh(); } catch (e) { console.error('main | carte des itinéraires non mise à jour', e); }
         try { if (app.followRoute) void app.followRoute.refresh(); } catch (e) { console.error('main | itinéraire à suivre non mis à jour', e); }
+        // Récompenses : à chaque état établi (pas pendant l'avancement d'un calcul ou d'un téléchargement).
+        try { if (app.recompenses && !s.progress && !s.download) void app.recompenses.refresh(); } catch (e) { console.error('main | récompenses non mises à jour', e); }
       },
     });
   } catch (e) { console.error('main | itinéraires indisponibles', e); }
+  // Récompenses d'itinéraire (communes offertes, bonus d'XP) : valent pour les deux interfaces. Un échec laisse l'appli telle quelle.
+  try {
+    app.recompenses = createRecompensesState({
+      cfg, getStore: () => app.store || null, getModel: () => app.zones || null, off: () => !!app.demo,
+      getRoutes: () => app.routes?.get() ?? null,
+      getNoms: () => (app.routes ? app.routes.getData() : Promise.resolve({ ok: true, error: null, data: null })),
+      loadTable: () => loadJson('recompenses.json'),
+      onApplique: recompensesAppliquees,
+    });
+  } catch (e) { console.error('main | récompenses indisponibles', e); }
   // Carte « Itinéraires » (T10) : tracés SEULEMENT quand la vue est ouverte ; son échec n'affecte ni la liste ni les autres couches.
   try {
     app.routesLayer = setupRoutesLayer({ map, getSnapshot: () => (app.routes ? app.routes.get() : null), getData: () => (app.routes ? app.routes.getData() : Promise.resolve({ ok: false, error: 'itinéraires indisponibles', data: null })) });
@@ -555,6 +568,7 @@ async function start() {
       missingRegion: (ext) => missingRegionName(app.catalog, app.territories, ext),
       onRoutesFocus: (f) => { try { if (app.routesLayer) { if (f.off) app.routesLayer.hide(); else app.routesLayer.show(f); } } catch (e) { console.error('main | carte des itinéraires indisponible', e); } },
       getMasteryInfo: (z) => (app.progress ? app.progress.masteryInfo(z) : null),
+      getOffrePar: (code) => app.recompenses?.offrePar(code) ?? [],
       carteOccupee: () => ['ski', 'domaine', 'itineraires', 'itineraire'].includes(app.n2?.courant?.()),
       getCentre: () => app.n2Centre?.() ?? null, // nouvelle interface : « près de moi » part du centre visible
       poiHit: (pt) => { try { return !!(app.poiLayer && app.poiLayer.hitTest(pt)); } catch (e) { console.error('main | toucher de lieu impossible', e); return false; } },
@@ -894,6 +908,27 @@ async function remindPhotos() {
   } catch (e) { console.error('main | photos : rappel', e); }
 }
 
+/** Vrai une fois le premier calcul du niveau lancé : un bonus qui change ensuite est recalculé et annoncé. */
+let progressionDemarree = false;
+
+/** Les communes offertes ou le bonus ont changé : voile, villes, pourcentages, suggestions et niveau suivent. Ne lève jamais. */
+function recompensesAppliquees() {
+  const model = app.zones;
+  try {
+    if (app.fog && model) {
+      const flags = new Uint8Array(model.zones.length);
+      for (const z of model.offertes) flags[z] = 1;
+      app.fog.setOffertes(model.raster, flags);
+    }
+  } catch (e) { console.error('main | voile des communes offertes non mis à jour', e); }
+  try { if (app.mastery) app.mastery.sync(); } catch (e) { console.error('main | maîtrise non mise à jour (récompenses)', e); }
+  try { if (app.zonesView && model) { app.zonesView.restyle(); app.zonesView.syncMapStates(); } } catch (e) { console.error('main | vue zones non mise à jour (récompenses)', e); }
+  try { if (app.zoneChip) app.zoneChip.refresh(); } catch (e) { console.error('main | puce de zone non rafraîchie (récompenses)', e); }
+  try { if (app.souvenirState && model) app.souvenirState.refreshStats(); } catch (e) { console.error('main | % souvenirs non mis à jour (récompenses)', e); }
+  try { if (app.n2Home) app.n2Home.refresh(); } catch (e) { console.error('main | accueil non rafraîchi (récompenses)', e); }
+  try { if (app.progress && progressionDemarree) app.progress.schedule(true); } catch (e) { console.error('main | rejeu non planifié (récompenses)', e); }
+}
+
 /** Vrai tant que les données de zones se lisent : jamais deux chargements à la fois. */
 let zonesEnCours = false;
 
@@ -969,6 +1004,9 @@ async function loadZones(grid, cfg, planes) {
   try { if (app.zonesView && app.zones) app.zonesView.syncMapStates(); } catch (e) { console.error('main | états de carte non synchronisés', e); }
   // Souvenirs : les % par zone dépendent des données de zones (raster, accessible, hiérarchie) : on les calcule dès qu'elles arrivent.
   try { if (app.souvenirState && app.zones) app.souvenirState.refreshStats(); } catch (e) { console.error('main | % souvenirs non calculés', e); }
+  // Récompenses d'abord : le bonus d'XP est connu avant le premier niveau affiché (pas de faux « +XP » à chaque lancement).
+  try { if (app.recompenses && app.zones) await app.recompenses.refresh(); } catch (e) { console.error('main | récompenses non appliquées au démarrage', e); }
+  progressionDemarree = true;
   // Niveau : lecture du cache puis rejeu si la clé a changé (réglages XP, grille, poi.json, sorties, modes corrigés).
   // L'écran de chargement se ferme au premier niveau affiché (onResult, voir 5b) ; filet : fin du démarrage de la progression ou erreur.
   try {
@@ -1027,6 +1065,8 @@ function planesChanged() {
   try { if (app.souvenirState) app.souvenirState.refreshStats(); } catch (e) { console.error('main | % souvenirs non mis à jour', e); }
   // Accueil de la nouvelle interface (absent de l'ancienne) : le blanc le plus proche est recalculé.
   try { if (app.n2Home) app.n2Home.refresh(); } catch (e) { console.error('main | accueil non rafraîchi', e); }
+  // Récompenses : un réimport peut en apporter (les réussites, elles, suivent le recalcul des itinéraires).
+  try { if (app.recompenses) void app.recompenses.refresh(); } catch (e) { console.error('main | récompenses non relues', e); }
 }
 app.planesChanged = planesChanged;
 

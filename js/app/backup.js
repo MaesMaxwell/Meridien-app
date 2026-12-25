@@ -6,6 +6,8 @@
  *   v1 : {format:'meridien-export', version:1, exportedAt, gridKey, settings, sorties:[Sortie avec track en base64]}
  *   v2 : v1 avec version:2 + `souvenirs`:[{id, lat, lon, t, tEnd, tq, prov, r, batch, addedAt}] (core/souvenirs.js) ; une sortie peut
  *        porter un champ `provenance` ('mesuree' | 'importee' | 'photo' | 'declaree'), absent = mesurée.
+ *        Champ FACULTATIF `recompenses` : {format, ouvertes} (récompenses d'itinéraire ouvertes, core/recompenses.js). Abîmé, il est
+ *        ignoré (compté dans `invalidRecompenses`) sans empêcher la lecture des sorties et des souvenirs.
  *   track.lat / track.lon / track.t : octets des Int32Array en base64 (little-endian), track.cls : octets Uint8 en base64.
  * Pourquoi une v2 et non une v1 enrichie : l'ancien code, qui n'accepte que version 1, REFUSE une sauvegarde v2 avec son message
  * habituel ; une v1 enrichie serait lue par lui en PERDANT les souvenirs sans rien dire. Les zones d'exclusion (domicile, travail)
@@ -17,6 +19,7 @@
  */
 
 import { validateSouvenir, SORTIE_PROVENANCES } from '../core/souvenirs.js';
+import { lireEtat } from '../core/recompenses.js';
 
 /** @param {string} error @returns {{ok:false,error:string,data:null}} */
 function bad(error) { return { ok: false, error, data: null }; }
@@ -73,7 +76,7 @@ export function backupFileName() {
 /**
  * Valide et décode une sauvegarde. Une sortie illisible n'empêche pas les autres (elle est listée dans `invalid`).
  * @param {string} text contenu du fichier
- * @returns {{ok:true,error:null,data:{sorties:any[], invalid:{id:string,reason:string}[], exportedAt:string|null, version:1|2, souvenirs:any[], invalidSouvenirs:{id:string,reason:string}[]}}|{ok:false,error:string,data:null}}
+ * @returns {{ok:true,error:null,data:{sorties:any[], invalid:{id:string,reason:string}[], exportedAt:string|null, version:1|2, souvenirs:any[], invalidSouvenirs:{id:string,reason:string}[], recompenses:import('../core/recompenses.js').Etat|null, invalidRecompenses:number}}|{ok:false,error:string,data:null}}
  *   souvenirs : points validés (liste vide pour une v1) ; une v1 est lue sans souvenir, une v2 exige la liste `souvenirs`.
  *   Un point illisible n'empêche pas les autres (il est listé dans invalidSouvenirs, comme les sorties dans invalid).
  */
@@ -142,7 +145,14 @@ export function decodeBackup(text) {
         souvenirs.push(v.data);
       }
     }
-    return { ok: true, error: null, data: { sorties, invalid, exportedAt: typeof j.exportedAt === 'string' ? j.exportedAt : null, version: j.version, souvenirs, invalidSouvenirs } };
+    /** @type {import('../core/recompenses.js').Etat|null} */
+    let recompenses = null;
+    let invalidRecompenses = 0;
+    if (j.recompenses !== undefined && j.recompenses !== null) {
+      const e = lireEtat(j.recompenses);
+      if (e.ok) { recompenses = e.data.etat; invalidRecompenses = e.data.ignorees; } else invalidRecompenses = 1;
+    }
+    return { ok: true, error: null, data: { sorties, invalid, exportedAt: typeof j.exportedAt === 'string' ? j.exportedAt : null, version: j.version, souvenirs, invalidSouvenirs, recompenses, invalidRecompenses } };
   } catch (e) {
     console.error('backup | lecture impossible', e);
     return bad('lecture de la sauvegarde impossible : ' + msg(e));

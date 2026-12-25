@@ -418,7 +418,8 @@ export function setupHome(ctx) {
         }
         if (!pos) { renderWhere(asked ? 'Position indisponible : autorisation refusée ou pas de signal.' : undefined); return; }
         const t0 = performance.now();
-        const r = findBlanks({ grid: model.grid, accessible: model.accessible, explored: model.planes.explored, pos,
+        // Les communes offertes par une récompense ne sont pas suggérées.
+        const r = findBlanks({ grid: model.grid, accessible: model.accessible, explored: model.planOffert ? [model.planes.explored, model.planOffert] : model.planes.explored, pos,
           zoneAt: (lat, lon) => model.zoneAt(lat, lon), zoneName: (z) => model.zones[z]?.name ?? null, minCells: app.cfg.compass.minCells });
         if (!r.ok) throw new Error(r.error);
         const d = r.data;

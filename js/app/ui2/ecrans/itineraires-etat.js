@@ -40,7 +40,7 @@ export function copieLocale(app, dessiner) {
 export function surveiller(app, dessiner) {
   return suivre(() => {
     const s = app.routes?.get();
-    return [s?.status, s?.result, s?.error, s?.sha256, s?.download?.loaded, s?.downloadError, s?.progress?.done, s?.deferred, s?.updateAvailable, navigator.onLine];
+    return [s?.status, s?.result, s?.error, s?.sha256, s?.download?.loaded, s?.downloadError, s?.progress?.done, s?.deferred, s?.updateAvailable, navigator.onLine, app.liveUi?.state()];
   }, dessiner);
 }
 

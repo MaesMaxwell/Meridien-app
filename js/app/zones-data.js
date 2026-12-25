@@ -16,7 +16,9 @@ import { loadZoneRaster, mergeZoneRasters, zoneOf, computeStats, aggregateByDept
 import { discoveredPois, countByZone, hintPois } from '../core/poi.js';
 import { fromRowMajor } from '../core/bitplane.js';
 import { decodeBlocks } from '../core/sparse-plane.js';
-import { planeFromChunks, cellAt } from '../core/world.js';
+import { planeFromChunks, cellAt, newPlane, isSparse } from '../core/world.js';
+import { set as sparseSet } from '../core/sparse-plane.js';
+import { set as denseSet } from '../core/bitplane.js';
 import { isBandGrid } from '../core/grid-bands.js';
 import { gunzip } from '../core/parse/container.js';
 import { loadAreas, aggregate } from '../core/areas.js';
@@ -31,6 +33,8 @@ import { loadAreas, aggregate } from '../core/areas.js';
  * @typedef {{discovered:Set<string>, counts:{zone:number,total:number,found:number}[], rev:number}} PoiState
  * @typedef {import('../core/world.js').AnyPlane} Plane
  * @typedef {{explored:Plane, glimpse:Plane}} Planes
+ *   Commune offerte par une récompense d'itinéraire : stat {explored = accessible, pct 1, offert:true, parcouru = cellules réellement
+ *   explorées} ; les autres stats gardent leur forme habituelle.
  * @typedef {{stats:ZoneStat[], byDept:{dept:string, explored:number, accessible:number, pct:number}[], total:{explored:number, accessible:number, pct:number}}} StatsBundle
  */
 
@@ -475,6 +479,10 @@ export class ZonesModel {
     this.pieceDepts = p.pieceDepts ?? {};
     /** Hiérarchie des zones (null si areas.json est indisponible). */
     this.tree = p.tree ?? null;
+    /** Communes (indices) offertes par les récompenses d'itinéraire (`setOffertes`). Le plan exploré n'en sait rien. @type {Set<number>} */
+    this.offertes = new Set();
+    /** Cellules des communes offertes, pour que les suggestions les ignorent ; null s'il n'y en a pas. @type {Plane|null} */
+    this.planOffert = null;
     /** @type {{bundle:StatsBundle, states:any, agg:Map<string,AreaAgg>}|null} dernier agrégat par nœud (cache) */
     this._agg = null;
     /** @type {StatsBundle|null} */
@@ -496,6 +504,55 @@ export class ZonesModel {
 
   /** Les plans ont changé : le prochain `getStats` recalcule. */
   invalidate() { this._bundle = null; this._poi = null; this._hints = null; this._agg = null; this.version++; }
+
+  /**
+   * Communes offertes par les récompenses : comptées à 100 % et ignorées par les suggestions. Remplace la liste précédente (liste vide :
+   * plus aucune). Le plan exploré n'est JAMAIS modifié. Les codes d'une région absente sont rendus dans `inconnues`.
+   * L'appelant rafraîchit ensuite les vues (comme après un changement des plans).
+   * @param {Iterable<string>} codes codes INSEE
+   * @returns {{ok:true,error:null,data:{connues:number, inconnues:string[], changed:boolean}}|{ok:false,error:string,data:null}}
+   */
+  setOffertes(codes) {
+    try {
+      const voulus = new Set(codes);
+      /** @type {Set<number>} */ const set = new Set();
+      const trouves = new Set();
+      for (const z of this.zones) if (z && z.absent !== true && typeof z.code === 'string' && voulus.has(z.code)) { set.add(z.i); trouves.add(z.code); }
+      const inconnues = [...voulus].filter((c) => !trouves.has(c));
+      const changed = set.size !== this.offertes.size || [...set].some((z) => !this.offertes.has(z));
+      if (changed) {
+        this.offertes = set;
+        this.planOffert = this._planDe(set);
+        this.invalidate();
+      }
+      return { ok: true, error: null, data: { connues: set.size, inconnues, changed } };
+    } catch (e) {
+      console.error('zones-data | communes offertes non appliquées', e);
+      return bad('communes offertes non appliquées : ' + msg(e));
+    }
+  }
+
+  /**
+   * Plan des cellules de communes données, par balayage du raster ; null si la liste est vide ou le plan impossible (journalisé : les
+   * suggestions retombent alors sur le seul exploré).
+   * @param {Set<number>} zones @returns {Plane|null}
+   */
+  _planDe(zones) {
+    if (zones.size === 0) return null;
+    const p = newPlane(this.grid);
+    if (!p.ok) { console.error('zones-data | plan des communes offertes impossible | %s', p.error); return null; }
+    const plan = /** @type {any} */ (p.data), put = /** @type {any} */ (isSparse(plan) ? sparseSet : denseSet);
+    const r = this.raster, cx0 = r.cx0 ?? 0, cy0 = r.cy0 ?? 0;
+    for (let y = 0; y < r.ny; y++) {
+      let x0 = cx0;
+      for (let k = r.rowOffset[y]; k < r.rowOffset[y + 1]; k++) {
+        const x1 = r.xEnd[k];
+        if (zones.has(r.zone[k])) for (let x = x0; x < x1; x++) put(plan, x, cy0 + y);
+        x0 = x1;
+      }
+    }
+    return plan;
+  }
 
   /**
    * Bonus de repérage : fixe la portée (m) des repères « ? » (niveau du joueur). Ne touche ni aux lieux découverts, ni aux %, ni à l'XP :
@@ -595,10 +652,14 @@ export class ZonesModel {
       if (this._bundle) return { ok: true, error: null, data: this._bundle };
       const r = computeStats(this.planes.explored, this.raster, this.accessible, this.zones);
       if (!r.ok) return bad(r.error);
-      const byDept = aggregateByDept(r.data, this.zones);
+      // Communes offertes : 100 %, la part réellement parcourue reste à côté (`parcouru`). Sans récompense, stats inchangées.
+      const stats = this.offertes.size === 0 ? r.data : r.data.map((s) => (this.offertes.has(s.zone)
+        ? { zone: s.zone, explored: s.accessible, accessible: s.accessible, pct: s.accessible > 0 ? 1 : 0, offert: true, parcouru: s.explored }
+        : s));
+      const byDept = aggregateByDept(stats, this.zones);
       let e = 0, a = 0;
-      for (const s of r.data) { e += s.explored; a += s.accessible; }
-      this._bundle = { stats: r.data, byDept, total: { explored: e, accessible: a, pct: a > 0 ? e / a : 0 } };
+      for (const s of stats) { e += s.explored; a += s.accessible; }
+      this._bundle = { stats, byDept, total: { explored: e, accessible: a, pct: a > 0 ? e / a : 0 } };
       return { ok: true, error: null, data: this._bundle };
     } catch (e) {
       console.error('zones-data | calcul des statistiques impossible', e);

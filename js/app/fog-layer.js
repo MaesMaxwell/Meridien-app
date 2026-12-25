@@ -37,6 +37,10 @@
  * le halo remplace la part « aperçu » et « inconnu » du voile principal, et prive le lavis souvenir de la place qu'il prend. Aucune donnée n'est
  * modifiée : le halo ne change ni %, ni XP, ni lieux. Aucun plan halo (ou null) : AUCUN calcul ajouté, rendu octet pour octet identique à avant.
  *
+ * COMMUNES OFFERTES (récompenses d'itinéraire) : le voile (et le halo, le lavis souvenir) est levé en entier dans ces communes, bord
+ * adouci comme celui des villes maîtrisées. Aucune commune offerte : aucun calcul ajouté, rendu identique au pixel. `fondu` pose une
+ * image du voile d'avant sur le voile d'après puis l'efface.
+ *
  * Rendu adaptatif (ne dessine QUE la vue courante) :
  *  - la vue est échantillonnée en « texels » de `ts` pixels écran (2 à 8 px, au plus ~140 000 texels) ;
  *  - zoom serré : chaque texel lit directement le plan de bits au niveau cellule (25 m) ;
@@ -244,6 +248,10 @@ function buildSparseMips(planes) {
  *           et les hachures (ex. : trouer le brouillard autour des médailles de maîtrise) ; null la retire
  * @property {(raster:import('../core/zones.js').ZoneRaster|null, flags:Uint8Array|null)=>void} setMastered  zones MAÎTRISÉES : raster cellule -> zone
  *           et indicateur (1 = maîtrisée) par indice de zone ; null (ou aucun indicateur à 1) désactive l'atténuation
+ * @property {(raster:import('../core/zones.js').ZoneRaster|null, flags:Uint8Array|null)=>void} setOffertes  communes OFFERTES : voile levé en entier
+ *           (indicateur 1 par indice de zone) ; null (ou aucun indicateur à 1) : aucune
+ * @property {(appliquer:()=>void, ms:number)=>{fin:Promise<void>, terminer:()=>void}} fondu  appelle `appliquer` (qui change le voile) sous une image
+ *           du voile d'avant, effacée en `ms` ; `terminer` passe à la fin, comme tout déplacement de la carte. ms <= 0 : sans image
  * @property {(a:number)=>void} setMasteredOpacity  opacité du voile dans les zones maîtrisées (0..1)
  * @property {(p:import('../core/sparse-plane.js').SparsePlane|null)=>boolean} setSouvenirPlane  plan SOUVENIR (dérivé, creux) rendu en lavis sépia ;
  *           null le retire ; renvoie false si la grille n'est pas par bandes (rien n'est alors affiché)
@@ -360,6 +368,12 @@ export function createFogLayer(opts) {
     let mRaster = null;
     /** @type {Uint8Array|null} */
     let mFlags = null;
+    /** Communes offertes : même lecture que les zones maîtrisées (null = aucune). */
+    /** @type {import('../core/zones.js').ZoneRaster|null} */
+    let oRaster = null;
+    /** @type {Uint8Array|null} */
+    let oFlags = null;
+    let bufO = new Uint8Array(0);
     let lastSig = '';
     let lastMs = 0, drawMs = 0, level = 0, tsUsed = 0, texels = 0, draws = 0;
     let maskMs = 0, blurMs = 0, composeMs = 0, blurR = 0, usedMastered = false;
@@ -641,23 +655,28 @@ export function createFogLayer(opts) {
           }
         }
 
-        // ---- 1b. Masque « zone maîtrisée » : raster de zones lu par plages (curseur par ligne, une ligne par ligne de cellules).
-        let useM = false, minM = nTy, maxM = -1;
-        if (mRaster && mFlags && (bands || (mRaster.nx === /** @type {any} */ (grid).nx && mRaster.ny === /** @type {any} */ (grid).ny))) {
-          const rr = mRaster, fl = mFlags, nz = fl.length;
+        // ---- 1b. Masques de communes (maîtrisées, offertes) : raster de zones lu par plages (curseur par ligne, une ligne par ligne de cellules).
+        /**
+         * Remplit `buf` (255 = texel dans une commune marquée) et rend la première et la dernière ligne de texels concernées (max < 0 : aucune).
+         * @param {Uint8Array} buf @param {import('../core/zones.js').ZoneRaster|null} rr @param {Uint8Array|null} fl @returns {[number, number]}
+         */
+        const masqueZones = (buf, rr, fl) => {
+          let lo = nTy, hi = -1;
+          if (!rr || !fl || !(bands || (rr.nx === /** @type {any} */ (grid).nx && rr.ny === /** @type {any} */ (grid).ny))) return [lo, hi];
+          const nz = fl.length;
           const rcx0 = rr.cx0 ?? 0, rcy0 = rr.cy0 ?? 0; // origine du raster dans le repère global (0 pour MZR1)
-          prevCy = -2; prevRow = 0; let prevHas = false;
+          let pCy = -2, pRow = 0, pHas = false;
           for (let ty = 0; ty < nTy; ty++) {
             const cy = rowCell[ty];
             const row = ty * nTx;
-            if (cy === prevCy && ty > 0) {
-              bufM.copyWithin(row, prevRow, prevRow + nTx);
-              if (prevHas) { if (ty < minM) minM = ty; maxM = ty; }
-              prevRow = row; continue;
+            if (cy === pCy && ty > 0) {
+              buf.copyWithin(row, pRow, pRow + nTx);
+              if (pHas) { if (ty < lo) lo = ty; hi = ty; }
+              pRow = row; continue;
             }
             let has = false;
             const ry = cy - rcy0;
-            if (cy < 0 || ry < 0 || ry >= rr.ny) bufM.fill(0, row, row + nTx); else {
+            if (cy < 0 || ry < 0 || ry >= rr.ny) buf.fill(0, row, row + nTx); else {
               const colsM = bands ? colsFor(/** @type {Int16Array} */ (rowBand)[ty]) : colCell;
               let k = rr.rowOffset[ry];
               const kEnd = rr.rowOffset[ry + 1];
@@ -670,14 +689,22 @@ export function createFogLayer(opts) {
                   const zi = rr.zone[k];
                   if (zi < nz && fl[zi]) { v = 255; has = true; }
                 }
-                bufM[row + tx] = v;
+                buf[row + tx] = v;
               }
             }
-            if (has) { if (ty < minM) minM = ty; maxM = ty; }
-            prevCy = cy; prevRow = row; prevHas = has;
+            if (has) { if (ty < lo) lo = ty; hi = ty; }
+            pCy = cy; pRow = row; pHas = has;
           }
-          useM = maxM >= 0;
+          return [lo, hi];
+        };
+        const [minM, maxM] = masqueZones(bufM, mRaster, mFlags);
+        const useM = maxM >= 0;
+        let minO = nTy, maxO = -1;
+        if (oRaster && oFlags) {
+          if (bufO.length !== n) bufO = new Uint8Array(n);
+          [minO, maxO] = masqueZones(bufO, oRaster, oFlags);
         }
+        const useO = maxO >= 0;
         const tm1 = performance.now();
 
         // ---- 1c. Masque « souvenir » (grille par bandes, uniquement si un plan est posé ET affiché) : même parcours que le masque
@@ -809,6 +836,8 @@ export function createFogLayer(opts) {
         // Frontière de zone : flou plus large que celui des traces (élargit vers l'extérieur sous le liseré doré).
         const rM = Math.max(rBlur, Math.ceil(MASTERED_MARGIN_PX / ts));
         if (useM) blurRows(bufM, minM, maxM, rM, 1); // une seule passe : la frontière n'a pas besoin d'être aussi arrondie
+        // Communes offertes : même frontière que les villes maîtrisées.
+        if (useO) blurRows(bufO, minO, maxO, rM, 1);
         // Souvenir : même rayon de flou que les traces (bord adouci), appliqué à son propre masque.
         if (useS) blurRows(bufS, minS, maxS, rBlur, passes);
         // Halo : même rayon de flou que les traces.
@@ -907,6 +936,23 @@ export function createFogLayer(opts) {
             }
           } else useS = false;
         }
+        // ---- 3c. Communes offertes : tout ce qui voile (voile, halo, lavis) y est effacé, en douceur à la frontière.
+        if (useO) {
+          const lever = (/** @type {Uint32Array} */ t, /** @type {number} */ i, /** @type {number} */ f) => {
+            const a = (t[i] >>> 24) * f;
+            t[i] = a < 0.5 ? 0 : ((((a + 0.5) | 0) << 24) | (t[i] & 0xFFFFFF)) >>> 0;
+          };
+          for (let ty = 0; ty < nTy; ty++) { // le flou déborde des lignes du masque : toutes les lignes sont lues
+            for (let i = ty * nTx, e = i + nTx; i < e; i++) {
+              const v = bufO[i];
+              if (v <= SOFT_ZERO) continue;
+              const f = 1 - SOFT[v];
+              lever(px, i, f);
+              if (pxH) lever(pxH, i, f);
+              if (pxS) lever(pxS, i, f);
+            }
+          }
+        }
         const tc1 = performance.now();
         tctx.putImageData(img, 0, 0);
         ctx.clearRect(0, 0, W, H);
@@ -971,6 +1017,49 @@ export function createFogLayer(opts) {
           mRaster = any ? raster : null; mFlags = any && flags ? flags : null;
           dirty = true; draw(true);
         } catch (e) { warnOnce('zones maîtrisées', e); }
+      },
+      setOffertes(raster, flags) {
+        try {
+          let any = false;
+          if (raster && flags) for (let i = 0; i < flags.length; i++) if (flags[i]) { any = true; break; }
+          oRaster = any ? raster : null; oFlags = any && flags ? flags : null;
+          dirty = true; try { map.triggerRepaint(); } catch (e) { warnOnce('repaint', e); } draw(true);
+        } catch (e) { warnOnce('voile offert', e); }
+      },
+      fondu(appliquer, ms) {
+        /** @type {any} */ let voile = null;
+        /** @type {any} */ let anim = null;
+        /** @type {ReturnType<typeof setTimeout>|null} */ let secours = null;
+        let fini = false;
+        /** @type {()=>void} */ let resoudre = () => {};
+        const fin = /** @type {Promise<void>} */ (new Promise((res) => { resoudre = () => res(); }));
+        const terminer = () => {
+          if (fini) return;
+          fini = true;
+          try { if (secours) clearTimeout(secours); anim?.cancel(); voile?.remove(); map.off('movestart', terminer); } catch (e) { warnOnce('fin du fondu', e); }
+          resoudre();
+        };
+        try {
+          if (ms > 0 && visible) {
+            voile = document.createElement('canvas');
+            voile.className = 'fog-canvas';
+            voile.setAttribute('aria-hidden', 'true');
+            voile.width = canvas.width; voile.height = canvas.height;
+            voile.getContext('2d').drawImage(canvas, 0, 0);
+            container.insertBefore(voile, canvas.nextSibling); // juste au-dessus du voile, sous l'encre et les lieux
+          }
+        } catch (e) { warnOnce('image du fondu', e); voile?.remove(); voile = null; }
+        try { appliquer(); } catch (e) { console.error('fog-layer | changement du voile impossible pendant le fondu', e); }
+        try {
+          if (!voile || typeof voile.animate !== 'function') terminer();
+          else {
+            anim = voile.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+            anim.onfinish = terminer;
+            map.on('movestart', terminer); // l'image ne suit pas la carte
+            secours = setTimeout(terminer, ms + 500);
+          }
+        } catch (e) { warnOnce('fondu', e); terminer(); }
+        return { fin, terminer };
       },
       setMasteredOpacity(a) { setMaskedAlpha(a); dirty = true; draw(true); },
       setSouvenirPlane(p) {

@@ -10,6 +10,7 @@ import { setupHome } from './home.js';
 import { creerRouteur } from './routeur.js';
 import { ECRANS } from './ecrans/index.js';
 import { centreVisible } from './centre.js';
+import { setupRecompense } from './recompense.js';
 
 /** @param {string} id */
 const $ = (id) => document.getElementById(id);
@@ -129,6 +130,11 @@ export function setupShell(ctx) {
     // Accueil : facultatif, la barre reste utilisable sans lui. `app.n2Home` est rappelé par main.js quand la découverte change.
     const home = setupHome({ app: ctx.app, dock, before: bar, openChercher: () => entree('chercher') });
     if (home.ok) ctx.app.n2Home = home.data; else console.error('ui2/shell | accueil indisponible | %s', home.error);
+    // Fête des récompenses d'itinéraire : facultative, sans elle les communes déjà ouvertes restent dévoilées.
+    try {
+      const fete = setupRecompense({ app: ctx.app, n2, busyReason: ctx.busyReason });
+      if (fete.ok) ctx.app.n2Fete = fete.data; else console.error('ui2/shell | fête des récompenses indisponible | %s', fete.error);
+    } catch (e) { console.error('ui2/shell | fête des récompenses indisponible', e); }
     n2.demarrer(); // en dernier : un panneau déjà ouvert (sortie interrompue) passe tout de suite sur son écran neuf, s'il existe
     return { ok: true, error: null, data: null };
   } catch (e) {

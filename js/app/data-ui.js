@@ -14,6 +14,25 @@ import { fmtBytes, fmtInt } from './format.js';
 import { restoreSouvenirs } from './souvenir-service.js';
 import { outsideCoverage, coveredNames } from '../core/coverage.js';
 
+/**
+ * Restaure les récompenses d'une sauvegarde (union avec celles de l'appareil).
+ * @param {any} store @param {any} etat état lu dans la sauvegarde, ou null
+ * @returns {Promise<{ok:true,error:null,data:{added:number}}|{ok:false,error:string,data:null}>}
+ */
+async function restoreRecompenses(store, etat) {
+  try {
+    if (!etat || Object.keys(etat.ouvertes).length === 0) return { ok: true, error: null, data: { added: 0 } };
+    const avant = await store.getRecompenses();
+    if (!avant.ok) return { ok: false, error: avant.error, data: null };
+    const apres = await store.mergeRecompenses(etat);
+    if (!apres.ok) return { ok: false, error: apres.error, data: null };
+    return { ok: true, error: null, data: { added: Object.keys(apres.data.ouvertes).length - Object.keys(avant.data.ouvertes).length } };
+  } catch (e) {
+    console.error('data-ui | restauration des récompenses impossible', e);
+    return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+  }
+}
+
 /** Seuils de détection du véhicule modifiables : [clé, libellé, unité, pas]. */
 const VEH_FIELDS = /** @type {const} */ ([
   ['vehicleKmh', 'Vitesse « véhicule »', 'km/h', 1],
@@ -194,10 +213,16 @@ export function setupDataUi(ctx) {
       const rs = await restoreSouvenirs(st, dec.data.souvenirs);
       if (!rs.ok) { say('Réimport impossible : ' + rs.error, true); return; }
       const nSv = rs.data.added;
-      const bad = dec.data.invalid.length + fpErr + dec.data.invalidSouvenirs.length;
+      // Récompenses d'itinéraire : union avec celles déjà ouvertes. Un échec n'empêche jamais le réimport des sorties (il est dit).
+      const rc = await restoreRecompenses(st, dec.data.recompenses);
+      if (!rc.ok) console.error('data-ui | récompenses non restaurées | %s', rc.error);
+      const nRc = rc.ok ? rc.data.added : 0;
+      const bad = dec.data.invalid.length + fpErr + dec.data.invalidSouvenirs.length + dec.data.invalidRecompenses;
       const summary = `${added.length} nouvelle${added.length > 1 ? 's' : ''} sortie${added.length > 1 ? 's' : ''}, ${dups} déjà présente${dups > 1 ? 's' : ''} (ignorée${dups > 1 ? 's' : ''})`
         + (dec.data.souvenirs.length > 0 ? `, ${nSv} nouveau${nSv > 1 ? 'x' : ''} souvenir${nSv > 1 ? 's' : ''}` : '')
-        + (bad ? `, ${bad} illisible${bad > 1 ? 's' : ''}` : '') + '.';
+        + (nRc > 0 ? `, ${nRc} récompense${nRc > 1 ? 's' : ''}` : '')
+        + (bad ? `, ${bad} illisible${bad > 1 ? 's' : ''}` : '')
+        + (rc.ok ? '' : ', récompenses non restaurées (relancez le réimport)') + '.';
       if (bad) console.error('data-ui | éléments illisibles | sorties=%o souvenirs=%o', dec.data.invalid.slice(0, 20), dec.data.invalidSouvenirs.slice(0, 20));
       if (added.length === 0) {
         if (nSv > 0) {
@@ -206,6 +231,7 @@ export function setupDataUi(ctx) {
           try { if (ctx.afterPhotosChanged) await ctx.afterPhotosChanged(); } catch (e) { console.error('data-ui | remise en phase des photos', e); }
           say('Réimport terminé : ' + summary); return;
         }
+        if (nRc > 0) { await ctx.onChanged(); say('Réimport terminé : ' + summary); return; }
         say('Rien à ajouter : ' + summary, bad > 0 && dups === 0); return;
       }
       say('');

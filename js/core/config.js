@@ -82,6 +82,8 @@
  *              complet), sampleM (m : un repère tous les sampleM le long d'une portion), toleranceM (m : écart GPS admis),
  *              portionDoneRatio (part des repères couverts qui valide une portion), routeDoneRatio (part des km validés qui termine
  *              l'itinéraire). HORS configGridKey et clé de cache de progression.
+ *  recompenses : bonus d'XP des récompenses d'itinéraire (docs/PLAN_RECOMPENSE_ITINERAIRE.md) : xpPortion (par portion de traversée
+ *              ouverte), xpParc (par parc ouvert). Ajouté au total affiché, hors rejeu : ni configGridKey ni clé de cache de progression.
  *  explorerView : « vue d'explorateur » (§C.2 B2), AFFICHAGE SEUL : `tiers` (liste {level, pct} : à partir du niveau `level`, le
  *              rayon affiché est agrandi de `pct` %), haloAlpha (0..1 : opacité du brouillard léger de la bande en plus, entre
  *              l'exploré 0 et l'aperçu). Plafond global D11 : streak.maxBonusPct + plus grand `pct` <= BONUS_CAP_PCT (25), vérifié ici.
@@ -119,6 +121,7 @@ import { makeBandGrid } from './grid-bands.js';
  * @property {{maxKmh:number,liftMinKmh:number,liftMaxKmh:number,liftMinS:number,liftStraightM:number,liftMaxCv:number,smoothWindowS:number}} ski
  * @property {DomainsConfig} domains
  * @property {{enabled:boolean, sampleM:number, toleranceM:number, portionDoneRatio:number, routeDoneRatio:number}} routes
+ * @property {{xpPortion:number, xpParc:number}} recompenses
  * @property {{enabled:boolean}} badges
  */
 
@@ -378,6 +381,10 @@ const SCHEMA = {
     medalLiftM: [0, 1000, 150, false],       // médaille créditée par une remontée prise dont la gare haute est à <= medalLiftM
     habitualPct: [1, 99, 50, false],         // état « habitué » à partir de ce pourcentage
     liaisonMaxM: [0, 5000, 300, false],      // CONSTRUCTION seulement (tools/build-domains.mjs) : sans nom et plus court = liaison, hors %
+  },
+  recompenses: {
+    xpPortion: [0, 100000, 100, true],       // récompense d'itinéraire : bonus fixe par portion de traversée ouverte
+    xpParc: [0, 100000, 300, true],          // bonus fixe par parc ouvert (tous ses exploits réussis)
   },
   routes: {
     sampleM: [10, 200, 50, false],           // itinéraires : un repère tous les sampleM mètres le long d'une portion

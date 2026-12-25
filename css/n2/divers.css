@@ -55,3 +55,26 @@ html[data-ui="nouvelle"][data-skin="surimpression"] progress::-moz-progress-bar 
 html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate { background: repeating-linear-gradient(135deg, var(--n2-trait) 0 8px, #FFF 8px 16px); }
 html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate::-webkit-progress-bar { background: transparent; }
 html[data-ui="nouvelle"][data-skin="surimpression"] progress:indeterminate::-moz-progress-bar { background: transparent; }
+
+/* ---- Fête d'une récompense d'itinéraire (ui2/recompense.js) : fenêtre, puis animation. Animations en JavaScript. ---- */
+html[data-ui="nouvelle"] #n2-fete { position: fixed; z-index: 80; inset: 0; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom)); background: rgba(28, 22, 32, .55); }
+html[data-ui="nouvelle"] #n2-fete-boite { box-sizing: border-box; width: 100%; max-width: 340px; max-height: 100%; overflow-y: auto; padding: 16px; background: var(--n2-fond); color: var(--n2-texte); border-top: 3px double var(--n2-trait); text-align: center; font: 500 15px/1.3 var(--n2-corps); }
+html[data-ui="nouvelle"] #n2-fete-boite :is(p, h2) { margin: 0 0 8px; }
+html[data-ui="nouvelle"] #n2-fete-kicker { font-size: 13px; color: var(--ink-soft); text-transform: uppercase; }
+html[data-ui="nouvelle"] #n2-fete-titre { font: 700 22px/1.15 var(--n2-titre); overflow-wrap: anywhere; }
+html[data-ui="nouvelle"] #n2-fete-gain { font-weight: 600; }
+html[data-ui="nouvelle"] #n2-fete-message { color: var(--bad); font-size: 13px; }
+html[data-ui="nouvelle"] #n2-fete-message:empty { display: none; }
+html[data-ui="nouvelle"] #n2-fete-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 20px; }
+html[data-ui="nouvelle"][data-skin] #n2-fete-actions button { min-height: 44px; padding: 0 18px; border: 0; background: transparent; color: var(--n2-texte); font: 600 15px/1.2 var(--n2-corps); text-transform: none; cursor: pointer; }
+html[data-ui="nouvelle"][data-skin] #n2-fete-actions #n2-fete-go { background-color: var(--n2-trait); color: #FFF; }
+html[data-ui="nouvelle"][data-skin] #n2-fete-actions #n2-fete-go:disabled { opacity: .5; }
+html[data-ui="nouvelle"][data-skin] #n2-fete-actions #n2-fete-plus { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+html[data-ui="nouvelle"] #n2-fete button:focus-visible { outline: 2px solid var(--n2-trait); outline-offset: 2px; }
+/* Pendant l'animation : un toucher n'importe où passe à la fin, et l'accueil laisse voir la carte. */
+html[data-ui="nouvelle"][data-skin] #n2-fete-passer { position: fixed; z-index: 80; inset: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; margin: 0; padding: 0 0 calc(var(--dock-h) + 12px); border: 0; background: transparent; color: var(--n2-texte); font: 600 13px/1.3 var(--n2-corps); text-transform: none; text-shadow: 0 0 4px #FFF, 0 0 4px #FFF; cursor: pointer; }
+/* Couvre tout l'écran et prend le focus : pas de cadre autour de la carte, le texte se souligne au clavier. */
+html[data-ui="nouvelle"][data-skin] #n2-fete-passer:focus { outline: none; }
+html[data-ui="nouvelle"][data-skin] #n2-fete-passer:focus-visible { text-decoration: underline; }
+html[data-ui="nouvelle"].n2-fete :is(#n2-home, #zone-chip) { visibility: hidden; }
+html[data-ui="nouvelle"][data-skin].n2-fete #dock { background: transparent; border-color: transparent; box-shadow: none; }

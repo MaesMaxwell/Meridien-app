@@ -226,6 +226,10 @@
   "badges": {
     "enabled": false
   },
+  "recompenses": {
+    "xpPortion": 100,
+    "xpParc": 300
+  },
   "routes": {
     "enabled": true,
     "sampleM": 50,

@@ -186,7 +186,8 @@ export function setupCompassUi(ctx) {
         const model = ctx.getModel();
         if (!model) return { ok: false, pending: true, error: 'Les données de zones se chargent encore : réessaie dans un instant.', data: null };
         const t0 = performance.now();
-        const explored = extra ? [model.planes.explored, extra] : [model.planes.explored];
+        // Les communes offertes par une récompense ne sont pas suggérées.
+        const explored = [model.planes.explored, extra, model.planOffert].filter(Boolean);
         const r = unexploredPatches(model.grid, model.accessible, explored, pos, radiusM, { minCells: C.minCells, maxPatches: C.maxPatches });
         const ms = performance.now() - t0;
         cost.n++; cost.totalMs += ms; if (ms > cost.maxMs) cost.maxMs = ms;

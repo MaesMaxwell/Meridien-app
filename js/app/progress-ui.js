@@ -351,6 +351,8 @@ export function setupProgressUi(ctx) {
     host.appendChild(el('div', 'kicker', `D'où vient ton XP (total ${fmtInt(r.totalXp)})`));
     const dl = el('dl', 'counts');
     for (const k of /** @type {const} */ (['cells', 'effort', 'poi', 'zone', 'mastery'])) { dl.append(el('dt', '', XP_SOURCE_LABELS[k]), el('dd', '', fmtInt(r.bySource[k]))); }
+    // Bonus des récompenses d'itinéraire : ajouté au total à part des sorties, donc dit à part.
+    if (r.recompenses) dl.append(el('dt', '', 'Récompenses d\'itinéraire'), el('dd', '', fmtInt(r.recompenses.xp)));
     host.appendChild(dl);
     // Rappel chiffré des villes maîtrisées (même information que la pastille or, sous forme de phrase).
     host.appendChild(el('p', 'note', ms ? `Villes maîtrisées : ${ms.mastered} / ${ms.masterable}` : `Villes maîtrisées : ${r.masteredZones.length}`));
@@ -661,8 +663,10 @@ export function setupProgressUi(ctx) {
       const minReveal = cfg.xp.revealMinSorties ?? 20;
       if (added > 0 && (added >= minReveal || prevN === 0)) { showReveal(); return; }
       const dx = cur.totalXp - (prev ? prev.totalXp : 0);
+      // Récompense d'itinéraire ouverte : le bonus s'annonce comme un gain, même sans nouvelle sortie.
+      const bonus = (cur.recompenses?.xp ?? 0) - (prev?.recompenses?.xp ?? 0);
       const pl = prev ? prev.level.level : 1, cl = cur.level.level;
-      if (added > 0 && dx > 0) {
+      if (dx > 0 && (added > 0 || (prev && bonus > 0))) {
         showToast(`+${fmtInt(dx)} XP`, { kind: 'xp' });
         if (cl > pl) showToast(`Niveau ${cl} !`, { kind: 'level', ms: 6000 });
       } else if (prev && Math.abs(dx) > 0.0005) {

@@ -53,7 +53,8 @@ const OUTSIDE = 0xffff;
  *   (zone fantôme, R4a : `{i, absent:true, accessible:0}` sans nom/dept/bbox = numéro d'un morceau non installé ; computeStats
  *   la garde dans `stats` à l'indice i avec 0/0/0 pour que stats[zone] reste valide partout, mais aggregateByDept, rankNear,
  *   sortStats et areas.aggregate l'ignorent)
- * @typedef {{zone:number, explored:number, accessible:number, pct:number}} ZoneStat
+ * @typedef {{zone:number, explored:number, accessible:number, pct:number, offert?:boolean, parcouru?:number}} ZoneStat
+ *   offert / parcouru : commune offerte par une récompense d'itinéraire (app/zones-data.js).
  */
 
 /** @param {string} error */

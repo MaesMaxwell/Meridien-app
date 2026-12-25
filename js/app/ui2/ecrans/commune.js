@@ -38,7 +38,8 @@ export function destinationDe(app, z) {
   try {
     for (const pos of [app.n2Home?.position?.(), centre]) {
       if (!pos) continue;
-      const r = findBlanks({ grid: model.grid, accessible: model.accessible, explored: model.planes.explored, pos,
+      // Une commune offerte par une récompense n'a plus de blanc à viser : la destination est alors son centre.
+      const r = findBlanks({ grid: model.grid, accessible: model.accessible, explored: model.planOffert ? [model.planes.explored, model.planOffert] : model.planes.explored, pos,
         zoneAt: (lat, lon) => (model.zoneAt(lat, lon) === z ? z : -1), zoneName: () => nom, minCells: app.cfg.compass.minCells });
       if (!r.ok) console.error('ui2/commune | blancs illisibles | %s', r.error);
       else if (r.data.blanks[0]) return { lat: r.data.blanks[0].lat, lon: r.data.blanks[0].lon, nom };
@@ -123,6 +124,7 @@ export default function ecran(ctx) {
     i.style.width = Math.max(f.valeur > 0 ? 1 : 0, Math.min(100, f.valeur * 100)).toFixed(1) + '%';
     barre.append(i);
     h.append(grand, barre);
+    if (f.offert) h.append(creer('p', { classe: 'n2-fort', texte: f.offert }));
     const l = f.lieux;
     if (l && 'aucun' in l) h.append(creer('p', { classe: 'n2-sous', texte: l.aucun }));
     else if (l) {

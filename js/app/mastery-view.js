@@ -86,7 +86,7 @@ export function setupMasteryView(ctx) {
       const p = model.getPoi();
       if (!p.ok) return null;
       if (lastKey === p.data) return lastStates;
-      const r = masteryState(p.data.counts, model.zones, ctx.cfg);
+      const r = masteryState(p.data.counts, model.zones, ctx.cfg, model.offertes);
       if (!r.ok) { console.error('mastery-view | %s', r.error); return null; }
       lastKey = p.data; lastStates = r.data;
       return lastStates;
@@ -116,11 +116,13 @@ export function setupMasteryView(ctx) {
       const model = ctx.getModel(), st = states();
       if (!model || !st) return fresh;
       const now = new Set(st.filter((s) => s.state === 'mastered').map((s) => s.zone));
-      for (const z of now) {
-        if (prev.has(z)) continue;
-        setState(z, { mastered: true });
-        if (initialized && !announced.has(z)) fresh.push(z);
-        announced.add(z);
+      for (const z of now) if (!prev.has(z)) setState(z, { mastered: true });
+      // Seule une maîtrise gagnée par les lieux se célèbre ici (avec son XP) : une commune offerte est fêtée par sa récompense, et
+      // le redevient si tous ses lieux sont ensuite trouvés.
+      for (const s of st) {
+        if (s.state !== 'mastered' || (s.offert && !s.gagnee)) continue;
+        if (initialized && !announced.has(s.zone)) fresh.push(s.zone);
+        announced.add(s.zone);
       }
       for (const z of prev) if (!now.has(z)) setState(z, { mastered: false });
       const changed = now.size !== prev.size || fresh.length > 0 || [...prev].some((z) => !now.has(z));

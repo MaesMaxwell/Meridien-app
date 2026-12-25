@@ -66,6 +66,7 @@ import { setupRoutesView } from './routes-view.js';
  * @property {number} [zoomCommuneMin]       seuil de zoom (config areas.zoomCommuneMin) à partir duquel contours et couleur deviennent communaux (défaut 10,5)
  * @property {()=>any} [getMastery]          vue « maîtrise » (mastery-view.js) : états, compteurs, liseré doré (null si absente)
  * @property {(zone:number)=>({date:string|null, sortieId:string, km:number|null}|null)} [getMasteryInfo]  date de maîtrise d'après le dernier rejeu
+ * @property {(code:string)=>string[]} [getOffrePar]  noms des itinéraires qui offrent la commune
  * @property {()=>any} [getSouvenirs]        état des souvenirs (souvenir-state.js) : % souvenir par zone / nœud, mode libre (null si absent)
  * @property {()=>any} [getDomains]          contrôleur des domaines skiables (domains-state.js) : état, hasSki, getData ; null si absent (pas de bascule)
  * @property {(f:{domainId:string|null, sectorId:string|null, off?:boolean})=>void} [onDomainsFocus]  domaine / secteur ouvert en fiche (carte, D8) ; `off` : bascule fermée
@@ -129,6 +130,7 @@ import { setupRoutesView } from './routes-view.js';
  * @property {number} valeur
  * @property {boolean} avecSouvenirs
  * @property {string[]} lignes
+ * @property {string|null} offert    « Maîtrisée · dont x % offerts » : commune offerte par une récompense, sinon null
  * @property {null|{aucun:string}|{compte:string, trouves:number, total:number, maitrise:{texte:string, gagnee:boolean}|null, liste:{nom:string, description:string, voir:()=>void}[], autres:string|null, reste:string|null}} lieux
  * @property {()=>void} recadrer
  * @property {()=>void} fermer
@@ -587,7 +589,9 @@ export function setupZonesView(ctx) {
       $('zs-dept').textContent = `${DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (z.dept)] ?? 'Département'} · ${z.dept}`;
       $('zs-pct').textContent = fmtPct(s.pct);
       // Souvenirs : « Exploré 34 % · Souvenirs +12 % » (mode libre éteint) ; mode libre : le % comprend les souvenirs, suffixe + bandeau.
-      $('zs-pct-label').textContent = sb.withS ? 'Explorée avec souvenirs' : 'Explorée';
+      const sx = /** @type {any} */ (s);
+      $('zs-pct-label').textContent = (sb.withS ? 'Explorée avec souvenirs' : 'Explorée')
+        + (sx.offert && s.accessible > 0 ? `, dont ${fmtPct(1 - sx.parcouru / s.accessible)} offerts` : '');
       const svt = svZone(selected);
       $('zs-souv-row').hidden = !svt;
       $('zs-souv').textContent = svt;
@@ -630,21 +634,35 @@ export function setupZonesView(ctx) {
     const zi = selected, z = model.zones[zi], s = sb.data.stats[zi];
     const dept = DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (z.dept)] ?? 'Département';
     // Mode libre : le numérateur comprend les souvenirs ; on le dit pour ne pas faire croire que ces cellules ont été parcourues.
-    const lignes = [
+    // Commune offerte par une récompense : comptée à 100 %, on dit à part ce qui a été réellement parcouru et ce qui est offert.
+    const sx = /** @type {any} */ (s);
+    const ms = ctx.getMastery && ctx.getMastery() ? (ctx.getMastery().states() || [])[zi] : null;
+    const offert = ms?.offert || sx.offert ? texteOffert(sx, z.code) : null;
+    const lignes = sx.offert ? [`${fmtInt(sx.parcouru)} cellules explorées sur ${fmtInt(s.accessible)} accessibles`] : [
       `${fmtInt(s.explored)} cellules ${sb.withS ? 'explorées ou en souvenir' : 'explorées'} sur ${fmtInt(s.accessible)} accessibles`,
       `Reste environ ${fmtKm2(s.accessible - s.explored, ctx.cellM)} à parcourir (cellules de ${ctx.cellM} m)`,
     ];
+    if (offert) lignes.push(offert);
     const svc = svZone(zi);
     if (svc) lignes.push(`Souvenirs : ${svc} de la commune vue en photo ou déclarée (ne compte pas dans l'exploré)`);
     if (sb.withS) lignes.push('Réglage personnel — sans effet en V2 : ce pourcentage compte aussi mes souvenirs.');
     return {
       zone: zi, nom: z.name, departement: { code: z.dept, nom: dept }, code: z.code || '',
       sousTitre: `${dept} (${z.dept})${z.code ? ' · code INSEE ' + z.code : ''}`,
-      pct: fmtPct(s.pct), valeur: s.pct, avecSouvenirs: sb.withS, lignes,
+      pct: fmtPct(s.pct), valeur: s.pct, avecSouvenirs: sb.withS, lignes, offert,
       lieux: decrireLieux(model, zi),
       recadrer: () => fitZone(model, selected),
       fermer: clearSelection,
     };
+  }
+
+  /**
+   * « Maîtrisée · dont 98 % offerts (nom de l'itinéraire) ». @param {any} s statistique de la commune @param {string|undefined} code
+   */
+  function texteOffert(s, code) {
+    const part = s.offert && s.accessible > 0 ? ` · dont ${fmtPct(1 - s.parcouru / s.accessible)} offerts` : '';
+    const par = code ? ctx.getOffrePar?.(code) ?? [] : [];
+    return `Maîtrisée${part}${par.length ? ` par ${par.join(', ')}` : ''}`;
   }
 
   /** La fiche pour le présentateur ; ne lève jamais. @returns {Fiche|null} */
@@ -661,13 +679,18 @@ export function setupZonesView(ctx) {
     const ps = model.getPoi();
     if (!ps.ok) return null;
     const c = ps.data.counts[z];
-    if (c && c.total === 0) return { aucun: 'Aucun lieu répertorié dans cette commune : elle ne peut pas être maîtrisée.' };
+    const offerte = model.offertes.has(z);
+    if (c && c.total === 0) return { aucun: offerte ? 'Aucun lieu répertorié dans cette commune.' : 'Aucun lieu répertorié dans cette commune : elle ne peut pas être maîtrisée.' };
     if (!c) return null;
     // Maîtrise : date et sortie d'après le dernier rejeu d'XP ; « encore n lieux » sinon (noms toujours cachés).
     const ms = mstate.get(z) ?? (ctx.getMastery && ctx.getMastery() ? (ctx.getMastery().states() || [])[z] : null);
     /** @type {{texte:string, gagnee:boolean}|null} */
     let maitrise = null;
-    if (ms && ms.state === 'mastered') {
+    if (ms && ms.state === 'mastered' && ms.offert && !ms.gagnee) {
+      // Offerte sans avoir trouvé ses lieux : pas de « maîtrisée le … », les lieux restent à trouver.
+      const n = ms.total - ms.found;
+      maitrise = { gagnee: true, texte: `Maîtrisée, offerte par un itinéraire${n > 0 ? ` : ${n} lieu${n > 1 ? 'x' : ''} à trouver` : ''}` };
+    } else if (ms && ms.state === 'mastered') {
       const info = ctx.getMasteryInfo ? ctx.getMasteryInfo(z) : null;
       maitrise = { gagnee: true, texte: info ? `Maîtrisée le ${fmtDay(info.date)}${info.km !== null ? ' (sortie de ' + fmtKm(info.km * 1000) + ')' : ''}` : 'Maîtrisée (date en cours de calcul)' };
     } else if (ms && ms.state === 'open') {

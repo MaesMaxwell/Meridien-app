@@ -41,7 +41,30 @@ export default function ecran(ctx) {
   /** @type {HTMLElement|null} */ let hote = null;
   /** @type {(()=>void)|null} */ let arret = null;
   let id = '', source = false, cadre = false;
+  /** @type {(()=>void)|null} */ let suivi = null;
   const copie = copieLocale(app, () => dessiner());
+
+  /**
+   * Récompense de l'itinéraire : « Dévoiler » tant qu'elle attend (pendant une sortie, elle attend l'arrêt), la région à installer, les exploits restants, « Revoir » ensuite.
+   * @param {HTMLElement} h
+   */
+  function recompense(h) {
+    const fete = app.n2Fete;
+    if (!fete) return;
+    const e = fete.etatDe(id);
+    for (const g of e.groupes) {
+      if (g.pretes.length && e.sortie) {
+        h.append(creer('p', { classe: 'n2-fort', texte: 'Réussi : ta récompense attend l\'arrêt de la sortie.' }));
+      } else if (g.pretes.length) {
+        const b = bouton('n2-btn', g.communes.length ? 'Dévoiler la récompense' : `Recevoir +${g.xp} XP`, () => fete.proposer(g.id));
+        h.append(creer('p', { classe: 'n2-fort', texte: 'Réussi : ta récompense t\'attend.' }), b);
+      } else if (g.attente.length) {
+        h.append(creer('p', { classe: 'n2-sous', texte: 'Réussi : installe la région pour lever le voile.' }), bouton('n2-lien', 'Voir les régions', () => presser(n2, 'btn-regions')));
+      }
+    }
+    if (e.restants > 0) h.append(creer('p', { classe: 'n2-sous', texte: `Encore ${e.restants} tracé${e.restants > 1 ? 's' : ''} à réussir pour ouvrir la zone.` }));
+    if (e.revoir.length && !e.sortie) h.append(bouton('n2-lien', 'Revoir le voile se lever', () => { void fete.revoir(id); }));
+  }
 
   /** Portions dans l'ordre, chacune avec son point kilométrique. @param {HTMLElement} h @param {any} route @param {any} res */
   function portions(h, route, res) {
@@ -78,6 +101,7 @@ export default function ecran(ctx) {
     resume.append(creer('b', { classe: 'n2-pct', texte: `${pct(ratio)} %` }), creer('span', { texte: ` · ${routeKm(res ? res.doneM : 0)} validés sur ${routeKm(route.lenM)} · ${famille(route.families)}` }));
     h.append(resume, barre(ratio), creer('p', { classe: 'n2-sous', texte: `${route.ref} · ${res ? res.portionsDone : 0} / ${n} portion${n > 1 ? 's' : ''}` }));
     if (res?.done) h.append(creer('p', { classe: 'n2-fort', texte: res.doneAt === null ? 'Terminé' : `Terminé le ${jour(res.doneAt)}` }));
+    recompense(h);
     const manque = missingRegionName(app.catalog, app.territories, route.ext);
     if (manque) {
       h.append(creer('p', { classe: 'n2-sous', texte: `Pas de fond de carte ici : installe la région ${manque}.` }), bouton('n2-lien', 'Voir les régions', () => presser(n2, 'btn-regions')));
@@ -114,10 +138,12 @@ export default function ecran(ctx) {
       agir('tracé de l\'itinéraire', () => app.routesLayer?.show({ routeId: id }));
       dessiner();
       arret = surveiller(app, dessiner);
+      suivi = app.recompenses?.abonner(() => agir('récompense de l\'itinéraire', dessiner)) ?? null;
     },
     actualiser() { dessiner(); },
     demonter() {
       arret?.(); arret = null;
+      suivi?.(); suivi = null;
       modeTraces(app, false);
       hote = null;
       agir('retrait des tracés', () => app.routesLayer?.hide());

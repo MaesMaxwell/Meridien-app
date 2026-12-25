@@ -25,6 +25,9 @@
  *   `routesData` {sha256, text} (copie locale du fichier des itinéraires, téléchargée sur demande ; jamais exportée) et `routes` {cle, parSortie}
  *   (cache DÉRIVÉ : repères d'itinéraires couverts par chaque sortie, perdable, jamais exporté ; SCHEMA_VERSION inchangée).
  *
+ *   `recompenses` {format, ouvertes} (récompenses d'itinéraire OUVERTES, core/recompenses.js : donnée de l'utilisateur, exportée ;
+ *   SCHEMA_VERSION inchangée).
+ *
  * Toutes les méthodes sont asynchrones et NE LÈVENT JAMAIS : {ok, error, data}. Une écriture est TOUJOURS une seule
  * transaction (tout ou rien) : un lot d'import n'est jamais à moitié enregistré.
  * Si la `gridKey` enregistrée diffère de celle de la config, la base n'est pas modifiée : `info().needsRecompute` est vrai
@@ -33,6 +36,7 @@
 import { planeFromChunks } from '../core/world.js';
 import { addToIndex, createIndex } from '../core/dedup.js';
 import { validateSouvenir, loadExclusions, provenanceOf } from '../core/souvenirs.js';
+import { lireEtat, fusionnerEtats } from '../core/recompenses.js';
 
 export const DB_NAME = 'meridien';
 export const SCHEMA_VERSION = 2;
@@ -394,6 +398,61 @@ export class Store {
     return run(this.db, ['meta'], 'readwrite', (tx) => { tx.objectStore('meta').put({ name: 'photoPlanes', value: { on: v.on, sig: v.sig } }); });
   }
 
+  /**
+   * Récompenses d'itinéraire ouvertes (clé `recompenses` de `meta`). Une entrée abîmée est ignorée (journalisée), les autres restent.
+   * @returns {Promise<Result>} data : état {format, ouvertes} (vide si rien n'est enregistré)
+   */
+  async getRecompenses() {
+    const g = this._guard(); if (g) return g;
+    const r = await run(this.db, ['meta'], 'readonly', (tx, set) => {
+      const rq = tx.objectStore('meta').get('recompenses');
+      rq.onsuccess = () => set(rq.result ? rq.result.value : null);
+    });
+    if (!r.ok) return r;
+    const e = lireEtat(r.data);
+    return e.ok ? { ok: true, error: null, data: e.data.etat } : bad(e.error);
+  }
+
+  /**
+   * Valeur `recompenses` telle qu'enregistrée (null si absente), sans la relire : pour ne jamais perdre ce qu'on ne sait pas lire.
+   * @returns {Promise<Result>}
+   */
+  async _recompensesBrutes() {
+    return run(this.db, ['meta'], 'readonly', (tx, set) => {
+      const rq = tx.objectStore('meta').get('recompenses');
+      rq.onsuccess = () => set(rq.result ? rq.result.value : null);
+    });
+  }
+
+  /**
+   * Ajoute des ouvertures (ouverture d'une récompense, réimport) : union avec l'existant, lecture et écriture dans la MÊME
+   * transaction. Rien n'est jamais retiré : une valeur en base illisible (format inconnu) n'est pas écrasée, l'ajout est refusé ;
+   * les entrées illisibles sont gardées telles quelles à côté des nouvelles.
+   * @param {unknown} etat @returns {Promise<Result>} data : état enregistré
+   */
+  async mergeRecompenses(etat) {
+    const g = this._guard(); if (g) return g;
+    const ajout = lireEtat(etat);
+    if (!ajout.ok) return bad(ajout.error);
+    let erreur = '';
+    const r = await run(this.db, ['meta'], 'readwrite', (tx, set) => {
+      const m = tx.objectStore('meta');
+      const rq = m.get('recompenses');
+      rq.onsuccess = () => {
+        const brut = rq.result ? rq.result.value : null;
+        const cur = lireEtat(brut);
+        if (!cur.ok) { erreur = 'récompenses enregistrées illisibles, laissées telles quelles'; return; }
+        const f = fusionnerEtats(cur.data.etat, ajout.data.etat);
+        if (!f.ok) { erreur = f.error; return; }
+        // Entrées illisibles (ignorées à la lecture) : réécrites telles quelles, sauf si la même clé vient d'être ajoutée.
+        m.put({ name: 'recompenses', value: cur.data.ignorees > 0 ? { ...f.data, ouvertes: { .../** @type {any} */ (brut).ouvertes, ...f.data.ouvertes } } : f.data });
+        set(f.data);
+      };
+    });
+    if (erreur) return bad(erreur);
+    return r;
+  }
+
   /** @param {Record<string, any>} settings @returns {Promise<Result>} */
   async setSettings(settings) {
     const g = this._guard(); if (g) return g;
@@ -692,6 +751,9 @@ export class Store {
    * Export complet en objet JSON-compatible (traces en base64), VERSION 2 : v1 + `souvenirs` (points validés, triés par id) ;
    * `provenance` des sorties conservée telle quelle (absente = mesurée). Les zones d'exclusion ne sont PAS exportées.
    * Si les souvenirs ne peuvent pas être lus, l'export échoue : jamais une sauvegarde qui perdrait les souvenirs en silence.
+   * `recompenses` (récompenses d'itinéraire ouvertes) : champ FACULTATIF de la version 2, présent seulement s'il y en a. Elles ne
+   * font JAMAIS échouer l'export des sorties : une valeur illisible est copiée telle quelle (le réimport la comptera comme
+   * illisible), une lecture impossible est journalisée et le champ omis. Une ancienne appli ignore ce champ.
    * @returns {Promise<Result>}
    */
   async exportAll() {
@@ -701,6 +763,8 @@ export class Store {
     const st = await this.getSettings();
     const sv = await this.listSouvenirs();
     if (!sv.ok) return bad('export impossible : lecture des souvenirs en échec (' + sv.error + ')');
+    const rc = await this._recompensesBrutes();
+    if (!rc.ok) console.error('store-idb | récompenses absentes de la sauvegarde : lecture impossible | %s', rc.error);
     try {
       const sorties = l.data.map((/** @type {any} */ s) => ({
         ...s,
@@ -711,7 +775,10 @@ export class Store {
           cls: toBase64(s.track.cls),
         },
       }));
-      return { ok: true, error: null, data: { format: 'meridien-export', version: 2, exportedAt: new Date().toISOString(), gridKey: this.gridKey, settings: st.ok ? st.data : {}, sorties, souvenirs: sv.data.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) } };
+      // Valeur entièrement lisible : sa forme normalisée ; sinon la valeur brute, pour ne rien perdre.
+      const lu = rc.ok && rc.data !== null ? lireEtat(rc.data) : null;
+      const recompenses = lu === null ? null : lu.ok && lu.data.ignorees === 0 ? (Object.keys(lu.data.etat.ouvertes).length > 0 ? lu.data.etat : null) : rc.data;
+      return { ok: true, error: null, data: { format: 'meridien-export', version: 2, exportedAt: new Date().toISOString(), gridKey: this.gridKey, settings: st.ok ? st.data : {}, sorties, souvenirs: sv.data.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), ...(recompenses !== null ? { recompenses } : {}) } };
     } catch (e) {
       console.error('store-idb | export en échec', e);
       return bad('export impossible : ' + msg(e));

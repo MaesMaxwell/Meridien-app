@@ -9,6 +9,8 @@
  *                 EXCLUE du dénominateur « Y » des compteurs ;
  *  - 'open'     : maîtrisable, il reste au moins un lieu à découvrir ;
  *  - 'mastered' : maîtrisable et tous les lieux sont découverts.
+ * Commune OFFERTE par une récompense d'itinéraire : état 'mastered' marqué `offert` (même sans aucun lieu), `gagnee` disant si elle
+ * l'est AUSSI par ses lieux. Ses comptes de lieux ne changent pas : ils restent à trouver. L'XP de maîtrise ne vient que du rejeu.
  * Distinct du pourcentage d'exploration (computeStats) : une zone peut être maîtrisée à 30 % explorée.
  *
  * Toutes les fonctions renvoient {ok, error, data} et ne lèvent jamais.
@@ -16,7 +18,7 @@
 
 /**
  * @typedef {{zone:number, total:number, found:number}} PoiCount   (sortie de poi.js countByZone)
- * @typedef {{zone:number, total:number, found:number, state:'none'|'open'|'mastered', absent?:true}} MasteryEntry
+ * @typedef {{zone:number, total:number, found:number, state:'none'|'open'|'mastered', absent?:true, offert?:true, gagnee?:boolean}} MasteryEntry
  *   (absent:true = zone fantôme R4a, numéro d'un morceau non installé : état 'none', ignorée par les listes et compteurs par département)
  */
 
@@ -43,9 +45,10 @@ export function isMastered(total, found, minPoi) {
  * @param {PoiCount[]} counts une entrée par zone (countByZone), indexée par indice de zone
  * @param {import('./zones.js').Zone[]} zones tableau indexé par indice de zone (sert à valider la correspondance)
  * @param {{zones:{masteryMinPoi:number}}} cfg
+ * @param {Set<number>|null} [offertes] indices des communes offertes (absent : aucune, résultat habituel)
  * @returns {{ok:true,error:null,data:MasteryEntry[]}|{ok:false,error:string,data:null}}
  */
-export function masteryState(counts, zones, cfg) {
+export function masteryState(counts, zones, cfg, offertes = null) {
   try {
     if (!Array.isArray(counts) || !Array.isArray(zones)) return fail('masteryState: counts et zones doivent être des tableaux');
     if (counts.length !== zones.length) return fail(`masteryState: ${counts.length} comptes pour ${zones.length} zones`);
@@ -63,7 +66,8 @@ export function masteryState(counts, zones, cfg) {
       const phantom = /** @type {any} */ (zones[i])?.absent === true;
       // Un fantôme n'est JAMAIS maîtrisé ni ouvert, même si ses compteurs étaient non nuls (donnée incohérente) : état neutre forcé.
       const state = phantom || c.total < minPoi ? 'none' : isMastered(c.total, c.found, minPoi) ? 'mastered' : 'open';
-      out.push(phantom ? { zone: i, total: c.total, found: c.found, state, absent: true } : { zone: i, total: c.total, found: c.found, state });
+      if (!phantom && offertes && offertes.has(i)) out.push({ zone: i, total: c.total, found: c.found, state: 'mastered', offert: true, gagnee: state === 'mastered' });
+      else out.push(phantom ? { zone: i, total: c.total, found: c.found, state, absent: true } : { zone: i, total: c.total, found: c.found, state });
     }
     return { ok: true, error: null, data: out };
   } catch (e) {
