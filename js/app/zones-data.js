@@ -17,10 +17,11 @@ import { discoveredPois, countByZone, hintPois } from '../core/poi.js';
 import { fromRowMajor } from '../core/bitplane.js';
 import { decodeBlocks } from '../core/sparse-plane.js';
 import { planeFromChunks, cellAt, newPlane, isSparse } from '../core/world.js';
-import { set as sparseSet } from '../core/sparse-plane.js';
+import { set as sparseSet, get as sparseGet, forEachSet } from '../core/sparse-plane.js';
 import { set as denseSet } from '../core/bitplane.js';
 import { isBandGrid } from '../core/grid-bands.js';
 import { gunzip } from '../core/parse/container.js';
+import { plagesDeContour } from '../core/contour.js';
 import { loadAreas, aggregate } from '../core/areas.js';
 
 /**
@@ -472,7 +473,11 @@ export class ZonesModel {
     this.zones = p.zones;
     this.raster = p.raster;
     this.accessible = p.accessible;
-    this.pois = p.pois;
+    /** Tous les lieux publiés, lieux nuls retirés compris (`retire`). Sert au rejeu. @type {Poi[]} */
+    this.poisTous = p.pois;
+    /** Lieux du jeu : sans les lieux nuls, sauf ceux déjà acquis (setRetiresAcquis). Sans lieu nul : la même liste. @type {Poi[]} */
+    this.pois = p.pois.some((/** @type {any} */ x) => x.retire) ? p.pois.filter((/** @type {any} */ x) => !x.retire) : p.pois;
+    /** @type {string} */ this._acquisCle = '';
     /** Paquets régionaux chargés (ids) et échecs de chargement (non fatals). */
     this.packs = p.packs ?? { ids: [], errors: [], depts: [] };
     /** Départements de chaque morceau chargé (manifeste) : la carte attache les communes à la source de SON morceau (R4c). */
@@ -481,8 +486,15 @@ export class ZonesModel {
     this.tree = p.tree ?? null;
     /** Communes (indices) offertes par les récompenses d'itinéraire (`setOffertes`). Le plan exploré n'en sait rien. @type {Set<number>} */
     this.offertes = new Set();
-    /** Cellules des communes offertes, pour que les suggestions les ignorent ; null s'il n'y en a pas. @type {Plane|null} */
+    /** Cellules offertes (communes et zones dessinées), pour que les suggestions les ignorent ; null s'il n'y en a pas. @type {Plane|null} */
     this.planOffert = null;
+    /** Plages de cases des zones dessinées ouvertes (lues par le voile). @type {ZoneRaster[]} */
+    this.contourRasters = [];
+    /** Cases accessibles des zones dessinées hors des communes offertes, et leur nombre par commune ; null sans zone. @type {{plan:any, n:Float64Array}|null} */
+    this._offertEnPlus = null;
+    this._contoursCle = '[]';
+    /** @type {Map<string, ZoneRaster|null>} contour (texte) -> plages, pour ne pas les recalculer */
+    this._plages = new Map();
     /** @type {{bundle:StatsBundle, states:any, agg:Map<string,AreaAgg>}|null} dernier agrégat par nœud (cache) */
     this._agg = null;
     /** @type {StatsBundle|null} */
@@ -506,23 +518,71 @@ export class ZonesModel {
   invalidate() { this._bundle = null; this._poi = null; this._hints = null; this._agg = null; this.version++; }
 
   /**
-   * Communes offertes par les récompenses : comptées à 100 % et ignorées par les suggestions. Remplace la liste précédente (liste vide :
-   * plus aucune). Le plan exploré n'est JAMAIS modifié. Les codes d'une région absente sont rendus dans `inconnues`.
-   * L'appelant rafraîchit ensuite les vues (comme après un changement des plans).
+   * Lieux nuls déjà trouvés (rendus par le rejeu) : ils restent dans le jeu, avec leur commune et leur XP. Ne lève pas.
+   * @param {string[]} ids @returns {{ok:true,error:null,data:boolean}|{ok:false,error:string,data:null}} data : la liste a changé
+   */
+  setRetiresAcquis(ids) {
+    try {
+      const set = new Set(ids);
+      const acquis = this.poisTous.filter((/** @type {any} */ x) => x.retire && set.has(x.id)).map((x) => x.id);
+      const cle = acquis.join();
+      if (cle === this._acquisCle) return { ok: true, error: null, data: false };
+      this._acquisCle = cle;
+      const garder = new Set(acquis);
+      this.pois = this.poisTous.filter((/** @type {any} */ x) => !x.retire || garder.has(x.id));
+      this._poiByZone = null;
+      this.invalidate();
+      return { ok: true, error: null, data: true };
+    } catch (e) {
+      console.error('zones-data | lieux nuls acquis illisibles', e);
+      return bad('lieux nuls acquis illisibles : ' + msg(e));
+    }
+  }
+
+  /**
+   * Plages de cases de contours dessinés. Un contour refusé est journalisé et ignoré.
+   * @param {number[][][]} contours @returns {ZoneRaster[]}
+   */
+  plagesDe(contours) {
+    /** @type {ZoneRaster[]} */ const out = [];
+    for (const c of contours ?? []) {
+      try {
+        const cle = JSON.stringify(c);
+        if (!this._plages.has(cle)) {
+          const r = plagesDeContour(/** @type {any} */ (this.grid), c);
+          if (!r.ok) console.error('zones-data | zone dessinée ignorée | %s', r.error);
+          this._plages.set(cle, r.ok ? r.data : null);
+        }
+        const p = this._plages.get(cle);
+        if (p) out.push(p);
+      } catch (e) { console.error('zones-data | zone dessinée illisible', e); }
+    }
+    return out;
+  }
+
+  /**
+   * Communes et zones dessinées offertes par les récompenses : les communes comptent à 100 %, les cases des zones comme explorées, et
+   * les suggestions les ignorent. Remplace la liste précédente (listes vides : plus rien). Le plan exploré n'est JAMAIS modifié.
+   * Les codes d'une région absente sont rendus dans `inconnues`. L'appelant rafraîchit ensuite les vues.
    * @param {Iterable<string>} codes codes INSEE
+   * @param {number[][][]} [contours] contours des zones dessinées ouvertes
    * @returns {{ok:true,error:null,data:{connues:number, inconnues:string[], changed:boolean}}|{ok:false,error:string,data:null}}
    */
-  setOffertes(codes) {
+  setOffertes(codes, contours = []) {
     try {
       const voulus = new Set(codes);
       /** @type {Set<number>} */ const set = new Set();
       const trouves = new Set();
       for (const z of this.zones) if (z && z.absent !== true && typeof z.code === 'string' && voulus.has(z.code)) { set.add(z.i); trouves.add(z.code); }
       const inconnues = [...voulus].filter((c) => !trouves.has(c));
-      const changed = set.size !== this.offertes.size || [...set].some((z) => !this.offertes.has(z));
+      const cle = JSON.stringify(contours);
+      const changed = set.size !== this.offertes.size || [...set].some((z) => !this.offertes.has(z)) || cle !== this._contoursCle;
       if (changed) {
         this.offertes = set;
+        this._contoursCle = cle;
+        this.contourRasters = this.plagesDe(contours);
         this.planOffert = this._planDe(set);
+        this._offertEnPlus = this._ajouterZones(this.contourRasters);
         this.invalidate();
       }
       return { ok: true, error: null, data: { connues: set.size, inconnues, changed } };
@@ -552,6 +612,70 @@ export class ZonesModel {
       }
     }
     return plan;
+  }
+
+  /**
+   * Ajoute les cases des zones dessinées au plan offert (suggestions) et relève, hors des communes déjà offertes, les cases
+   * accessibles qu'elles apportent aux pourcentages. Une case de deux zones n'est comptée qu'une fois.
+   * @param {ZoneRaster[]} rasters @returns {{plan:any, n:Float64Array}|null}
+   */
+  _ajouterZones(rasters) {
+    try {
+      if (rasters.length === 0) return null;
+      const a = newPlane(this.grid), p = this.planOffert ? { ok: true, data: this.planOffert } : newPlane(this.grid);
+      if (!a.ok || !p.ok) { console.error('zones-data | plan des zones dessinées impossible'); return null; }
+      const plan = /** @type {any} */ (a.data), offert = /** @type {any} */ (p.data), acc = /** @type {any} */ (this.accessible);
+      const n = new Float64Array(this.zones.length), r = this.raster;
+      for (const z of rasters) {
+        for (let y = 0; y < z.ny; y++) {
+          const cy = z.cy0 + y, ry = cy - (r.cy0 ?? 0);
+          let x = z.cx0;
+          for (let j = z.rowOffset[y]; j < z.rowOffset[y + 1]; j++) {
+            const fin = z.xEnd[j];
+            if (z.zone[j] === 0) {
+              // Curseur sur les plages des communes de la même ligne : pas de recherche par case.
+              let k = ry >= 0 && ry < r.ny ? r.rowOffset[ry] : -1;
+              const kFin = k < 0 ? -1 : r.rowOffset[ry + 1];
+              for (let cx = x; cx < fin; cx++) {
+                sparseSet(offert, cx, cy);
+                if (k < 0 || cx < (r.cx0 ?? 0)) continue;
+                while (k < kFin && r.xEnd[k] <= cx) k++;
+                const i = k < kFin ? r.zone[k] : 0xffff;
+                if (i >= n.length || this.offertes.has(i) || !sparseGet(acc, cx, cy) || sparseGet(plan, cx, cy)) continue;
+                sparseSet(plan, cx, cy);
+                n[i]++;
+              }
+            }
+            x = fin;
+          }
+        }
+      }
+      this.planOffert = offert;
+      return { plan, n };
+    } catch (e) {
+      console.error('zones-data | cases des zones dessinées non comptées', e);
+      return null;
+    }
+  }
+
+  /**
+   * Pourcentages avec les zones dessinées : explorées ∪ cases offertes (une case parcourue ET offerte compte une fois).
+   * @param {ZoneStat[]} stats @returns {ZoneStat[]}
+   */
+  _avecZones(stats) {
+    const plus = this._offertEnPlus;
+    if (!plus) return stats;
+    const deja = new Float64Array(plus.n.length);
+    forEachSet(/** @type {any} */ (this.planes.explored), (cx, cy) => {
+      if (!sparseGet(plus.plan, cx, cy)) return;
+      const z = zoneOf(this.raster, cx, cy);
+      if (z >= 0) deja[z]++;
+    });
+    return stats.map((s) => {
+      if (!(plus.n[s.zone] > 0)) return s;
+      const explored = Math.min(s.accessible, s.explored + plus.n[s.zone] - deja[s.zone]);
+      return { ...s, explored, pct: s.accessible > 0 ? explored / s.accessible : 0, parcouru: s.explored };
+    });
   }
 
   /**
@@ -653,8 +777,8 @@ export class ZonesModel {
       const r = computeStats(this.planes.explored, this.raster, this.accessible, this.zones);
       if (!r.ok) return bad(r.error);
       // Communes offertes : 100 %, la part réellement parcourue reste à côté (`parcouru`). Sans récompense, stats inchangées.
-      const stats = this.offertes.size === 0 ? r.data : r.data.map((s) => (this.offertes.has(s.zone)
-        ? { zone: s.zone, explored: s.accessible, accessible: s.accessible, pct: s.accessible > 0 ? 1 : 0, offert: true, parcouru: s.explored }
+      const stats = this.offertes.size === 0 ? this._avecZones(r.data) : this._avecZones(r.data).map((s) => (this.offertes.has(s.zone)
+        ? { zone: s.zone, explored: s.accessible, accessible: s.accessible, pct: s.accessible > 0 ? 1 : 0, offert: true, parcouru: s.parcouru ?? s.explored }
         : s));
       const byDept = aggregateByDept(stats, this.zones);
       let e = 0, a = 0;

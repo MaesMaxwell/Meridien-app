@@ -288,6 +288,7 @@ const SOURCES = /** @type {const} */ (['cells', 'effort', 'poi', 'zone', 'master
  * @property {import('./poi.js').Poi[]} pois
  * @property {PoiIndex=} poiIndex index déjà construit par `buildPoiIndex(pois, grid)` (sinon construit ici)
  * @property {number=} todayS date du jour INJECTÉE (secondes Unix) pour les titres et la série ; absente => horodatage de la
+ * @property {Record<string, number>} [nulsRecus]  lieux nuls : id -> moment de réception par l'appareil (secondes Unix)
  *   sortie la plus récente (déterministe, jamais l'horloge)
  * @property {(string|null)[]=} zoneDepts département de chaque zone (indice = indice de zone), pour la règle « randonnée hors
  *   Petite Couronne » ; absent => cette règle ne s'applique pas
@@ -335,11 +336,24 @@ const SOURCES = /** @type {const} */ (['cells', 'effort', 'poi', 'zone', 'master
  *  `date` = jour civil 'AAAA-MM-JJ' (Europe/Paris) ou null (sortie sans horodatage). `topZone` = zone ayant reçu le plus
  *  de cellules neuves (indice, ou null), `topSource` = plus grosse source d'XP de la sortie (ou null si 0 XP).
  *
+ * Lieux nuls (`poi.retire`, lot Z9) : `input.nulsRecus[id]` est le moment (secondes Unix) où CET appareil a reçu le retrait. Seules
+ * les sorties commencées au plus tard à ce moment (ou sans date) découvrent encore le lieu. Sans ce moment, rien n'est bloqué : la
+ * date de cochage de `retire` précède la mise à jour du joueur et lui ferait perdre une découverte acquise.
+ * Trouvés, ils comptent comme les autres et sont listés dans `retiresAcquis` (champ absent sinon) ; non trouvés, ils ne comptent nulle
+ * part. Un second passage n'a lieu que si l'un d'eux est acquis (les totaux par commune en dépendent).
+ *
  * @param {ReplayInput} input
  * @param {any} cfg config validée (sections discovery, zones, xp)
  * @returns {{ok:true,error:null,data:any}|{ok:false,error:string,data:null}}
  */
 export function replayProgress(input, cfg) {
+  const premier = rejouer(input, cfg, null);
+  if (!premier.ok || !premier.data.retiresAcquis) return premier;
+  return rejouer(input, cfg, new Set(premier.data.retiresAcquis));
+}
+
+/** Un passage du rejeu (voir `replayProgress`). @param {ReplayInput} input @param {any} cfg @param {Set<string>|null} acquis lieux retirés à compter */
+function rejouer(input, cfg, acquis) {
   try {
     if (!input || !Array.isArray(input.sorties) || !input.grid || !input.raster || !Array.isArray(input.zones) || !Array.isArray(input.pois)) {
       return pfail('replayProgress: input incomplet (sorties, grid, raster, zones, pois attendus)');
@@ -412,7 +426,8 @@ export function replayProgress(input, cfg) {
     const mMasteryBase = toMilli(xp.masteryBase), mMasteryPoi = toMilli(xp.masteryPerPoi);
     const minPoi = cfg.zones.masteryMinPoi ?? 1;
     const totalByZone = new Uint32Array(nZ), foundByZone = new Uint32Array(nZ);
-    for (const p of pois) if (p && Number.isInteger(p.zone) && p.zone >= 0 && p.zone < nZ) totalByZone[p.zone]++;
+    for (const p of pois) if (p && (!p.retire || acquis?.has(p.id)) && Number.isInteger(p.zone) && p.zone >= 0 && p.zone < nZ) totalByZone[p.zone]++;
+    /** @type {string[]} */ const retiresAcquis = [];
     const cumByZone = new Uint32Array(nZ);
     const zoneEntered = new Uint8Array(nZ), zoneMastered = new Uint8Array(nZ);
     const poiFound = new Uint8Array(pois.length);
@@ -516,6 +531,9 @@ export function replayProgress(input, cfg) {
           const order = [...cand].sort((a, b) => a - b); // ordre déterministe
           for (const pi of order) {
             const p = pois[pi];
+            // Lieu nul : plus découvrable par les sorties postérieures à sa réception par l'appareil.
+            const recu = p.retire ? input.nulsRecus?.[p.id] : undefined;
+            if (recu !== undefined && it.day !== null && it.t > recu) continue;
             // Filtre nécessaire : une ancre n'est découverte que si une cellule neuve est à <= spanCells d'elle.
             const ac = pidx.cells[pi];
             if (ac) {
@@ -531,6 +549,7 @@ export function replayProgress(input, cfg) {
             poiFound[pi] = 1;
             discoveredPoiCount++;
             poisNow.push(p.id);
+            if (p.retire) retiresAcquis.push(p.id);
             if (Number.isInteger(p.zone) && p.zone >= 0 && p.zone < nZ) {
               foundByZone[p.zone]++;
               zonesWithNewPoi.push(p.zone);
@@ -646,6 +665,7 @@ export function replayProgress(input, cfg) {
         bySource: { cells: bySourceM.cells / 1000, effort: bySourceM.effort / 1000, poi: bySourceM.poi / 1000, zone: bySourceM.zone / 1000, mastery: bySourceM.mastery / 1000 },
         perSortie, events, records,
         finalExploredCount: planeCount(explored), discoveredPoiCount, masteredZones, errors,
+        ...(retiresAcquis.length ? { retiresAcquis } : {}),
         // Cellules explorées cumulées par zone (indice = indice de zone) : sert à l'estimation « communes touchées » (revue d'import, migration photos).
         zoneCells: cumByZone,
       },

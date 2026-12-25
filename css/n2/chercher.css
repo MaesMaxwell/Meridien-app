@@ -95,3 +95,8 @@ html[data-ui="nouvelle"] #n2-ecran .n2-fond-glacier { box-sizing: border-box; bo
 html[data-ui="nouvelle"] #n2-ecran .n2-fond-bois { background: radial-gradient(#7FA362 2px, transparent 2.5px) 0 0 / 10px 10px, #C6DAAD; }
 html[data-ui="nouvelle"] #n2-ecran .n2-fond-eau { box-sizing: border-box; border: 1.5px solid #3B7FB2; background: #9DCBE9; }
 html[data-ui="nouvelle"] #n2-ecran .n2-fond-inconnu { background: #BAB4C2; }
+
+/* ---- Récompense à dévoiler : pastille orange sur la ligne de l'itinéraire et sur « Chercher ». ---- */
+html[data-ui="nouvelle"] #n2-ecran .n2-pastille { flex: none; width: 10px; height: 10px; border-radius: 50% !important; background: #FF5A1F; }
+html[data-ui="nouvelle"] #n2-chercher.n2-recompense { position: relative; }
+html[data-ui="nouvelle"] #n2-chercher.n2-recompense::after { content: ""; position: absolute; top: 5px; right: 8px; width: 10px; height: 10px; border-radius: 50% !important; background: #FF5A1F; }

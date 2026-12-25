@@ -38,7 +38,8 @@
  * modifiée : le halo ne change ni %, ni XP, ni lieux. Aucun plan halo (ou null) : AUCUN calcul ajouté, rendu octet pour octet identique à avant.
  *
  * COMMUNES OFFERTES (récompenses d'itinéraire) : le voile (et le halo, le lavis souvenir) est levé en entier dans ces communes, bord
- * adouci comme celui des villes maîtrisées. Aucune commune offerte : aucun calcul ajouté, rendu identique au pixel. `fondu` pose une
+ * adouci comme celui des villes maîtrisées. Les ZONES DESSINÉES offertes s'y ajoutent (plages de cases du contour), avec le même bord.
+ * Ni commune ni zone offerte : aucun calcul ajouté, rendu identique au pixel. `fondu` pose une
  * image du voile d'avant sur le voile d'après puis l'efface.
  *
  * Rendu adaptatif (ne dessine QUE la vue courante) :
@@ -248,8 +249,9 @@ function buildSparseMips(planes) {
  *           et les hachures (ex. : trouer le brouillard autour des médailles de maîtrise) ; null la retire
  * @property {(raster:import('../core/zones.js').ZoneRaster|null, flags:Uint8Array|null)=>void} setMastered  zones MAÎTRISÉES : raster cellule -> zone
  *           et indicateur (1 = maîtrisée) par indice de zone ; null (ou aucun indicateur à 1) désactive l'atténuation
- * @property {(raster:import('../core/zones.js').ZoneRaster|null, flags:Uint8Array|null)=>void} setOffertes  communes OFFERTES : voile levé en entier
- *           (indicateur 1 par indice de zone) ; null (ou aucun indicateur à 1) : aucune
+ * @property {(raster:import('../core/zones.js').ZoneRaster|null, flags:Uint8Array|null, zones?:import('../core/zones.js').ZoneRaster[])=>void} setOffertes
+ *           communes OFFERTES : voile levé en entier (indicateur 1 par indice de zone ; null ou aucun indicateur à 1 : aucune), et
+ *           `zones` : plages des zones dessinées (valeur 0 = dedans), levées elles aussi
  * @property {(appliquer:()=>void, ms:number)=>{fin:Promise<void>, terminer:()=>void}} fondu  appelle `appliquer` (qui change le voile) sous une image
  *           du voile d'avant, effacée en `ms` ; `terminer` passe à la fin, comme tout déplacement de la carte. ms <= 0 : sans image
  * @property {(a:number)=>void} setMasteredOpacity  opacité du voile dans les zones maîtrisées (0..1)
@@ -373,7 +375,10 @@ export function createFogLayer(opts) {
     let oRaster = null;
     /** @type {Uint8Array|null} */
     let oFlags = null;
-    let bufO = new Uint8Array(0);
+    /** Zones dessinées offertes (plages, 0 = dedans). @type {import('../core/zones.js').ZoneRaster[]} */
+    let oZones = [];
+    const DEDANS = new Uint8Array([1]);
+    let bufO = new Uint8Array(0), bufO2 = new Uint8Array(0);
     let lastSig = '';
     let lastMs = 0, drawMs = 0, level = 0, tsUsed = 0, texels = 0, draws = 0;
     let maskMs = 0, blurMs = 0, composeMs = 0, blurR = 0, usedMastered = false;
@@ -700,9 +705,16 @@ export function createFogLayer(opts) {
         const [minM, maxM] = masqueZones(bufM, mRaster, mFlags);
         const useM = maxM >= 0;
         let minO = nTy, maxO = -1;
-        if (oRaster && oFlags) {
+        if ((oRaster && oFlags) || oZones.length) {
           if (bufO.length !== n) bufO = new Uint8Array(n);
-          [minO, maxO] = masqueZones(bufO, oRaster, oFlags);
+          if (oRaster && oFlags) [minO, maxO] = masqueZones(bufO, oRaster, oFlags); else bufO.fill(0);
+          for (const z of oZones) { // union avec chaque zone dessinée
+            if (bufO2.length !== n) bufO2 = new Uint8Array(n);
+            const [lo, hi] = masqueZones(bufO2, z, DEDANS);
+            if (hi < 0) continue;
+            for (let i = lo * nTx, fin = (hi + 1) * nTx; i < fin; i++) bufO[i] |= bufO2[i];
+            minO = Math.min(minO, lo); maxO = Math.max(maxO, hi);
+          }
         }
         const useO = maxO >= 0;
         const tm1 = performance.now();
@@ -1018,11 +1030,12 @@ export function createFogLayer(opts) {
           dirty = true; draw(true);
         } catch (e) { warnOnce('zones maîtrisées', e); }
       },
-      setOffertes(raster, flags) {
+      setOffertes(raster, flags, zones) {
         try {
           let any = false;
           if (raster && flags) for (let i = 0; i < flags.length; i++) if (flags[i]) { any = true; break; }
           oRaster = any ? raster : null; oFlags = any && flags ? flags : null;
+          oZones = Array.isArray(zones) ? zones : [];
           dirty = true; try { map.triggerRepaint(); } catch (e) { warnOnce('repaint', e); } draw(true);
         } catch (e) { warnOnce('voile offert', e); }
       },

@@ -5,7 +5,7 @@
  * Un nom de lieu non découvert n'entre jamais ici.
  */
 import { creer, etat } from '../ecran.js';
-import { agir, bouton, ligne, majuscule, norm, onglets, presser, relancerZones } from './commun.js';
+import { agir, bouton, ligne, majuscule, norm, onglets, pastille, presser, relancerZones } from './commun.js';
 import { centreVu } from '../centre.js';
 import { pct } from './itineraires-etat.js';
 import { fmtPct, CAT_LABELS } from '../../format.js';
@@ -56,7 +56,7 @@ export default function ecran(ctx) {
       .sort((/** @type {any} */ a, /** @type {any} */ b) => a.name.localeCompare(b.name, 'fr'))
       .map((/** @type {any} */ r) => {
         const x = /** @type {any} */ (res.get(r.id));
-        return ligne({ titre: r.name, sous: 'Itinéraire', valeur: x ? `${pct(x.ratio)} %` : undefined, ouvrir: n2.a('itineraire') ? () => n2.go('itineraire', { id: r.id }) : undefined });
+        return pastille(app, r.id, ligne({ titre: r.name, sous: 'Itinéraire', valeur: x ? `${pct(x.ratio)} %` : undefined, ouvrir: n2.a('itineraire') ? () => n2.go('itineraire', { id: r.id }) : undefined }));
       });
   }
 

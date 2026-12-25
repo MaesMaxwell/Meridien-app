@@ -52,6 +52,8 @@ import { createRoutesState } from './routes-state.js';
 import { setupRoutesLayer } from './routes-layer.js';
 import { createRecompensesState } from './recompenses-state.js';
 import { setupProgressUi } from './progress-ui.js';
+import { createPoiCercle } from './poi-cercle.js';
+import { reducedMotion } from './toast.js';
 import { setupNav } from './nav-ui.js';
 import { setupRecenter } from './recenter-ui.js';
 import { OVERVIEW_ZOOM } from '../core/recenter.js';
@@ -474,7 +476,15 @@ async function start() {
   // 5b. Niveaux et maîtrise (spec niveaux) : vue de maîtrise sur la carte, service de rejeu (Worker + cache), badge / profil.
   try {
     app.mastery = setupMasteryView({ map, cfg, getModel: () => app.zones || null, getFog: () => app.fog || null });
-    if (app.fog) app.fog.setPainter(app.mastery.punch); // médailles visibles même dans une zone encore voilée
+    // Cercle de 7 m autour des lieux trouvés (lot Z10) : facultatif, les médailles restent peintes sans lui.
+    try {
+      app.poiCercle = createPoiCercle({ map, getModel: () => app.zones || null, redraw: () => app.fog?.redraw(), reduit: reducedMotion });
+    } catch (e) { console.error('main | cercle des lieux indisponible', e); }
+    // Peintre du brouillard : médailles visibles même dans une zone encore voilée, puis cercles des lieux.
+    if (app.fog) app.fog.setPainter((g, w, h) => {
+      try { g.save(); app.mastery.punch(g, w, h); g.restore(); } catch (e) { console.error('main | médailles non peintes', e); }
+      app.poiCercle?.peindre(g, w, h);
+    });
     // Vue d'explorateur (AFFICHAGE seul) : le niveau courant décide du palier ; le halo se met à jour à chaque nouveau résultat.
     app.explorerView = createExplorerView({
       cfg, getStore: () => app.store || null, getFog: () => app.fog || null,
@@ -488,6 +498,7 @@ async function start() {
       onOpen: () => closePanels('profile'),
       onResult: (res) => {
         if (res && res.level) closeLoading('niveau prêt'); // premier niveau affiché (cache ou rejeu) : fin de l'écran de chargement
+        if (res) appliquerLieuxAcquis(res.retiresAcquis ?? []);
         try { if (app.zonesView && app.zonesView.isOpen()) app.zonesView.refresh(); } catch (e) { console.error('main | vue zones non rafraîchie', e); }
         // Bonus de repérage : la portée des « ? » suit le niveau ACTUEL (affichage et annonces seulement).
         try { if (res && res.level) applyHintRange(res.level.level); } catch (e) { console.error('main | portée des « ? » non appliquée', e); }
@@ -918,7 +929,7 @@ function recompensesAppliquees() {
     if (app.fog && model) {
       const flags = new Uint8Array(model.zones.length);
       for (const z of model.offertes) flags[z] = 1;
-      app.fog.setOffertes(model.raster, flags);
+      app.fog.setOffertes(model.raster, flags, model.contourRasters);
     }
   } catch (e) { console.error('main | voile des communes offertes non mis à jour', e); }
   try { if (app.mastery) app.mastery.sync(); } catch (e) { console.error('main | maîtrise non mise à jour (récompenses)', e); }
@@ -997,6 +1008,7 @@ async function loadZones(grid, cfg, planes) {
   setLoading('zonesCalc', 0);
   // Contenus : un échec ici ne doit jamais empêcher la fermeture de l'écran de chargement (closeLoading plus bas).
   try { if (app.poiLayer) app.poiLayer.refresh(); } catch (e) { console.error('main | repères non rafraîchis', e); }
+  app.poiCercle?.actualiser(); // lieux déjà trouvés : leur cercle, sans animation
   try { if (app.mastery) app.mastery.sync(); } catch (e) { console.error('main | maîtrise non synchronisée', e); }
   try { if (app.zonesView && app.zonesView.isOpen()) app.zonesView.refresh(); } catch (e) { console.error('main | vue zones non rafraîchie', e); }
   try { if (app.zoneChip) app.zoneChip.refresh(); } catch (e) { console.error('main | puce de zone non rafraîchie', e); }
@@ -1053,6 +1065,7 @@ async function announceHintRange(hintM) {
 function planesChanged() {
   try { if (app.zonesView) app.zonesView.notifyChanged(); else if (app.zones) app.zones.invalidate(); } catch (e) { console.error('main | mise à jour des vues impossible', e); }
   try { if (app.poiLayer) app.poiLayer.schedule(); } catch (e) { console.error('main | mise à jour des lieux impossible', e); }
+  app.poiCercle?.actualiser();
   try { if (app.zoneChip) app.zoneChip.refresh(); } catch (e) { console.error('main | puce de zone non rafraîchie', e); }
   // Maîtrise immédiate (liseré, célébration) sans attendre le rejeu ; le rejeu d'XP suit en arrière-plan.
   try { if (app.mastery) app.mastery.onPlanesChanged(); } catch (e) { console.error('main | maîtrise non mise à jour', e); }
@@ -1069,6 +1082,20 @@ function planesChanged() {
   try { if (app.recompenses) void app.recompenses.refresh(); } catch (e) { console.error('main | récompenses non relues', e); }
 }
 app.planesChanged = planesChanged;
+
+/** Lieux nuls déjà trouvés : remis dans le jeu, puis lieux, communes et accueil redessinés (sans nouveau rejeu). @param {string[]} ids */
+function appliquerLieuxAcquis(ids) {
+  try {
+    const r = app.zones?.setRetiresAcquis?.(ids);
+    if (!r?.ok || !r.data) return;
+    if (app.zonesView) app.zonesView.notifyChanged();
+    if (app.poiLayer) app.poiLayer.schedule();
+    if (app.poiCercle) { app.poiCercle.oublier(); app.poiCercle.actualiser(); }
+    if (app.zoneChip) app.zoneChip.refresh();
+    if (app.mastery) app.mastery.onPlanesChanged();
+    if (app.n2Home) app.n2Home.refresh();
+  } catch (e) { console.error('main | lieux nuls acquis non appliqués', e); }
+}
 
 /**
  * Ferme tous les panneaux sauf un (un seul panneau à la fois).

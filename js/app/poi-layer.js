@@ -169,7 +169,7 @@ export function setupPoiLayer(ctx) {
       /** @type {PoiItem[]} */
       const next = [];
       if (model) {
-        if (!poiById || poiByIdModel !== model) { poiById = new Map(); for (const p of model.pois) poiById.set(p.id, p); poiByIdModel = model; }
+        if (!poiById || poiByIdModel !== model.pois) { poiById = new Map(); for (const p of model.pois) poiById.set(p.id, p); poiByIdModel = model.pois; } // la liste change avec les lieux nuls acquis
         for (const id of live.found) {
           const p = poiById.get(id), a = p && p.pts && p.pts[0];
           if (p && a) next.push({ kind: 'd', id: p.id, name: p.name, cat: p.cat, zone: p.zone, lon: a[1], lat: a[0], tier: tierOf(p.cat), rank: 0 });

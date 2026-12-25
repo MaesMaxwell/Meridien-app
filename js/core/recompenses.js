@@ -5,7 +5,9 @@
  *
  * Le fichier public `recompenses.json` (produit par tools/publier-recompenses.mjs) liste, par portion de traversée et par parc
  * d'exploits, les communes (codes INSEE) offertes. L'état gardé en base dit ce qui a été OUVERT :
- *   {format:1, ouvertes:{<clé>: {date (ms), communes:[codes], exploits?:[ids]}}}  clé = 'i1|p3' (portion) ou 'parc:<id>'.
+ *   {format:1, ouvertes:{<clé>: {date (ms), communes:[codes], exploits?:[ids], contours?:[[[lat,lon],…],…], portions?:[ids]}}}
+ *   clé = 'i1|p3' (portion), 'parc:<id>' ou 'zone:i2' (zone dessinée, docs/PLAN_ZONES_DESSINEES.md : `contours` ouverts et
+ *   `portions` exigées ce jour-là). Une ancienne appli ignore la clé 'zone:' sans l'effacer.
  * Une récompense est ACTIVE si elle est ouverte et toujours réussie ; elle n'est retirée que SUR PREUVE (une sortie recalculée ne la
  * valide plus). Calcul en échec ou données absentes : elle reste.
  */
@@ -29,9 +31,14 @@ const isText = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 12
 const isCode = (v) => typeof v === 'string' && /^(?:[0-9]{2}|2[AB])[0-9]{3}$/.test(v);
 /** @param {any} v */
 const isCodes = (v) => Array.isArray(v) && v.every(isCode) && new Set(v).size === v.length;
+/** Forme d'un contour (le contrôle géométrique complet est fait à l'atelier, core/contour.js). @param {any} v */
+const isContour = (v) => Array.isArray(v) && v.length >= 3 && v.length <= 500 && v.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
+/** Contours réunis, sans répétition. @param {number[][][]} liste @returns {number[][][]} */
+const sansDoublon = (liste) => [...new Map(liste.map((c) => [JSON.stringify(c), c])).values()];
 
 /**
- * @typedef {{id:string, type:'traversee', portions:{id:string, communes:string[]}[]}|{id:string, type:'exploit', parc:string}} Classement
+ * @typedef {{id:string, type:'traversee', portions:{id:string, communes:string[]}[], zone?:number[][], communes?:string[]}|{id:string, type:'exploit', parc:string}} Classement
+ *   zone / communes : contour dessiné et communes qu'il dore (itinéraire avec zone).
  * @typedef {{id:string, nom:string, communes:string[], exploits:string[]}} Parc
  * @typedef {{format:1, itineraires:Classement[], parcs:Parc[]}} Table
  */
@@ -59,6 +66,7 @@ export function loadRecompenses(json) {
         || new Set(i.portions.map((/** @type {any} */ p) => p.id)).size !== i.portions.length) {
         return refuser(`loadRecompenses: ${i.id} : type ou portions invalides`);
       }
+      if ((i.zone !== undefined || i.communes !== undefined) && (i.type !== 'traversee' || !isContour(i.zone) || !isCodes(i.communes))) return refuser(`loadRecompenses: ${i.id} : zone invalide`);
     }
     return okr(/** @type {Table} */ (j));
   } catch (e) {
@@ -70,11 +78,14 @@ export function loadRecompenses(json) {
 /** État sans aucune récompense ouverte. @returns {Etat} */
 export function etatVide() { return { format: 1, ouvertes: {} }; }
 
-/** Clé d'un parc ou d'une portion dans l'état. */
-const RE_CLE = /^(?:parc:.{1,120}|i[0-9]{1,9}\|p[0-9]{1,9})$/;
+/** Clé d'un parc, d'une zone ou d'une portion dans l'état. */
+const RE_CLE = /^(?:parc:.{1,120}|zone:i[0-9]{1,9}|i[0-9]{1,9}\|p[0-9]{1,9})$/;
+/** Une zone ouverte porte toujours ses contours et les portions exigées. @param {string} cle @param {any} o */
+const zoneComplete = (cle, o) => !cle.startsWith('zone:') || (Array.isArray(o.contours) && o.contours.length > 0 && o.contours.every(isContour)
+  && Array.isArray(o.portions) && o.portions.length > 0 && o.portions.every(isText));
 
 /**
- * @typedef {{date:number, communes:string[], exploits?:string[]}} Ouverture
+ * @typedef {{date:number, communes:string[], exploits?:string[], contours?:number[][][], portions?:string[]}} Ouverture
  * @typedef {{format:1, ouvertes:Record<string, Ouverture>}} Etat
  */
 
@@ -92,10 +103,11 @@ export function lireEtat(brut) {
     const etat = etatVide();
     let ignorees = 0;
     for (const [cle, o] of Object.entries(/** @type {Record<string, any>} */ (b.ouvertes))) {
-      if (!RE_CLE.test(cle) || !isObj(o) || !Number.isFinite(o.date) || !isCodes(o.communes) || !(o.exploits === undefined || (Array.isArray(o.exploits) && o.exploits.every(isText)))) {
+      if (!RE_CLE.test(cle) || !isObj(o) || !Number.isFinite(o.date) || !isCodes(o.communes) || !(o.exploits === undefined || (Array.isArray(o.exploits) && o.exploits.every(isText))) || !zoneComplete(cle, o)) {
         ignorees++; console.error('recompenses | ouverture illisible ignorée | cle=%s', cle); continue;
       }
-      etat.ouvertes[cle] = { date: o.date, communes: [...o.communes], ...(o.exploits ? { exploits: [...o.exploits] } : {}) };
+      etat.ouvertes[cle] = { date: o.date, communes: [...o.communes], ...(o.exploits ? { exploits: [...o.exploits] } : {}),
+        ...(cle.startsWith('zone:') ? { contours: structuredClone(o.contours), portions: [...o.portions] } : {}) };
     }
     return okr({ etat, ignorees });
   } catch (e) {
@@ -105,8 +117,8 @@ export function lireEtat(brut) {
 }
 
 /**
- * Union de deux états (réimport d'une sauvegarde, ouverture) : la date la plus ancienne et ses exploits exigés sont gardés, les
- * communes sont réunies. Les entrées ne sont pas modifiées.
+ * Union de deux états (réimport d'une sauvegarde, ouverture) : la date la plus ancienne, ses exploits et ses portions exigés sont
+ * gardés, les communes et les contours sont réunis. Les entrées ne sont pas modifiées.
  * @param {unknown} a @param {unknown} b
  * @returns {{ok:true,error:null,data:Etat}|{ok:false,error:string,data:null}}
  */
@@ -120,7 +132,8 @@ export function fusionnerEtats(a, b) {
       const cur = out.ouvertes[cle];
       if (!cur) { out.ouvertes[cle] = o; continue; }
       const ancien = o.date < cur.date ? o : cur;
-      out.ouvertes[cle] = { date: ancien.date, communes: [...new Set([...cur.communes, ...o.communes])].sort(), ...(ancien.exploits ? { exploits: ancien.exploits } : {}) };
+      out.ouvertes[cle] = { date: ancien.date, communes: [...new Set([...cur.communes, ...o.communes])].sort(), ...(ancien.exploits ? { exploits: ancien.exploits } : {}),
+        ...(cle.startsWith('zone:') ? { contours: sansDoublon([...(cur.contours ?? []), ...(o.contours ?? [])]), portions: ancien.portions } : {}) };
     }
     return okr(out);
   } catch (e) {
@@ -131,16 +144,19 @@ export function fusionnerEtats(a, b) {
 
 /**
  * Ouvre une récompense proposée (élément de `aFeter`). Déjà ouverte : l'état est rendu inchangé. L'état reçu n'est pas modifié.
- * @param {unknown} etat @param {{cle:string, communes:string[], exploits?:string[]|null}} item @param {number} date ms
+ * @param {unknown} etat @param {{cle:string, communes:string[], exploits?:string[]|null, contours?:number[][][], portions?:string[]}} item @param {number} date ms
  * @returns {{ok:true,error:null,data:Etat}|{ok:false,error:string,data:null}}
  */
 export function ouvrirRecompense(etat, item, date) {
   try {
     const r = lireEtat(etat);
     if (!r.ok) return fail(r.error);
-    if (!item || !RE_CLE.test(String(item.cle)) || !isCodes(item.communes) || !Number.isFinite(date)) return refuser('ouvrirRecompense: récompense ou date invalide');
+    if (!item || !RE_CLE.test(String(item.cle)) || !isCodes(item.communes) || !Number.isFinite(date) || !zoneComplete(String(item.cle), item)) return refuser('ouvrirRecompense: récompense ou date invalide');
     const out = r.data.etat;
-    if (!out.ouvertes[item.cle]) out.ouvertes[item.cle] = { date, communes: [...item.communes], ...(item.exploits ? { exploits: [...item.exploits] } : {}) };
+    if (!out.ouvertes[item.cle]) {
+      out.ouvertes[item.cle] = { date, communes: [...item.communes], ...(item.exploits ? { exploits: [...item.exploits] } : {}),
+        ...(item.cle.startsWith('zone:') ? { contours: structuredClone(item.contours), portions: [...(item.portions ?? [])] } : {}) };
+    }
     return okr(out);
   } catch (e) {
     console.error('recompenses | ouvrirRecompense | %s', emsg(e), e);
@@ -150,12 +166,14 @@ export function ouvrirRecompense(etat, item, date) {
 
 /**
  * @typedef {Object} AFeter récompense réussie, pas encore ouverte
- * @property {string} cle @property {'portion'|'parc'} type @property {string|null} route @property {string|null} portion
+ * @property {string} cle @property {'portion'|'parc'|'zone'} type @property {string|null} route @property {string|null} portion
  * @property {string|null} parc @property {string|null} nom nom du parc @property {string[]} communes
  * @property {string[]} nouvelles communes pas encore offertes par une autre récompense active
  * @property {string[]} manquantes codes dont la région n'est pas installée @property {boolean} enAttente
  * @property {string[]|null} exploits exploits exigés (parc), à garder avec l'ouverture
- * @typedef {{cle:string, type:'portion'|'parc', route:string|null, portion:string|null, parc:string|null, communes:string[], date:number}} Active
+ * @property {number[][][]} [contours] contour à ouvrir (zone) @property {string[]} [portions] portions exigées (zone)
+ * @typedef {{cle:string, type:'portion'|'parc'|'zone', route:string|null, portion:string|null, parc:string|null, communes:string[], date:number,
+ *   exploits?:string[], contours?:number[][][], portions?:string[]}} Active
  * @typedef {{aFeter:AFeter[], actives:Active[], communes:string[], offertes:Map<string,string[]>,
  *   exploitsRestants:{parc:string, nom:string, restants:string[], total:number}[]}} Evaluation
  *   communes = codes offerts par les récompenses actives (triés) ; offertes = code -> clés qui l'offrent.
@@ -193,20 +211,32 @@ export function evaluerRecompenses(o) {
     /** @type {Map<string,string[]>} */ const offertes = new Map();
     for (const [cle, ouv] of Object.entries(ouvertes)) {
       const parc = cle.startsWith('parc:') ? cle.slice(5) : null;
-      const [route, portion] = parc === null ? cle.split('|') : [null, null];
+      const zone = cle.startsWith('zone:') ? cle.slice(5) : null;
+      const [route, portion] = parc !== null ? [null, null] : zone !== null ? [zone, null] : cle.split('|');
+      const it = route === null ? null : itineraires.get(route);
+      /** @type {string[]} exploits exigés d'un parc */ let exiges = [];
       let perdue = false;
-      if (parc === null) perdue = reussi(/** @type {string} */ (route), portion) === false;
+      if (zone !== null) perdue = (ouv.portions ?? []).some((p) => reussi(zone, p) === false); // portions redécoupées : aucune preuve
+      else if (parc === null) perdue = reussi(/** @type {string} */ (route), portion) === false;
       else {
         // Exploits exigés le jour de l'ouverture : un exploit ajouté ensuite ne referme pas le parc.
-        const exiges = ouv.exploits ?? parcs.get(parc)?.exploits ?? [];
+        exiges = ouv.exploits ?? parcs.get(parc)?.exploits ?? [];
         perdue = exiges.some((id) => reussi(id, null) === false);
       }
       if (perdue) continue;
-      // La table publiée fait foi ; la liste gardée à l'ouverture ne sert que si la table ne connaît pas (ou plus) l'entrée.
-      const it = route === null ? null : itineraires.get(route);
-      const publiees = parc !== null ? parcs.get(parc)?.communes : (it && it.type === 'traversee' ? it.portions.find((p) => p.id === portion)?.communes : undefined);
-      const communes = publiees ?? ouv.communes;
-      actives.push({ cle, type: parc === null ? 'portion' : 'parc', route, portion, parc, communes: [...communes], date: ouv.date });
+      // Communes ouvertes = liste publiée PLUS liste gardée à l'ouverture : une liste publiée réduite ou vidée ne referme rien.
+      const publiees = parc !== null ? parcs.get(parc)?.communes : it?.type !== 'traversee' ? undefined
+        : zone !== null ? it.communes : it.portions.find((p) => p.id === portion)?.communes;
+      const communes = [...new Set([...(publiees ?? []), ...ouv.communes])];
+      /** @type {Active} */
+      const active = { cle, type: parc !== null ? 'parc' : zone !== null ? 'zone' : 'portion', route, portion, parc, communes, date: ouv.date };
+      if (parc !== null) active.exploits = [...exiges];
+      if (zone !== null) {
+        // La zone ouverte est gardée en entier ; une zone redessinée s'AJOUTE.
+        active.contours = sansDoublon([...(ouv.contours ?? []), ...(it?.type === 'traversee' && it.zone ? [it.zone] : [])]);
+        active.portions = [...(ouv.portions ?? [])];
+      }
+      actives.push(active);
       for (const c of communes) offertes.set(c, [...(offertes.get(c) ?? []), cle]);
     }
 
@@ -222,6 +252,11 @@ export function evaluerRecompenses(o) {
         for (const p of it.portions) {
           const cle = it.id + '|' + p.id;
           if (!ouvertes[cle] && reussi(it.id, p.id) === true) proposer({ cle, type: 'portion', route: it.id, portion: p.id, parc: null, nom: null, communes: [...p.communes], exploits: null });
+        }
+        // Zone dessinée : proposée quand TOUT l'itinéraire est réussi.
+        if (it.zone && !ouvertes['zone:' + it.id] && reussi(it.id, null) === true) {
+          const exigees = (routes.get(it.id).portions ?? []).map((/** @type {any} */ p) => p.id);
+          if (exigees.length > 0) proposer({ cle: 'zone:' + it.id, type: 'zone', route: it.id, portion: null, parc: null, nom: null, communes: [...(it.communes ?? [])], exploits: null, contours: [it.zone], portions: exigees });
         }
       }
       for (const p of table.parcs) {
@@ -239,16 +274,29 @@ export function evaluerRecompenses(o) {
 }
 
 /**
- * XP des récompenses actives : un montant fixe par portion et par parc, calculé à part du rejeu des sorties. Le résultat ne dépend
- * pas de l'ordre, et une récompense retirée reprend exactement son bonus.
+ * XP des récompenses actives : un montant fixe par portion, par parc et par zone, calculé à part du rejeu des sorties. Le résultat ne
+ * dépend pas de l'ordre, et une récompense retirée reprend exactement son bonus. Deux cas sans XP :
+ *  - zone d'un itinéraire dont le parc est déjà ouvert (le bonus de 300 a été donné) ;
+ *  - portion unique d'un itinéraire, ouverte avec sa zone ou après elle (une seule fête, 300 XP). Ouverte AVANT, elle garde les siens.
  * @param {Active[]} actives @param {{recompenses:{xpPortion:number, xpParc:number}}} cfg
  * @returns {{ok:true,error:null,data:{xp:number, portions:number, parcs:number}}|{ok:false,error:string,data:null}}
+ *   portions / parcs : nombre de récompenses qui rapportent (les zones comptent avec les parcs)
  */
 export function bonusRecompenses(actives, cfg) {
   try {
     const c = cfg && cfg.recompenses;
     if (!Array.isArray(actives) || !c || !Number.isFinite(c.xpPortion) || !Number.isFinite(c.xpParc)) return refuser('bonusRecompenses: récompenses actives ou config.recompenses absentes');
-    const parcs = actives.filter((a) => a.type === 'parc').length, portions = actives.length - parcs;
+    const dejaPayes = new Set(actives.filter((a) => a.type === 'parc').flatMap((a) => a.exploits ?? []));
+    const zones = new Map(actives.filter((a) => a.type === 'zone').map((a) => [a.route, a]));
+    let portions = 0, parcs = 0;
+    for (const a of actives) {
+      if (a.type === 'parc') parcs++;
+      else if (a.type === 'zone') { if (!dejaPayes.has(/** @type {string} */ (a.route))) parcs++; }
+      else {
+        const z = zones.get(a.route);
+        if (!(z && z.portions?.length === 1 && z.portions[0] === a.portion && a.date >= z.date)) portions++;
+      }
+    }
     return okr({ xp: portions * c.xpPortion + parcs * c.xpParc, portions, parcs });
   } catch (e) {
     console.error('recompenses | bonusRecompenses | %s', emsg(e), e);

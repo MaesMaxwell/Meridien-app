@@ -47,6 +47,22 @@ export function ligne(o) {
 }
 
 /**
+ * Pastille orange d'un itinéraire dont la récompense n'est pas encore dévoilée : ajoutée à sa ligne, avant la valeur et le chevron.
+ * @param {any} app @param {string} routeId @param {HTMLElement} rang ligne construite par `ligne` @returns {HTMLElement} la ligne
+ */
+export function pastille(app, routeId, rang) {
+  try {
+    if (!app.recompenses?.itinerairesAFeter?.().has(routeId)) return rang;
+    const p = creer('span', { classe: 'n2-pastille' });
+    p.setAttribute('role', 'img');
+    p.setAttribute('aria-label', 'Récompense à dévoiler');
+    const avant = rang.querySelector?.('.n2-rang-n') ?? rang.querySelector?.('.n2-rang-c');
+    if (avant) rang.insertBefore(p, avant); else rang.append(p);
+  } catch (e) { console.error('ui2/ecrans | pastille de récompense illisible | id=%s', routeId, e); }
+  return rang;
+}
+
+/**
  * Les cinq onglets de Chercher. Ski et Itinéraires gardent leurs conditions d'apparition.
  * Un onglet dont l'écran existe l'ouvre ; sinon `local` montre le contenu dans l'écran courant.
  * @param {any} app @param {any} n2 @param {string} actif @param {(id:string)=>void} [local]

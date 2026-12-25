@@ -25,7 +25,7 @@
  *   `routesData` {sha256, text} (copie locale du fichier des itinéraires, téléchargée sur demande ; jamais exportée) et `routes` {cle, parSortie}
  *   (cache DÉRIVÉ : repères d'itinéraires couverts par chaque sortie, perdable, jamais exporté ; SCHEMA_VERSION inchangée).
  *
- *   `recompenses` {format, ouvertes} (récompenses d'itinéraire OUVERTES, core/recompenses.js : donnée de l'utilisateur, exportée ;
+ *   `recompenses` {format, ouvertes} (récompenses d'itinéraire OUVERTES, zones dessinées comprises, core/recompenses.js : donnée de l'utilisateur, exportée ;
  *   SCHEMA_VERSION inchangée).
  *
  * Toutes les méthodes sont asynchrones et NE LÈVENT JAMAIS : {ok, error, data}. Une écriture est TOUJOURS une seule
@@ -375,6 +375,59 @@ export class Store {
     const g = this._guard(); if (g) return g;
     if (!value || typeof value.key !== 'string' || !value.result) return bad('setProgress: valeur invalide');
     return run(this.db, ['meta'], 'readwrite', (tx) => { tx.objectStore('meta').put({ name: 'progress', value }); });
+  }
+
+  /**
+   * Écrit les communes et contours ajoutés à des ouvertures EXISTANTES (liste publiée agrandie), pour qu'ils ne se referment pas.
+   * Appelée après une lecture : une base illisible, même en partie, reste intacte (l'ajout passera à la prochaine ouverture).
+   * @param {unknown} etat ouvertures agrandies @returns {Promise<Result>} data : écrit (booléen)
+   */
+  async agrandirRecompenses(etat) {
+    const g = this._guard(); if (g) return g;
+    const ajout = lireEtat(etat);
+    if (!ajout.ok) return bad(ajout.error);
+    let erreur = '';
+    const r = await run(this.db, ['meta'], 'readwrite', (tx, set) => {
+      const m = tx.objectStore('meta');
+      const rq = m.get('recompenses');
+      rq.onsuccess = () => {
+        const cur = lireEtat(rq.result ? rq.result.value : null);
+        if (!cur.ok || cur.data.ignorees > 0) { set(false); return; }
+        const connus = Object.entries(ajout.data.etat.ouvertes).filter(([cle]) => cur.data.etat.ouvertes[cle]);
+        const f = fusionnerEtats(cur.data.etat, { format: 1, ouvertes: Object.fromEntries(connus) });
+        if (!f.ok) { erreur = f.error; return; }
+        if (connus.length > 0) m.put({ name: 'recompenses', value: f.data });
+        set(connus.length > 0);
+      };
+    });
+    if (erreur) return bad(erreur);
+    return r;
+  }
+
+  /**
+   * Note, pour chaque lieu nul encore inconnu de l'appareil, le moment de sa réception (clé `lieuxNuls` de `meta`). Un moment déjà
+   * noté n'est jamais remplacé tant que le lieu reste nul ; celui d'un lieu redevenu normal est effacé, sinon un nouveau retrait
+   * reprendrait l'ancien et ferait perdre ce qui a été trouvé entre les deux. Lecture et écriture dans la même transaction.
+   * @param {string[]} ids @param {number} nowS secondes Unix @param {string[]} [revenus] lieux présents qui ne sont pas (ou plus) nuls @returns {Promise<Result>} data : {id: moment} de tous les lieux notés
+   */
+  async noterNulsRecus(ids, nowS, revenus = []) {
+    const g = this._guard(); if (g) return g;
+    if (!Array.isArray(ids) || !ids.every((i) => typeof i === 'string') || !Number.isFinite(nowS) || !Array.isArray(revenus)) return bad('noterNulsRecus: valeur invalide');
+    return run(this.db, ['meta'], 'readwrite', (tx, set) => {
+      const m = tx.objectStore('meta');
+      const rq = m.get('lieuxNuls');
+      rq.onsuccess = () => {
+        const recus = { ...(rq.result?.value ?? {}) };
+        const neufs = ids.filter((id) => !Number.isFinite(recus[id]));
+        for (const id of neufs) recus[id] = nowS;
+        // Seuls les lieux présents et non nuls sont oubliés : une région non chargée garde ses moments.
+        const normaux = new Set(revenus);
+        const oublies = Object.keys(recus).filter((id) => normaux.has(id));
+        for (const id of oublies) delete recus[id];
+        if (neufs.length > 0 || oublies.length > 0) m.put({ name: 'lieuxNuls', value: recus });
+        set(recus);
+      };
+    });
   }
 
   /**

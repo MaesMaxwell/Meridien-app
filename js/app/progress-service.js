@@ -122,6 +122,7 @@ export function slimResult(r) {
     totalXp: r.totalXp, level: r.level, bySource: r.bySource, records: r.records, events: r.events, titles: r.titles ?? null, bonus: r.bonus ?? null,
     finalExploredCount: r.finalExploredCount, discoveredPoiCount: r.discoveredPoiCount, masteredZones: r.masteredZones,
     errors: r.errors,
+    ...(r.retiresAcquis?.length ? { retiresAcquis: r.retiresAcquis } : {}),
     perSortie: r.perSortie.map((/** @type {any} */ p) => ({
       id: p.id, startTime: p.startTime, date: p.date, xp: p.xp, newCells: p.newCells, humanKm: p.humanKm, poiCount: p.pois.length,
       zonesFirst: p.zonesFirst, masteries: p.masteries, levelBefore: p.levelBefore, levelAfter: p.levelAfter, totalAfter: p.totalAfter,
@@ -172,12 +173,32 @@ export function createProgressService(ctx) {
     } catch (e) { console.error('progress-service | bonus des récompenses non ajouté', e); return result; }
   }
 
+  /**
+   * Moment (secondes Unix) où l'appareil a reçu chaque lieu nul, noté en base au premier calcul qui le voit. Base indisponible :
+   * objet vide, donc aucune découverte bloquée (rien ne se perd). Ne lève jamais.
+   * Le moment noté n'est jamais antérieur à une sortie déjà présente (horloge de l'appareil en retard).
+   * @param {any} st @param {any} model @param {any[]} sorties sorties et photos déjà présentes @returns {Promise<Record<string, number>>}
+   */
+  async function recusDesNuls(st, model, sorties) {
+    try {
+      /** @type {string[]} */ const ids = [];
+      /** @type {string[]} */ const revenus = [];
+      for (const p of model.poisTous ?? model.pois ?? []) (p.retire ? ids : revenus).push(p.id);
+      let moment = nowSec();
+      for (const s of sorties) if (Number.isFinite(s?.startTime) && s.startTime > moment) moment = s.startTime;
+      const r = await st.noterNulsRecus(ids, moment, revenus);
+      if (r.ok) return r.data;
+      console.error('progress-service | réception des lieux nuls non notée, aucun blocage | %s', r.error);
+    } catch (e) { console.error('progress-service | réception des lieux nuls illisible, aucun blocage', e); }
+    return {};
+  }
+
   /** Message du Worker de rejeu (sorties avec type d'activité et durée, département de chaque zone, date du jour). */
   function replayPayload(/** @type {any} */ model, /** @type {any[]} */ sorties, /** @type {number} */ nowS, /** @type {any[]} */ photoSort = []) {
     return {
       cfg: ctx.cfg,
       raster: { nx: model.raster.nx, ny: model.raster.ny, cx0: model.raster.cx0 ?? 0, cy0: model.raster.cy0 ?? 0, rowOffset: model.raster.rowOffset, xEnd: model.raster.xEnd, zone: model.raster.zone },
-      nZones: model.zones.length, pois: model.pois,
+      nZones: model.zones.length, pois: model.poisTous ?? model.pois, // lieux nuls compris : le rejeu dit lesquels sont acquis
       zoneDepts: model.zones.map((/** @type {any} */ z) => (z && typeof z.dept === 'string' ? z.dept : null)),
       todayS: nowS,
       sorties: sorties.map((s) => ({ id: s.id, startTime: s.startTime ?? null, track: s.track, modeOverride: s.modeOverride ?? null, activityTypeRaw: s.activityTypeRaw ?? null, durationS: s.durationS ?? null }))
@@ -223,7 +244,7 @@ export function createProgressService(ctx) {
         const { gridForConfig } = await import('../core/grid-bands.js');
         const g = gridForConfig(payload.cfg);
         if (!g.ok) return bad('grille invalide : ' + g.error);
-        const r = replayProgress({ sorties: payload.sorties, grid: g.data, raster: payload.raster, zones: new Array(payload.nZones).fill(null), pois: payload.pois, zoneDepts: payload.zoneDepts, todayS: payload.todayS }, payload.cfg);
+        const r = replayProgress({ sorties: payload.sorties, grid: g.data, raster: payload.raster, zones: new Array(payload.nZones).fill(null), pois: payload.pois, zoneDepts: payload.zoneDepts, todayS: payload.todayS, nulsRecus: payload.nulsRecus }, payload.cfg);
         return r.ok ? { ok: true, error: null, data: r.data } : bad(r.error);
       }
       if (res.fatal) return bad(res.fatal);
@@ -261,7 +282,7 @@ export function createProgressService(ctx) {
       // Empreintes dérivées des fichiers publiés (posées par main.js) ; sans elles, calcul sur les données chargées.
       if (model.signatures) { poiSigCache = model.signatures.poiSig; zonesSigCache = model.signatures.zonesSig; }
       if (poiSigCache === null) {
-        const h = await contentHash(new TextEncoder().encode(JSON.stringify(model.pois)));
+        const h = await contentHash(new TextEncoder().encode(JSON.stringify(model.poisTous ?? model.pois)));
         if (!h.ok) return bad(h.error);
         poiSigCache = h.data;
       }
@@ -279,13 +300,14 @@ export function createProgressService(ctx) {
         titles: ctx.cfg.titles, streak: ctx.cfg.streak, week: weekKey(nowS), ski: ctx.cfg.ski, photos: ph.data.on && ph.data.nPhotos > 0 ? ph.data.signature : undefined,
       });
       if (!k.ok) return bad(k.error);
+      const nulsRecus = await recusDesNuls(st, model, sorties.concat(ph.data.sorties ?? []));
       if (!opts.force) {
         const c = await readRawCache();
         if (c.ok && c.data && c.data.key === k.data) {
           return { ok: true, error: null, data: { result: avecBonus(c.data.result), fromCache: true, key: k.data, nSorties: sorties.length, ms: performance.now() - t0 } };
         }
       }
-      const rr = await runReplay(replayPayload(model, sorties, nowS, ph.data.sorties));
+      const rr = await runReplay({ ...replayPayload(model, sorties, nowS, ph.data.sorties), nulsRecus });
       if (!rr.ok) return bad(rr.error);
       const slim = slimResult(rr.data);
       // L'écriture du cache est utile mais pas indispensable : un échec est loggé, le résultat reste utilisable.
@@ -329,7 +351,7 @@ export function createProgressService(ctx) {
       // Empreintes dérivées des fichiers publiés (posées par main.js) ; sans elles, calcul sur les données chargées.
       if (model.signatures) { poiSigCache = model.signatures.poiSig; zonesSigCache = model.signatures.zonesSig; }
       if (poiSigCache === null) {
-        const h = await contentHash(new TextEncoder().encode(JSON.stringify(model.pois)));
+        const h = await contentHash(new TextEncoder().encode(JSON.stringify(model.poisTous ?? model.pois)));
         if (!h.ok) return bad(h.error);
         poiSigCache = h.data;
       }
@@ -346,8 +368,9 @@ export function createProgressService(ctx) {
         sorties: sorties.map((s) => [s.id, s.modeOverride ?? null]), ski: ctx.cfg.ski, photos: ph.data.on && ph.data.nPhotos > 0 ? ph.data.signature : undefined,
       });
       if (!k.ok) return bad(k.error);
+      const nulsRecus = await recusDesNuls(st, model, sorties.concat(ph.data.sorties ?? []));
       if (discMemo && discMemo.key === k.data) return { ok: true, error: null, data: discMemo.map };
-      const rr = await runReplay(replayPayload(model, sorties, nowSec(), ph.data.sorties));
+      const rr = await runReplay({ ...replayPayload(model, sorties, nowSec(), ph.data.sorties), nulsRecus });
       if (!rr.ok) return bad(rr.error);
       /** @type {Map<string,{date:string|null,startTime:number|null,km:number|null,sortieId:string}>} */
       const map = new Map();

@@ -130,6 +130,17 @@ export function setupShell(ctx) {
     // Accueil : facultatif, la barre reste utilisable sans lui. `app.n2Home` est rappelé par main.js quand la découverte change.
     const home = setupHome({ app: ctx.app, dock, before: bar, openChercher: () => entree('chercher') });
     if (home.ok) ctx.app.n2Home = home.data; else console.error('ui2/shell | accueil indisponible | %s', home.error);
+    // Pastille orange sur « Chercher » tant qu'une récompense d'itinéraire n'est pas dévoilée.
+    try {
+      const rec = ctx.app.recompenses;
+      const marquer = () => {
+        const attend = !!rec?.itinerairesAFeter?.().size;
+        findBtn.classList.toggle('n2-recompense', attend);
+        if (attend) findBtn.setAttribute('aria-label', 'Chercher : une récompense à dévoiler'); else findBtn.removeAttribute('aria-label');
+      };
+      rec?.abonner(marquer);
+      marquer();
+    } catch (e) { console.error('ui2/shell | pastille de récompense indisponible', e); }
     // Fête des récompenses d'itinéraire : facultative, sans elle les communes déjà ouvertes restent dévoilées.
     try {
       const fete = setupRecompense({ app: ctx.app, n2, busyReason: ctx.busyReason });

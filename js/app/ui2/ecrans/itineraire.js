@@ -56,14 +56,14 @@ export default function ecran(ctx) {
       if (g.pretes.length && e.sortie) {
         h.append(creer('p', { classe: 'n2-fort', texte: 'Réussi : ta récompense attend l\'arrêt de la sortie.' }));
       } else if (g.pretes.length) {
-        const b = bouton('n2-btn', g.communes.length ? 'Dévoiler la récompense' : `Recevoir +${g.xp} XP`, () => fete.proposer(g.id));
+        const b = bouton('n2-btn', g.communes.length || g.contours.length ? 'Dévoiler la récompense' : `Recevoir +${g.xp} XP`, () => fete.proposer(g.id));
         h.append(creer('p', { classe: 'n2-fort', texte: 'Réussi : ta récompense t\'attend.' }), b);
       } else if (g.attente.length) {
         h.append(creer('p', { classe: 'n2-sous', texte: 'Réussi : installe la région pour lever le voile.' }), bouton('n2-lien', 'Voir les régions', () => presser(n2, 'btn-regions')));
       }
     }
     if (e.restants > 0) h.append(creer('p', { classe: 'n2-sous', texte: `Encore ${e.restants} tracé${e.restants > 1 ? 's' : ''} à réussir pour ouvrir la zone.` }));
-    if (e.revoir.length && !e.sortie) h.append(bouton('n2-lien', 'Revoir le voile se lever', () => { void fete.revoir(id); }));
+    if ((e.revoir.length || e.zoneOuverte) && !e.sortie) h.append(bouton('n2-lien', 'Revoir le voile se lever', () => { void fete.revoir(id); }));
   }
 
   /** Portions dans l'ordre, chacune avec son point kilométrique. @param {HTMLElement} h @param {any} route @param {any} res */

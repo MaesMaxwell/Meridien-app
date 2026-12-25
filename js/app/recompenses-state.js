@@ -48,7 +48,7 @@ export function createRecompensesState(ctx) {
       const model = ctx.getModel();
       let change = false;
       if (model) {
-        const r = model.setOffertes(ev.communes);
+        const r = model.setOffertes(ev.communes, ev.actives.flatMap((a) => a.contours ?? []));
         if (r.ok) change = r.data.changed; else console.error('recompenses-state | communes non appliquées | %s', r.error);
       }
       const b = bonusRecompenses(ev.actives, ctx.cfg);
@@ -88,6 +88,30 @@ export function createRecompensesState(ctx) {
     return true;
   }
 
+  /**
+   * Ouvertures dont l'évaluation montre plus que ce qui est en base (communes ou contours publiés depuis) ; null s'il n'y en a pas.
+   * @param {any} stocke état lu en base @returns {import('../core/recompenses.js').Etat|null}
+   */
+  function agrandies(stocke) {
+    const etat = etatVide();
+    for (const a of ev?.actives ?? []) {
+      const o = stocke?.ouvertes?.[a.cle];
+      if (!o || (a.communes.every((c) => o.communes.includes(c)) && (a.contours?.length ?? 0) <= (o.contours?.length ?? 0))) continue;
+      etat.ouvertes[a.cle] = { ...o, communes: a.communes, ...(a.contours ? { contours: a.contours } : {}) };
+    }
+    return Object.keys(etat.ouvertes).length > 0 ? etat : null;
+  }
+
+  /** Étape d’écriture après une lecture : un échec est journalisé, l’affichage reste. @param {any} st @param {any} stocke */
+  async function garderAjouts(st, stocke) {
+    try {
+      const ajout = agrandies(stocke);
+      if (!ajout) return;
+      const w = await st.agrandirRecompenses(ajout);
+      if (!w.ok) console.error('recompenses-state | ajouts publiés non enregistrés | %s', w.error);
+    } catch (e) { console.error('recompenses-state | ajouts publiés non enregistrés', e); }
+  }
+
   /** Relit la base et recalcule, puis applique (sauf pendant une fête). @returns {Promise<{ok:boolean, error:string|null, data:any}>} */
   function refresh() {
     return enFile(async () => {
@@ -100,6 +124,7 @@ export function createRecompensesState(ctx) {
         await lireNoms();
         if (!evaluer(e.data)) return bad('évaluation des récompenses impossible');
         appliquer();
+        await garderAjouts(st, e.data);
         prevenir();
         return ok();
       } catch (e) { console.error('recompenses-state | mise à jour impossible', e); return bad(msg(e)); }
@@ -110,8 +135,8 @@ export function createRecompensesState(ctx) {
    * Enregistre l'ouverture des récompenses demandées (celles dont la région manque sont laissées de côté). L'écran n'est mis à
    * jour qu'à l'appel suivant de `reprendre` si `suspendre` a été appelé.
    * @param {string[]} cles
-   * @returns {Promise<{ok:true,error:null,data:{communes:string[], xp:number, ouvertes:number}}|{ok:false,error:string,data:null}>}
-   *   communes : celles qu'aucune récompense active n'offrait encore
+   * @returns {Promise<{ok:true,error:null,data:{communes:string[], xp:number, ouvertes:number, contours?:number[][][]}}|{ok:false,error:string,data:null}>}
+   *   communes : celles qu'aucune récompense active n'offrait encore ; contours : zones dessinées ouvertes
    */
   function ouvrir(cles) {
     return enFile(async () => {
@@ -121,7 +146,9 @@ export function createRecompensesState(ctx) {
         const items = ev.aFeter.filter((x) => cles.includes(x.cle) && !x.enAttente);
         if (items.length === 0) return bad('plus rien à dévoiler');
         const date = ctx.nowMs ? ctx.nowMs() : Date.now();
-        let etat = etatVide();
+        // Les ajouts publiés aux récompenses déjà ouvertes sont écrits avec l'ouverture (seul chemin si la base a une entrée abîmée).
+        const lu = await st.getRecompenses();
+        let etat = (lu.ok ? agrandies(lu.data) : null) ?? etatVide();
         for (const x of items) {
           const o = ouvrirRecompense(etat, x, date);
           if (!o.ok) return bad(o.error);
@@ -130,11 +157,15 @@ export function createRecompensesState(ctx) {
         const w = await st.mergeRecompenses(etat);
         if (!w.ok) { console.error('recompenses-state | ouverture non enregistrée | %s', w.error); return bad(w.error); }
         const communes = [...new Set(items.flatMap((x) => x.nouvelles))];
-        const xp = items.reduce((n, x) => n + (x.type === 'parc' ? ctx.cfg.recompenses.xpParc : ctx.cfg.recompenses.xpPortion), 0);
+        // XP gagnée = bonus après moins bonus avant : les cas sans XP (parc déjà ouvert, portion unique) sont ainsi respectés.
+        const avant = bonusRecompenses(ev.actives, ctx.cfg);
         if (!evaluer(w.data)) return bad('évaluation des récompenses impossible');
+        const apres = bonusRecompenses(/** @type {any} */ (ev).actives, ctx.cfg);
+        const xp = avant.ok && apres.ok ? apres.data.xp - avant.data.xp : 0;
         appliquer();
         prevenir();
-        return ok({ communes, xp, ouvertes: items.length });
+        const contours = items.flatMap((x) => x.contours ?? []);
+        return ok({ communes, xp, ouvertes: items.length, ...(contours.length ? { contours } : {}) });
       } catch (e) { console.error('recompenses-state | ouverture impossible', e); return bad(msg(e)); }
     });
   }
@@ -148,6 +179,17 @@ export function createRecompensesState(ctx) {
     /** Dernière évaluation ; null tant qu'aucun calcul n'a abouti. */
     evaluation: () => ev,
     table: () => table,
+    /** Itinéraires dont une récompense n'est pas encore dévoilée (pastille orange). @returns {Set<string>} */
+    itinerairesAFeter() {
+      try {
+        const out = new Set();
+        for (const x of ev?.aFeter ?? []) {
+          if (x.type === 'parc') for (const id of x.exploits ?? []) out.add(id);
+          else if (x.route) out.add(x.route);
+        }
+        return out;
+      } catch (e) { console.error('recompenses-state | récompenses en attente illisibles', e); return new Set(); }
+    },
     /** Bonus d'XP des récompenses actives, pour le service de progression. */
     bonus: () => bonus,
     /** Nom publié d'un itinéraire, sinon null. @param {string} id */
@@ -157,9 +199,9 @@ export function createRecompensesState(ctx) {
       try {
         const out = new Set();
         for (const cle of ev?.offertes.get(code) ?? []) {
-          if (cle.startsWith('parc:')) {
-            for (const id of table?.parcs.find((p) => p.id === cle.slice(5))?.exploits ?? []) out.add(noms.get(id) ?? 'un itinéraire');
-          } else out.add(noms.get(cle.split('|')[0]) ?? 'un itinéraire');
+          const a = ev?.actives.find((x) => x.cle === cle);
+          // Parc : ses exploits exigés (le parc peut ne plus être publié) ; portion ou zone : son itinéraire.
+          for (const id of a?.type === 'parc' ? a.exploits ?? [] : [a?.route ?? '']) out.add(noms.get(id) ?? 'un itinéraire');
         }
         return [...out];
       } catch (e) { console.error('recompenses-state | origine de la commune illisible | code=%s', code, e); return []; }

@@ -5,7 +5,7 @@
  * ne sont sur la carte que tant que l'écran est affiché.
  */
 import { creer, etat } from '../ecran.js';
-import { agir, ligne, majuscule, onglets } from './commun.js';
+import { agir, ligne, majuscule, onglets, pastille } from './commun.js';
 import { fermerZones, modeTraces } from './l4.js';
 import { bandeau, copieLocale, famille, pct, surveiller } from './itineraires-etat.js';
 import { routeKm, routeRows } from '../../routes-view.js';
@@ -27,6 +27,7 @@ export default function ecran(ctx) {
   /** @type {number[]|null} */ let boite = null;
   /** @type {any} */ let attente = 0;
   /** @type {(()=>void)|null} */ let lacher = null;
+  /** @type {(()=>void)|null} */ let suivi = null;
 
   /** Recalcule la zone et le filtre de la carte. Feuille en plein écran : la dernière zone vue est gardée. @returns {boolean} changée */
   function situer() {
@@ -67,8 +68,8 @@ export default function ecran(ctx) {
   /** @param {HTMLElement} h @param {any} rang */
   function rangee(h, { route, res }) {
     const n = route.portions.length, ratio = res ? res.ratio : 0;
-    h.append(ligne({ titre: route.name, valeur: `${pct(ratio)} %`, part: ratio, ouvrir: () => n2.go('itineraire', { id: route.id }),
-      sous: `${route.ref} · ${majuscule(famille(route.families))} · ${routeKm(route.lenM)} · ${res ? res.portionsDone : 0} / ${n} portion${n > 1 ? 's' : ''}${res?.done ? ' · terminé' : ''}` }));
+    h.append(pastille(app, route.id, ligne({ titre: route.name, valeur: `${pct(ratio)} %`, part: ratio, ouvrir: () => n2.go('itineraire', { id: route.id }),
+      sous: `${route.ref} · ${majuscule(famille(route.families))} · ${routeKm(route.lenM)} · ${res ? res.portionsDone : 0} / ${n} portion${n > 1 ? 's' : ''}${res?.done ? ' · terminé' : ''}` })));
   }
 
   function dessiner() {
@@ -113,12 +114,14 @@ export default function ecran(ctx) {
       dessiner();
       arret = surveiller(app, dessiner);
       lacher = observer();
+      suivi = app.recompenses?.abonner?.(() => agir('pastilles des itinéraires', dessiner)) ?? null;
       plusTard(); // la feuille n'est en place qu'après le montage
     },
     actualiser() { dessiner(); },
     demonter() {
       arret?.(); arret = null;
       lacher?.(); lacher = null;
+      suivi?.(); suivi = null;
       modeTraces(app, false);
       hote = null;
       agir('retrait des tracés', () => app.routesLayer?.hide());
