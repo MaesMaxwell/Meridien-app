@@ -39,14 +39,53 @@ export function buildRouteFeatures(data, result, routeId) {
   return { type: 'FeatureCollection', features };
 }
 
+/** Le segment [x1,y1]-[x2,y2] touche-t-il le rectangle ? (découpage de Liang-Barsky) */
+function segmentDans(x1, y1, x2, y2, /** @type {number[]} */ [ouest, sud, est, nord]) {
+  let t0 = 0, t1 = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - ouest], [dx, est - x1], [-dy, y1 - sud], [dy, nord - y1]]) {
+    if (p === 0) { if (q < 0) return false; continue; } // parallèle à ce bord et dehors
+    const t = q / p;
+    if (p < 0) { if (t > t0) t0 = t; } else if (t < t1) t1 = t;
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** Emprise [minLon, minLat, maxLon, maxLat] qui recouvre au moins en partie le rectangle. */
+const seRecoupent = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1];
+
+/**
+ * Itinéraires dont le TRACÉ passe dans le rectangle (pur). L'emprise ne sert qu'à écarter vite : un grand itinéraire peut entourer
+ * le rectangle sans y passer.
+ * @param {any} data données chargées (`loadRoutes`) @param {number[]} boite [ouest, sud, est, nord] en degrés
+ * @returns {{ok:boolean, error:string|null, data:string[]|null}} data : identifiants, dans l'ordre des données
+ */
+export function routesInBounds(data, boite) {
+  try {
+    if (!Array.isArray(boite) || boite.length !== 4 || !boite.every(Number.isFinite)) throw new Error('rectangle invalide');
+    const ids = data.routes.filter((/** @type {any} */ r) => r.portions.some((/** @type {any} */ p) => {
+      if (p.ext && !seRecoupent(p.ext, boite)) return false;
+      // Points publiés en [lat, lon].
+      return p.pts.some((/** @type {number[]} */ q, /** @type {number} */ i) => i > 0 && segmentDans(p.pts[i - 1][1], p.pts[i - 1][0], q[1], q[0], boite));
+    })).map((/** @type {any} */ r) => r.id);
+    return { ok: true, error: null, data: ids };
+  } catch (e) {
+    console.error('routes-layer | itinéraires de la zone introuvables | boite=%s', boite, e);
+    return { ok: false, error: e instanceof Error ? e.message : String(e), data: null };
+  }
+}
+
 /**
  * @param {{map:any, getSnapshot:()=>any, getData:()=>Promise<any>}} ctx
- * @returns {{show:(f:{routeId:string|null})=>void, extents:()=>number[][], hide:()=>void, refresh:()=>void, stats:()=>{n:number, shown:boolean}}}
+ * @returns {{show:(f:{routeId:string|null})=>void, only:(ids:string[]|null)=>void, extents:()=>number[][], hide:()=>void, refresh:()=>void, stats:()=>{n:number, shown:boolean}}}
  */
 export function setupRoutesLayer(ctx) {
   const map = ctx.map;
   let ready = false, failed = false, shown = false, seq = 0, n = 0;
   /** @type {string|null} */ let routeId = null;
+  /** itinéraires à dessiner quand aucun n'est ouvert en fiche (null : tous) */
+  /** @type {string[]|null} */ let seul = null;
   /** dernières données peintes, pour connaître l'emprise des tracés affichés */
   /** @type {any} */ let last = null;
 
@@ -91,7 +130,10 @@ export function setupRoutesLayer(ctx) {
       if (!r.ok) { console.error('routes-layer | données indisponibles | %s', r.error); return; }
       if (!ensure()) return;
       last = r.data;
-      setData(buildRouteFeatures(r.data, snap.result, routeId));
+      const fc = buildRouteFeatures(r.data, snap.result, routeId);
+      // La fiche montre toujours son itinéraire : le filtre ne vaut que pour la vue d'ensemble.
+      if (routeId === null && seul) { const g = new Set(seul); fc.features = fc.features.filter((f) => g.has(f.properties.route)); }
+      setData(fc);
       setVisible(true);
     } catch (e) { console.error('routes-layer | tracé des itinéraires impossible', e); }
   }
@@ -99,7 +141,23 @@ export function setupRoutesLayer(ctx) {
   return {
     /** Affiche tous les itinéraires, ou le seul ouvert en fiche. @param {{routeId:string|null}} f */
     show(f) { shown = true; routeId = f.routeId; void paint(); },
-    /** Emprises des tracés affichés (vide si la couche est masquée ou pas encore peinte). */
+    /**
+     * Limite la vue d'ensemble à ces itinéraires (null : tous). Oublié par `hide()`. Ne redessine que si la liste change.
+     * Une entrée qui n'est ni un tableau ni null est journalisée et ignorée : le filtre en place reste.
+     * @param {string[]|null} ids
+     */
+    only(ids) {
+      try {
+        if (ids !== null && !Array.isArray(ids)) { console.error('routes-layer | filtre refusé : ni tableau ni null | ids=%s', ids); return; }
+        if (String(ids) === String(seul) && (ids === null) === (seul === null)) return;
+        seul = ids ? [...ids] : null;
+        if (shown) void paint();
+      } catch (e) { console.error('routes-layer | filtre des itinéraires impossible', e); }
+    },
+    /**
+     * Emprises des tracés de la vue (vide si la couche est masquée ou pas encore peinte). `only()` ne les réduit pas : le recentrage
+     * doux de la carte doit laisser aller vers un itinéraire hors de la zone affichée.
+     */
     extents() {
       try {
         if (!shown || !last) return [];
@@ -108,7 +166,7 @@ export function setupRoutesLayer(ctx) {
     },
     /** Retire les tracés. */
     hide() {
-      shown = false; seq++;
+      shown = false; seq++; seul = null;
       try { if (ready) { setVisible(false); setData({ type: 'FeatureCollection', features: [] }); } } catch (e) { console.error('routes-layer | masquage impossible', e); }
     },
     /** Nouvel état : redessine si la couche est affichée. */

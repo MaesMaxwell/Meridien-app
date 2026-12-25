@@ -30,6 +30,27 @@ export function centreVisible(map) {
 }
 
 /**
+ * Rectangle de la carte visible au-dessus de la feuille (la carte ne tourne pas : deux coins suffisent).
+ * @param {any} map
+ * @returns {number[]|null} [ouest, sud, est, nord] ; null : pas de feuille, feuille presque pleine ou mesure impossible
+ */
+export function empriseVisible(map) {
+  try {
+    const feuille = document.getElementById('n2-ecran');
+    if (!feuille || feuille.hidden) return null;
+    const boite = map.getContainer().getBoundingClientRect();
+    const bas = Math.min(boite.height, feuille.getBoundingClientRect().top - boite.top);
+    if (!(bas >= BANDE_MINI)) return null;
+    const a = map.unproject([0, bas]), b = map.unproject([boite.width, 0]);
+    const r = [a.lng, a.lat, b.lng, b.lat];
+    return r.every(Number.isFinite) ? r : null;
+  } catch (e) {
+    console.error('ui2/centre | zone visible illisible', e);
+    return null;
+  }
+}
+
+/**
  * Centre visible, sinon centre de la carte.
  * @param {{[k:string]:any}} app @returns {{lat:number, lon:number}}
  */

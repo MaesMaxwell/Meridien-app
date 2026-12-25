@@ -1,6 +1,6 @@
 {
- "version": "d9570d62c52dc679",
- "totalBytes": 34747947,
+ "version": "1e37c5edc4df9bc9",
+ "totalBytes": 34755666,
  "files": [
   {
    "url": "config.json",
@@ -34,8 +34,8 @@
   },
   {
    "url": "css/n2/ski.css",
-   "size": 1629,
-   "sha256": "aed16785d004292fc8427857dbb9b452f47db25c2b9614e3016ed7971d10786e"
+   "size": 1814,
+   "sha256": "5ec9e390de5c9699cdfa9196e36a8467a3c6e343a27905f8b49d16da1304b590"
   },
   {
    "url": "css/n2/sortie.css",
@@ -424,8 +424,8 @@
   },
   {
    "url": "js/app/routes-layer.js",
-   "size": 6686,
-   "sha256": "9a9e949d35341064d304734d06e8403acf0b6fda47ba9f6e5606d867ba8ee687"
+   "size": 10015,
+   "sha256": "c98037601d3cfcf7f7154da7b52fee45c2a259a2c75fb7c933a95e3e96223aff"
   },
   {
    "url": "js/app/routes-service.js",
@@ -519,8 +519,8 @@
   },
   {
    "url": "js/app/ui2/centre.js",
-   "size": 1692,
-   "sha256": "3f87e2202c94a48561f98a817341f9fb6d47bdbe88b820276e22645a2500ade0"
+   "size": 2562,
+   "sha256": "d59978956a92c608beee64702ad5d66168ca894396f5410befad339f480a7310"
   },
   {
    "url": "js/app/ui2/contour.js",
@@ -599,8 +599,8 @@
   },
   {
    "url": "js/app/ui2/ecrans/itineraires.js",
-   "size": 2889,
-   "sha256": "1ff26ee747d1319215a02a960f0792d4da107943fad831f15a603b534b1a6732"
+   "size": 6224,
+   "sha256": "0140652e73f6043ab3e428c6b624e8e1e228b7c4344b61cad3e8b5951ac58bd5"
   },
   {
    "url": "js/app/ui2/ecrans/l4.js",
