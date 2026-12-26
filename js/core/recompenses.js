@@ -181,9 +181,12 @@ export function ouvrirRecompense(etat, item, date) {
 
 /**
  * Ce qui est à fêter, ce qui est actif et ce qui reste à réussir.
- * @param {{table:Table|null, cumul:{enabled:boolean, routes:any[]}|null, etat:unknown, communeConnue?:(code:string)=>boolean}} o
+ * @param {{table:Table|null, cumul:{enabled:boolean, routes:any[]}|null, etat:unknown, communeConnue?:(code:string)=>boolean,
+ *   communeTraversee?:((code:string)=>boolean)|null}} o
  *   table : fichier public (`loadRecompenses`), null s'il est indisponible ; cumul : data de `cumulerRoutes`, null si le calcul n'a pas
- *   abouti (rien n'est alors proposé ni retiré) ; communeConnue : la commune est-elle installée ? (absente : toutes le sont).
+ *   abouti (rien n'est alors proposé ni retiré) ; communeConnue : la commune est-elle installée ? (absente : toutes le sont) ;
+ *   communeTraversee : les sorties du joueur passent-elles dans la commune ? Filtre les seules communes des PORTIONS (ouvertes au
+ *   passage), jamais celles déjà en base. Absente : toutes le sont ; null : on ne sait pas (aucune portion proposée, aucun ajout).
  * @returns {{ok:true,error:null,data:Evaluation}|{ok:false,error:string,data:null}}
  */
 export function evaluerRecompenses(o) {
@@ -195,6 +198,8 @@ export function evaluerRecompenses(o) {
     const table = o.table ?? null;
     const cumul = o.cumul && o.cumul.enabled !== false && Array.isArray(o.cumul.routes) ? o.cumul : null;
     const connue = o.communeConnue ?? (() => true);
+    const passageInconnu = o.communeTraversee === null;
+    const traversee = passageInconnu ? () => false : o.communeTraversee ?? (() => true);
     const routes = new Map((cumul ? cumul.routes : []).map((r) => [r.id, r]));
     const parcs = new Map((table ? table.parcs : []).map((p) => [p.id, p]));
     const itineraires = new Map((table ? table.itineraires : []).map((i) => [i.id, i]));
@@ -226,7 +231,7 @@ export function evaluerRecompenses(o) {
       if (perdue) continue;
       // Communes ouvertes = liste publiée PLUS liste gardée à l'ouverture : une liste publiée réduite ou vidée ne referme rien.
       const publiees = parc !== null ? parcs.get(parc)?.communes : it?.type !== 'traversee' ? undefined
-        : zone !== null ? it.communes : it.portions.find((p) => p.id === portion)?.communes;
+        : zone !== null ? it.communes : it.portions.find((p) => p.id === portion)?.communes?.filter((c) => traversee(c));
       const communes = [...new Set([...(publiees ?? []), ...ouv.communes])];
       /** @type {Active} */
       const active = { cle, type: parc !== null ? 'parc' : zone !== null ? 'zone' : 'portion', route, portion, parc, communes, date: ouv.date };
@@ -251,7 +256,8 @@ export function evaluerRecompenses(o) {
         if (it.type !== 'traversee') continue;
         for (const p of it.portions) {
           const cle = it.id + '|' + p.id;
-          if (!ouvertes[cle] && reussi(it.id, p.id) === true) proposer({ cle, type: 'portion', route: it.id, portion: p.id, parc: null, nom: null, communes: [...p.communes], exploits: null });
+          // Au passage : seulement les communes traversées. Région absente : gardée, la portion attend (filtrée une fois installée).
+          if (!passageInconnu && !ouvertes[cle] && reussi(it.id, p.id) === true) proposer({ cle, type: 'portion', route: it.id, portion: p.id, parc: null, nom: null, communes: p.communes.filter((c) => !connue(c) || traversee(c)), exploits: null });
         }
         // Zone dessinée : proposée quand TOUT l'itinéraire est réussi.
         if (it.zone && !ouvertes['zone:' + it.id] && reussi(it.id, null) === true) {

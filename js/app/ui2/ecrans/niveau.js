@@ -10,7 +10,7 @@ import { fmtInt } from '../../format.js';
 /** @param {string} id */
 const $ = (id) => /** @type {any} */ (document.getElementById(id));
 
-const DETAILS = /** @type {Record<string,string>} */ ({ niveau: 'XP et records', temps: 'Temps forts', villes: 'Villes maîtrisées', bonus: 'Bonus actifs' });
+const DETAILS = /** @type {Record<string,string>} */ ({ niveau: 'XP et records', temps: 'Temps forts', villes: 'Communes maîtrisées', bonus: 'Bonus actifs' });
 
 /** @param {{app:{[k:string]:any}, n2:any}} ctx */
 export default function ecran(ctx) {

@@ -66,7 +66,7 @@ export function chipText(d) {
     const n = d.toMaster;
     if (n !== null && n !== undefined) {
       if (n <= 0 || d.mastered) parts.push('toutes maîtrisées');
-      else parts.push(`${n} ville${n > 1 ? 's' : ''} à maîtriser`);
+      else parts.push(`${n} commune${n > 1 ? 's' : ''} à maîtriser`);
     }
   } else {
     const n = d.poiLeft;

@@ -75,6 +75,20 @@ export function createRecompensesState(ctx) {
     } catch (e) { console.error('recompenses-state | noms des itinéraires illisibles', e); }
   }
 
+  /**
+   * « La commune est-elle traversée par les sorties ? » d'après le modèle ; null si on ne sait pas (journalisé si le modèle existe).
+   * @param {any} model @returns {((code:string)=>boolean)|null}
+   */
+  function lireTraversees(model) {
+    if (!model) return null;
+    try {
+      const r = model.communesTraversees();
+      if (r.ok) return (c) => r.data.has(c);
+      console.error('recompenses-state | communes traversées illisibles | %s', r.error);
+    } catch (e) { console.error('recompenses-state | communes traversées illisibles', e); }
+    return null;
+  }
+
   /** Évalue à partir d'un état de base ; rend false si le calcul échoue (l'évaluation précédente est gardée). @param {unknown} etat */
   function evaluer(etat) {
     const model = ctx.getModel();
@@ -82,7 +96,7 @@ export function createRecompensesState(ctx) {
     // Commune « connue » : sa région est installée. Sans zones, on ne sait pas : rien à fêter.
     const codes = new Set();
     for (const z of model?.zones ?? []) if (z && z.absent !== true && typeof z.code === 'string') codes.add(z.code);
-    const r = evaluerRecompenses({ table, cumul: s?.result ?? null, etat, communeConnue: (c) => codes.has(c) });
+    const r = evaluerRecompenses({ table, cumul: s?.result ?? null, etat, communeConnue: (c) => codes.has(c), communeTraversee: lireTraversees(model) });
     if (!r.ok) { console.error('recompenses-state | évaluation impossible | %s', r.error); return false; }
     ev = model ? r.data : { ...r.data, aFeter: [] };
     return true;

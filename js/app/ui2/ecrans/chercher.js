@@ -154,7 +154,7 @@ export default function ecran(ctx) {
         const n = tree.nodes.get(id), a = agg.data.get(id);
         if (!n || !a || n.kind === 'region') continue;
         const cle = id;
-        h.append(ligne({ titre: n.shortName || n.name, sous: n.kind === 'dept' ? 'Département' : 'Groupe' + (a.masterable ? ` · ${a.masterable} villes à maîtriser` : ''),
+        h.append(ligne({ titre: n.shortName || n.name, sous: n.kind === 'dept' ? 'Département' : 'Groupe' + (a.masterable ? ` · ${a.masterable} communes à maîtriser` : ''),
           valeur: a.pct === null ? '—' : fmtPct(a.pct), ouvrir: () => versNoeud(cle) }));
       }
     }

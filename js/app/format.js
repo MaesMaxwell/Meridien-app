@@ -108,7 +108,7 @@ export function gainText(g) {
   if (g.pois > 0) bits.push(`${fmtInt(g.pois)} lieu${g.pois > 1 ? 'x' : ''} de plus`);
   if (g.zonesTouched > 0) bits.push(`${fmtInt(g.zonesTouched)} commune${g.zonesTouched > 1 ? 's' : ''} touchée${g.zonesTouched > 1 ? 's' : ''}`);
   if (g.zonesEntered > 0) bits.push(`dont ${fmtInt(g.zonesEntered)} nouvelle${g.zonesEntered > 1 ? 's' : ''} première${g.zonesEntered > 1 ? 's' : ''} visite${g.zonesEntered > 1 ? 's' : ''}`);
-  if ((g.masteries ?? 0) > 0) bits.push(`${fmtInt(/** @type {number} */ (g.masteries))} ville${/** @type {number} */ (g.masteries) > 1 ? 's' : ''} maîtrisée${/** @type {number} */ (g.masteries) > 1 ? 's' : ''}`);
+  if ((g.masteries ?? 0) > 0) bits.push(`${fmtInt(/** @type {number} */ (g.masteries))} commune${/** @type {number} */ (g.masteries) > 1 ? 's' : ''} maîtrisée${/** @type {number} */ (g.masteries) > 1 ? 's' : ''}`);
   return bits.join(', ');
 }
 
@@ -116,7 +116,7 @@ export function gainText(g) {
 export const MONTHS_FR = Object.freeze(['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']);
 
 /** Libellés des sources d'XP. */
-export const XP_SOURCE_LABELS = Object.freeze({ cells: 'Découverte de terrain neuf', effort: 'Effort (distance à pied / vélo)', poi: 'Premiers passages aux lieux', zone: 'Premières visites de communes', mastery: 'Villes maîtrisées' });
+export const XP_SOURCE_LABELS = Object.freeze({ cells: 'Découverte de terrain neuf', effort: 'Effort (distance à pied / vélo)', poi: 'Premiers passages aux lieux', zone: 'Premières visites de communes', mastery: 'Communes maîtrisées' });
 
 /**
  * Complément de nom pour un pourcentage calculé sur TOUTES les zones chargées (ex. souvenirs : Σ souvenirs / Σ accessibles de chaque morceau

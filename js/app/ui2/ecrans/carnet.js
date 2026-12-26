@@ -37,7 +37,7 @@ export default function ecran(ctx) {
   function entete(h) {
     const lv = app.progress?.getResult?.()?.level;
     const rang = creer('div', { classe: 'n2-carnet-tete' });
-    if (app.progress) rang.append(ligne({ titre: lv ? `Niveau ${lv.level}` : 'Niveau et records', sous: 'Temps forts, records, villes', part: lv ? (lv.isMax ? 1 : lv.progress) : undefined, ouvrir: () => n2.go('niveau') }));
+    if (app.progress) rang.append(ligne({ titre: lv ? `Niveau ${lv.level}` : 'Niveau et records', sous: 'Temps forts, records, communes', part: lv ? (lv.isMax ? 1 : lv.progress) : undefined, ouvrir: () => n2.go('niveau') }));
     rang.append(bouton('n2-lien', 'Réglages', () => n2.go('reglages')));
     h.append(rang);
     if (sauvegarde) h.append(bouton('n2-lien n2-sauvegarde', sauvegarde, () => n2.go('donnees', { section: 'sauvegarde' })));

@@ -462,7 +462,7 @@ export function setupLiveUi(ctx) {
           const c = po.data.counts[z]; if (!c) continue;
           let liveN = 0; for (const zz of foundLive.values()) if (zz === z) liveN++;
           if (isMastered(c.total, c.found + liveN, ctx.cfg.zones.masteryMinPoi) && !isMastered(c.total, c.found + liveN - ids.filter((i) => foundLive.get(i) === z).length, ctx.cfg.zones.masteryMinPoi)) {
-            t += ` · Ville maîtrisée : ${model.zones[z].name} ! (confirmée à l'enregistrement)`;
+            t += ` · Commune maîtrisée : ${model.zones[z].name} ! (confirmée à l'enregistrement)`;
           }
         }
       }

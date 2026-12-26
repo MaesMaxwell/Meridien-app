@@ -158,7 +158,7 @@ export function setupMasteryView(ctx) {
       if (!model || !st || zones.length === 0) return;
       let xp = 0;
       for (const z of zones) xp += ctx.cfg.xp.masteryBase + ctx.cfg.xp.masteryPerPoi * st[z].total;
-      const text = zones.length === 1 ? `${model.zones[zones[0]].name} maîtrisée ! +${fmtInt(xp)} XP` : `${zones.length} villes maîtrisées ! +${fmtInt(xp)} XP`;
+      const text = zones.length === 1 ? `${model.zones[zones[0]].name} maîtrisée ! +${fmtInt(xp)} XP` : `${zones.length} communes maîtrisées ! +${fmtInt(xp)} XP`;
       showToast(text, { kind: 'mastery', ms: 6000 });
       pulsing++; applyVisibility();
       for (const z of zones) setState(z, { pulse: true });

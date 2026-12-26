@@ -262,7 +262,7 @@ export function setupProgressUi(ctx) {
       const ms = ctx.getMasterySummary ? ctx.getMasterySummary() : null;
       const tiles = el('div', 'stat-tiles');
       // La tuile « villes maîtrisées » ouvre la feuille du même nom (total + détail par département).
-      const t1 = el(sheet ? 'button' : 'div', 'stat-tile gold'); if (sheet) { const b1 = /** @type {HTMLButtonElement} */ (t1); b1.type = 'button'; b1.id = 'btn-villes'; b1.addEventListener('click', () => openSheet('Villes maîtrisées', renderSheetVilles)); } t1.append(el('strong', '', String(ms ? ms.mastered : r.masteredZones.length)), el('span', '', ms ? `villes maîtrisées sur ${fmtInt(ms.masterable)}` : 'villes maîtrisées'));
+      const t1 = el(sheet ? 'button' : 'div', 'stat-tile gold'); if (sheet) { const b1 = /** @type {HTMLButtonElement} */ (t1); b1.type = 'button'; b1.id = 'btn-villes'; b1.addEventListener('click', () => openSheet('Communes maîtrisées', renderSheetVilles)); } t1.append(el('strong', '', String(ms ? ms.mastered : r.masteredZones.length)), el('span', '', ms ? `communes maîtrisées sur ${fmtInt(ms.masterable)}` : 'communes maîtrisées'));
       const t2 = el('div', 'stat-tile'); t2.append(el('strong', '', fmtInt(r.discoveredPoiCount ?? 0)), el('span', '', 'lieux découverts'));
       tiles.append(t1, t2);
 
@@ -317,7 +317,7 @@ export function setupProgressUi(ctx) {
     }
     const sel = /** @type {HTMLSelectElement} */ (document.createElement('select'));
     sel.setAttribute('aria-label', 'Filtrer les temps forts');
-    for (const [v, t] of [['levels', 'Niveaux'], ['cities', 'Villes'], ['all', 'Tout']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
+    for (const [v, t] of [['levels', 'Niveaux'], ['cities', 'Communes'], ['all', 'Tout']]) { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); }
     sel.value = filter;
     sel.addEventListener('change', () => { filter = /** @type {any} */ (sel.value); monthsShown = MONTHS_STEP; redessiner(host, renderSheetTempsForts); });
     host.appendChild(sel);
@@ -355,7 +355,7 @@ export function setupProgressUi(ctx) {
     if (r.recompenses) dl.append(el('dt', '', 'Récompenses d\'itinéraire'), el('dd', '', fmtInt(r.recompenses.xp)));
     host.appendChild(dl);
     // Rappel chiffré des villes maîtrisées (même information que la pastille or, sous forme de phrase).
-    host.appendChild(el('p', 'note', ms ? `Villes maîtrisées : ${ms.mastered} / ${ms.masterable}` : `Villes maîtrisées : ${r.masteredZones.length}`));
+    host.appendChild(el('p', 'note', ms ? `Communes maîtrisées : ${ms.mastered} / ${ms.masterable}` : `Communes maîtrisées : ${r.masteredZones.length}`));
     if (!lv.isMax) {
       host.appendChild(el('div', 'kicker', 'Prochains niveaux'));
       const T = thresholds(cfg);
@@ -379,7 +379,7 @@ export function setupProgressUi(ctx) {
   function renderSheetVilles(host) {
     if (!result) return;
     const ms = ctx.getMasterySummary ? ctx.getMasterySummary() : null;
-    host.appendChild(el('p', '', ms ? `${ms.mastered} villes maîtrisées sur ${fmtInt(ms.masterable)}` : `${result.masteredZones.length} villes maîtrisées`));
+    host.appendChild(el('p', '', ms ? `${ms.mastered} communes maîtrisées sur ${fmtInt(ms.masterable)}` : `${result.masteredZones.length} communes maîtrisées`));
     const depts = ctx.getMasteryByDept ? ctx.getMasteryByDept() : [];
     if (depts.length) {
       host.appendChild(el('div', 'kicker', 'Par département'));
@@ -574,7 +574,7 @@ export function setupProgressUi(ctx) {
     const first = r.perSortie.find((/** @type {any} */ p) => p.date) ?? r.perSortie[0];
     if (first) out.push({ title: 'Ta première sortie', text: `${fmtDay(first.date)} : ${fmtKm(first.humanKm * 1000)}, +${fmtInt(first.xp)} XP`, sortieId: first.id });
     const m = r.events.find((/** @type {any} */ e) => e.type === 'mastery');
-    if (m) out.push({ title: 'Ta première ville maîtrisée', text: `${zoneName(m.zone)}, le ${fmtDay(m.date)}`, sortieId: m.sortieId });
+    if (m) out.push({ title: 'Ta première commune maîtrisée', text: `${zoneName(m.zone)}, le ${fmtDay(m.date)}`, sortieId: m.sortieId });
     const b = r.records.bestDiscovery;
     if (b) out.push({ title: 'Ta plus grosse découverte', text: `${fmtHa(b.hectares)} de terrain neuf en une sortie (${fmtDay(sm.get(b.sortieId)?.date)})`, sortieId: b.sortieId });
     for (const e of r.events) if (e.type === 'level' && e.level % 10 === 0) out.push({ title: `Niveau ${e.level}`, text: levelSentence(e, sm), sortieId: e.sortieId });

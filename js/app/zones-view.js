@@ -22,7 +22,7 @@
  * zones-data.js). Un fil d'Ariane (`#zones-crumbs`) indique le nœud courant et permet de remonter ; la liste ne montre que les
  * ENFANTS du nœud courant (groupes et communes directes peuvent se mélanger sous un département) ; toucher une ligne descend d'un
  * niveau (une commune ouvre sa fiche et recadre). Chaque ligne montre nom, %, lieux x / y, badge « Maîtrisée » ou compteur
- * « Villes maîtrisées X / Y » ; pourcentage d'un nœud = Σ explorées / Σ accessibles (core/areas.js `aggregate`, jamais une
+ * « Communes maîtrisées X / Y » ; pourcentage d'un nœud = Σ explorées / Σ accessibles (core/areas.js `aggregate`, jamais une
  * moyenne). Tris et filtres s'appliquent au niveau courant ; une recherche porte sur TOUTES les zones (départements, groupes,
  * communes). Sur la carte (vue ouverte), toucher une zone descend d'un niveau ; le voile, lui, reste communal (map-style.js).
  * Si areas.json est indisponible, la liste plate des communes d'avant le Lot 1 reste affichée (repli).
@@ -218,6 +218,16 @@ export function setupZonesView(ctx) {
     if (!s || !s.isFree()) return { ...sb, withS: false };
     const d = s.display(sb.data, model.zones);
     return { ok: true, error: null, data: d.bundle, withS: d.withSouvenirs };
+  }
+  /**
+   * Cellules d'une commune EN PARTIE couverte par une zone dessinée qui sont offertes et non parcourues (0 sinon). Lues sur les
+   * statistiques du modèle : en mode libre, les souvenirs ne doivent pas être pris pour des cases offertes.
+   * @param {ZonesModel} model @param {number} zone @returns {number}
+   */
+  function cellulesOffertes(model, zone) {
+    const sb = model.getStats();
+    const s = /** @type {any} */ (sb.ok ? sb.data.stats[zone] : null);
+    return s && !s.offert && s.parcouru !== undefined ? Math.max(0, s.explored - s.parcouru) : 0;
   }
   /** Petit libellé « +12 % » du pourcentage SOUVENIR d'une zone (mode libre éteint seulement : sinon il est déjà dans le %). @param {number} zone */
   function svZone(zone) {
@@ -592,6 +602,8 @@ export function setupZonesView(ctx) {
       const sx = /** @type {any} */ (s);
       $('zs-pct-label').textContent = (sb.withS ? 'Explorée avec souvenirs' : 'Explorée')
         + (sx.offert && s.accessible > 0 ? `, dont ${fmtPct(1 - sx.parcouru / s.accessible)} offerts` : '');
+      const offertes = cellulesOffertes(model, selected);
+      if (offertes > 0 && s.accessible > 0) $('zs-pct-label').textContent += `, dont ${fmtPct(offertes / s.accessible)} offerts`;
       const svt = svZone(selected);
       $('zs-souv-row').hidden = !svt;
       $('zs-souv').textContent = svt;
@@ -638,8 +650,11 @@ export function setupZonesView(ctx) {
     const sx = /** @type {any} */ (s);
     const ms = ctx.getMastery && ctx.getMastery() ? (ctx.getMastery().states() || [])[zi] : null;
     const offert = ms?.offert || sx.offert ? texteOffert(sx, z.code) : null;
+    // Commune en partie couverte par une zone : les cases offertes comptent dans le %, jamais dans les cellules explorées.
+    const offertes = cellulesOffertes(model, zi);
     const lignes = sx.offert ? [`${fmtInt(sx.parcouru)} cellules explorées sur ${fmtInt(s.accessible)} accessibles`] : [
-      `${fmtInt(s.explored)} cellules ${sb.withS ? 'explorées ou en souvenir' : 'explorées'} sur ${fmtInt(s.accessible)} accessibles`,
+      `${fmtInt(s.explored - offertes)} cellules ${sb.withS ? 'explorées ou en souvenir' : 'explorées'} sur ${fmtInt(s.accessible)} accessibles`,
+      ...(offertes > 0 && s.accessible > 0 ? [`${fmtPct(offertes / s.accessible)} en plus offerts par un itinéraire`] : []),
       `Reste environ ${fmtKm2(s.accessible - s.explored, ctx.cellM)} à parcourir (cellules de ${ctx.cellM} m)`,
     ];
     if (offert) lignes.push(offert);
@@ -837,7 +852,7 @@ export function setupZonesView(ctx) {
 
   /**
    * Ligne d'un nœud (département ou groupe) : nom, %, nombre de communes, lieux x / y, reste à parcourir, compteur
-   * « Villes maîtrisées X / Y » ; toucher = descendre d'un niveau.
+   * « Communes maîtrisées X / Y » ; toucher = descendre d'un niveau.
    * @param {ZonesModel} model @param {import('../core/areas.js').AreaChild} c @param {import('../core/areas.js').AreaAgg} a @param {string} [extra]
    * @returns {Ligne}
    */
@@ -848,7 +863,7 @@ export function setupZonesView(ctx) {
       lieux: a.poiTotal > 0 ? { trouves: a.poiFound, total: a.poiTotal } : null,
       detail: `${leaves} commune${leaves > 1 ? 's' : ''}` + (a.poiTotal > 0 ? ` · lieux ${a.poiFound}/${a.poiTotal}` : '')
         + ` · reste ${fmtKm2(a.accessible - a.explored, ctx.cellM)}` + (extra ? ' · ' + extra : '') + (freeNow ? ' · avec souvenirs' : ''),
-      villes: a.masterable > 0 ? `Villes maîtrisées : ${a.mastered} / ${a.masterable}` : null,
+      villes: a.masterable > 0 ? `Communes maîtrisées : ${a.mastered} / ${a.masterable}` : null,
       ouvrir: () => goTo(c.id, true),
     };
   }
@@ -1004,7 +1019,7 @@ export function setupZonesView(ctx) {
         const svSum = navId === ALL ? '' : svNode(navId);
         d.synthese = {
           large: !!svSum || freeNow, // deux lignes autorisées quand la mention souvenirs s'ajoute
-          texte: `${navId === ALL ? 'Toutes les régions' : nodeLabel(tree, navId)} : ${cur ? pctText(cur.pct) : '—'} découvert` + (freeNow ? ' avec souvenirs' : '') + (svSum ? ` · souvenirs ${svSum}` : '') + (cur && mlist ? ` · ${cur.mastered} / ${cur.masterable} villes maîtrisées` : ''),
+          texte: `${navId === ALL ? 'Toutes les régions' : nodeLabel(tree, navId)} : ${cur ? pctText(cur.pct) : '—'} découvert` + (freeNow ? ' avec souvenirs' : '') + (svSum ? ` · souvenirs ${svSum}` : '') + (cur && mlist ? ` · ${cur.mastered} / ${cur.masterable} communes maîtrisées` : ''),
           detail: cur ? `${fmtInt(cur.explored)} / ${fmtInt(cur.accessible)} cellules accessibles explorées` : '',
         };
         /** @type {import('../core/areas.js').AreaChild[]} */
@@ -1069,7 +1084,7 @@ export function setupZonesView(ctx) {
         // Une seule ligne (visible aussi feuille réduite) ; le détail (cellules) est dans l'infobulle.
         d.synthese = {
           large: null, // liste plate : la classe de la synthèse n'est pas touchée
-          texte: `${model.packs && model.packs.ids && model.packs.ids.length > 0 ? 'Régions installées' : 'Île-de-France'} : ${fmtPct(b.total.pct)} découvert` + (freeNow ? ' avec souvenirs' : '') + (msum ? ` · ${msum.mastered} / ${msum.masterable} villes maîtrisées` : ''),
+          texte: `${model.packs && model.packs.ids && model.packs.ids.length > 0 ? 'Régions installées' : 'Île-de-France'} : ${fmtPct(b.total.pct)} découvert` + (freeNow ? ' avec souvenirs' : '') + (msum ? ` · ${msum.mastered} / ${msum.masterable} communes maîtrisées` : ''),
           detail: `${fmtInt(b.total.explored)} / ${fmtInt(b.total.accessible)} cellules accessibles explorées`,
         };
         const add = (/** @type {any} */ st, /** @type {string} */ extra) => { entries.push({ s: st, extra }); };
@@ -1153,7 +1168,7 @@ export function setupZonesView(ctx) {
             const md = mdept.get(dp.dept);
             lignes.push({
               type: 'departement', dept: dp.dept, nom: `${DEPT_NAMES[/** @type {keyof typeof DEPT_NAMES} */ (dp.dept)] ?? 'Département'} (${dp.dept})`, pct: fmtPct(dp.pct), valeur: dp.pct,
-              maitrise: md ? `Villes maîtrisées : ${md.mastered} / ${md.masterable}` : null,
+              maitrise: md ? `Communes maîtrisées : ${md.mastered} / ${md.masterable}` : null,
             });
           }
         }

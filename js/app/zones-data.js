@@ -814,6 +814,28 @@ export class ZonesModel {
   }
 
   /**
+   * Communes réellement traversées par les sorties : au moins une cellule accessible explorée (les cellules offertes par une
+   * récompense ne comptent pas). Sert aux communes ouvertes au passage.
+   * @returns {{ok:true,error:null,data:Set<string>}|{ok:false,error:string,data:null}} data : codes INSEE
+   */
+  communesTraversees() {
+    try {
+      const s = this.getStats();
+      if (!s.ok) return bad(s.error);
+      /** @type {Set<string>} */ const codes = new Set();
+      for (const x of s.data.stats) {
+        const z = this.zones[x.zone];
+        // `parcouru` (présent dès qu'une récompense touche la commune) est la part réellement explorée.
+        if (z && typeof z.code === 'string' && (/** @type {any} */ (x).parcouru ?? x.explored) > 0) codes.add(z.code);
+      }
+      return { ok: true, error: null, data: codes };
+    } catch (e) {
+      console.error('zones-data | communes traversées illisibles', e);
+      return bad('communes traversées illisibles : ' + msg(e));
+    }
+  }
+
+  /**
    * Zone contenant un point (par le raster précis, pas par la géométrie des tuiles).
    * @param {number} lat @param {number} lon
    * @returns {number} indice de zone ou -1

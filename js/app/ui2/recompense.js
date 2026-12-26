@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * ui2/recompense.js — la fête d'une récompense d'itinéraire (docs/PLAN_RECOMPENSE_ITINERAIRE.md, lot R7, nouvelle interface seulement) :
- * fenêtre « Vous avez réussi <itinéraire> », puis, sur « Dévoiler », tremblement, dézoom et voile qui s'ouvre en fondu.
+ * fenêtre « Tu as réussi <itinéraire> », puis, sur « Dévoiler », tremblement, dézoom et voile qui s'ouvre en fondu.
  *  - L'ouverture est ENREGISTRÉE avant l'animation ; fermer sans appuyer n'enregistre rien, la fête reste dans la fiche de l'itinéraire.
  *  - La fenêtre ne s'ouvre seule que sur l'accueil, hors sortie, import, recalcul et chargement : une fois pour tout ce qui attend
  *    (une fenêtre par itinéraire, portions regroupées), puis à nouveau seulement pour une réussite nouvelle.
@@ -196,7 +196,7 @@ export function setupRecompense(ctx) {
       const non = el('button', 'n2-fete-plus', 'Plus tard');
       const actions = el('div', 'n2-fete-actions');
       actions.append(oui, non);
-      boite.append(el('p', 'n2-fete-kicker', 'Vous avez réussi'), el('h2', 'n2-fete-titre', nomDe(g)), texte, message, actions);
+      boite.append(el('p', 'n2-fete-kicker', 'Tu as réussi'), el('h2', 'n2-fete-titre', nomDe(g)), texte, message, actions);
       fond.append(boite);
       non.addEventListener('click', fermerFenetre);
       fond.addEventListener('click', (ev) => { if (ev.target === fond) fermerFenetre(); });

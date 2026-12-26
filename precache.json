@@ -1,6 +1,6 @@
 {
- "version": "5324efb57a757e49",
- "totalBytes": 34875722,
+ "version": "7a6a4275c41b7449",
+ "totalBytes": 34879167,
  "files": [
   {
    "url": "config.json",
@@ -249,8 +249,8 @@
   },
   {
    "url": "js/app/format.js",
-   "size": 6031,
-   "sha256": "6b72f7b608619a42a9c21719300c0efa6bb2007947899d6f5a6228da0ee25b56"
+   "size": 6035,
+   "sha256": "423ec2217c86627186883640671b4e0d19db522a1a53361cdb3d6424db7d34ed"
   },
   {
    "url": "js/app/halo-service.js",
@@ -279,8 +279,8 @@
   },
   {
    "url": "js/app/live-ui.js",
-   "size": 51962,
-   "sha256": "c051936374ea1195b9035047bbfecdd8445be19bd6139e7379231408cbef3686"
+   "size": 51964,
+   "sha256": "85e62c09763ab9e0574d098247c64bfd4bebfdab3f0f475dbd3cdd2d2b0b8d58"
   },
   {
    "url": "js/app/loading-screen.js",
@@ -304,8 +304,8 @@
   },
   {
    "url": "js/app/mastery-view.js",
-   "size": 10775,
-   "sha256": "8a102fad5f9381c70055fd8cc6fea6d4a368ff47b95d5a378744e9d48e049613"
+   "size": 10777,
+   "sha256": "ccb7dd078b062b2d738e994c0c3a187cf0fdb477303c6ecc46ed203ad6239081"
   },
   {
    "url": "js/app/migration-flow.js",
@@ -394,8 +394,8 @@
   },
   {
    "url": "js/app/progress-ui.js",
-   "size": 51520,
-   "sha256": "086a99aa167b819337e496b9bcc270d575485616f91ea61c5a3acd8bdc2c7b99"
+   "size": 51538,
+   "sha256": "3262b95c939b21ed13193de9a9dc05af2419faad55b9d0ef9954dc7305374d05"
   },
   {
    "url": "js/app/progress-worker.js",
@@ -409,8 +409,8 @@
   },
   {
    "url": "js/app/recompenses-state.js",
-   "size": 11304,
-   "sha256": "5b498c3723cad91322f6b721fc717ec3f78e7297c359499a15812cf954d8d555"
+   "size": 11931,
+   "sha256": "b3da73a4f65c74cca0b72decb2f51dedbf72e51466718baca609ade59e42835e"
   },
   {
    "url": "js/app/recompute-flow.js",
@@ -554,13 +554,13 @@
   },
   {
    "url": "js/app/ui2/ecrans/carnet.js",
-   "size": 10602,
-   "sha256": "5c10a8b2e30a02d2b1d7f743408b9b456dfac10172aa7926f16b56bdc3706778"
+   "size": 10604,
+   "sha256": "53d318e070b06aa0cfe99fd09a73b911e03f1d3a55559b793c38a45406c87d9f"
   },
   {
    "url": "js/app/ui2/ecrans/chercher.js",
-   "size": 13277,
-   "sha256": "035ac3864a76da96f57768c7928b854e7ccec20a58d6e695968c4f61da67148f"
+   "size": 13279,
+   "sha256": "b1afcced98fca4904131266a3fae1fdb1a36310874ffb2dee4c253c10a56769b"
   },
   {
    "url": "js/app/ui2/ecrans/commun.js",
@@ -639,8 +639,8 @@
   },
   {
    "url": "js/app/ui2/ecrans/niveau.js",
-   "size": 4980,
-   "sha256": "948583f0375faae5a9093bf3e80e032d9536e979638f90eb791d9d9ece1199a3"
+   "size": 4982,
+   "sha256": "4b67e9fb30b04144f76b218afd6e2e386c3db938846d2f73e49110a93ad180aa"
   },
   {
    "url": "js/app/ui2/ecrans/partir.js",
@@ -709,8 +709,8 @@
   },
   {
    "url": "js/app/ui2/recompense.js",
-   "size": 22432,
-   "sha256": "7ad3fd075dfcc5fd99499aa8851e2475e2d8785e23ea85b994ba502fde29ba8b"
+   "size": 22424,
+   "sha256": "0ca2193016cfa3ebf6fc695daa4540ac8e74bfd07540945f38936644cf62ff19"
   },
   {
    "url": "js/app/ui2/routeur.js",
@@ -734,8 +734,8 @@
   },
   {
    "url": "js/app/zone-chip.js",
-   "size": 16712,
-   "sha256": "c3408ec6cf158b120f449d340b94c14c49110706020456b0ed0f6bac9e5cb535"
+   "size": 16714,
+   "sha256": "79c6b24cf828e19269a2b060a136de22b28606fb038bf0d6c956c1d74a7c61ed"
   },
   {
    "url": "js/app/zone-contours.js",
@@ -744,8 +744,8 @@
   },
   {
    "url": "js/app/zones-data.js",
-   "size": 49977,
-   "sha256": "f418a468f20f209347a02c84ab5de374f046766efd3d9a0e1765b90e31aadad7"
+   "size": 50995,
+   "sha256": "b7384678193eeb58e10de0eb06e4fe7f16812aaad0cc117701a0d938a937432d"
   },
   {
    "url": "js/app/zones-mosaic.js",
@@ -754,8 +754,8 @@
   },
   {
    "url": "js/app/zones-view.js",
-   "size": 88991,
-   "sha256": "d244e4a92da7f5fb1d3bcbce4c47330ea573079a773178f984050aaee70373c3"
+   "size": 90075,
+   "sha256": "d4812ad989f7cb8d8cde40423ad65496e82843df384b46e76c687008339cfa08"
   },
   {
    "url": "js/core/areas.js",
@@ -944,8 +944,8 @@
   },
   {
    "url": "js/core/recompenses.js",
-   "size": 18830,
-   "sha256": "117ede7128e8f140914d64f10226ccf40e3f79ac24c8e5b2c31c300850fc147c"
+   "size": 19520,
+   "sha256": "51048ec1eb90be8b9c84e52ff5c70d09d2c5f47ccb25825432fcc9321c1b7b0d"
   },
   {
    "url": "js/core/route-follow.js",
